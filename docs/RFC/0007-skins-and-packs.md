@@ -183,6 +183,8 @@ A refusal is reported as a line-numbered error in the review sheet and the insta
 
 **Shipped 2026-11-28** for `catcup.skin`: `checkSkinCss` and `scopedCss` in `packages/shared/src/skins/css.ts`, wired through the pack reader. One rule was added while implementing it, because a naive scope wrap produces CSS no browser reads: **a top-level `@media` is lifted out and re-wrapped around the scope** rather than nested inside a selector. A skin that names a `css` file the archive does not contain is also refused — otherwise it installs and silently looks like the built-in theme.
 
+**The stored sheet is the member, not the document.** The package reader checks a sheet and refuses one it cannot verify, and what it stores is what the author wrote, unchanged. The wrap, the `url()` rewrite and the `@font-face` emission for a skin's fonts happen in `GET /api/skins/:id/css`, which is the only place a browser is the audience. Doing that at install would have made the stored file a document the app generated, and an export of a packaged skin would then carry a stylesheet its author never wrote.
+
 **What CSS can and cannot do here.**
 
 - It cannot run code. No browser runs JavaScript from CSS, and `expression()` is long dead.
@@ -217,6 +219,24 @@ And one rule overrides all three: **an unreadable interface is our bug, not the 
 Every install computes WCAG contrast for each pair the app actually paints — `parchment`, `parchment-dim`, `muted`, `amber`, `danger` over `ink`, `surface`, `surface-2`, `ink-soft` — and lists every pair under 4.5:1 with its ratio.
 
 It **warns and installs anyway**. `docs/DESIGN.md` says degrade, do not disable, and a person may want a deliberately low-contrast skin. What it prevents is an author shipping one **by accident** — which is exactly what this app's own palette did, with `wine` at 2.24:1 used as error text in 32 places (#185).
+
+### Authoring a skin
+
+Three tiers, and the format allows all three because they produce the same file:
+
+1. **A text editor.** `manifest.json` is JSON and stays readable by hand — that is why `tokens` is JSON rather than raw CSS, and why the stored file is the manifest that arrived.
+2. **A package someone else made.** Installed through the Appearance panel from a `.catcup` or a bare manifest.
+3. **The editor in Settings → Appearance.** An ordinary form over the token whitelist, for someone who does not have a text editor and should not need one.
+
+**Shipped 2026-11-28** for tier 3, as `SkinEditor` in `apps/web/src/components/` over the draft model in `packages/shared/src/skins/draft.ts`. The rules it keeps:
+
+- **The field list is the whitelist, not a copy of it.** `SKIN_TOKEN_FIELDS` is `SKIN_TOKENS` flattened, grouped the way the schema groups it; a token added to the schema appears as a field, and a name the schema does not know has no field at all. A test holds the two lists to the same set of variables.
+- **An untouched field is an absent token.** Clearing a value restores the built-in theme for that one property, so a skin that changes two colours writes two lines, and does not freeze every other colour at whatever this release shipped.
+- **The preview is the real path.** The box is a `SkinSurface` wearing the draft, built through `skinCustomProperties` → `toInstalledSkin`, so what it shows is what the window will rather than a second reading of the same tokens.
+- **The contrast readout is the install check.** The same `checkSkin` over the same pairs, updating as values change, and it never blocks a save — the install path already decided that.
+- **Every save is validated in the browser and again at the route.** `buildSkinManifest` runs `skinManifestSchema` before returning, so a bad value is a message beside the form; the route re-validates because it is reachable by anything that speaks HTTP.
+
+**What it does not do.** It does not author CSS: there is no stylesheet field, because a sheet is a hand-written package member and an editor for one would have to decide what scope means. It does not author game packs — that is RFC 0005's `catcup.game`, and it still has no form. It does not choose fonts the app does not carry, or media, or a light/dark pairing beyond recording `colorScheme`. A skin that needs any of those is written by hand in tier 1, and the two tiers produce the same file: an exported skin from the editor imports through the same route as one from a package.
 
 ## Format 3 — `catcup.game`
 
@@ -351,6 +371,8 @@ Nothing on disk needs converting.
 ## What this does not do
 
 - **No pack-defined views.** The nine view types are the host's; a tenth is a host change.
+- **No CSS authoring.** The editor in Settings → Appearance writes tokens; a stylesheet is still a package member written by hand.
+- **No game-pack authoring.** `catcup.game` has a format and no form. RFC 0006 proposes the authoring workspace.
 - **No content in this repository.** A pack is a file a person installs, and the licence boundary falls on the pack.
 - **No update channel.** A pack records its `version`; how an updated pack replaces an installed one is a later question, and the answer will not need a new extension.
 - **No signing.** A pack is trusted because a person installed it, not because of a certificate. If that changes, it changes inside this container.
@@ -380,6 +402,8 @@ Nothing on disk needs converting.
 - [ ] `checkSkin` reports every pair under 4.5:1 and installs anyway.
 - [ ] CSS containing `@import`, a remote `url()`, an `@font-face` or an unclosed brace is refused with a line number.
 - [ ] A `scope: "surface"` skin changes the game view and leaves the Settings dialog at the user's theme.
+- [x] A skin is made in Settings → Appearance: change a colour and the display font, see the preview update, save, and the window takes it. The editor's fields are `SKIN_TOKENS`, and a token left untouched is absent from the saved manifest.
+- [x] An exported `.catcup` re-imports through `POST /api/skins/import` as the same skin — id, name and tokens — including a skin carrying a stylesheet and a font.
 
 ### Game pack
 
