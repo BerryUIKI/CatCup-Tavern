@@ -19,12 +19,11 @@ import {
     uniqueSkinId,
 } from '@catcup/shared';
 import { AlertTriangle, Check, Download, Save, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { useInstallSkin, useSkins } from '../hooks/data';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
-import { useAppStore } from '../store/app';
 import type { InstalledSkin } from '../store/skin';
 import { Modal } from './Modal';
 import { Select } from './Select';
@@ -197,26 +196,40 @@ export interface SkinEditorProps {
 export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: SkinEditorProps) {
     const skinsQuery = useSkins();
     const installSkin = useInstallSkin();
-    const pushToast = useAppStore((state) => state.pushToast);
     const idPrefix = useId();
 
     /**
-     * The stored manifest, so a save keeps the fields this form does not own.
+     * The manifest this form last saved.
      *
-     * `css` and `assets` are the ones that matter: a skin installed from a
-     * package has them, this form has no field for them, and dropping them on
-     * save would quietly turn a packaged skin into a bare token file.
+     * A skin saved here is the base for the next save, and it is held rather
+     * than looked up in the refetched list: the refetch is a round trip, and
+     * until it lands a second Save would write a bare manifest over a skin that
+     * shipped a stylesheet. Holding it also means Export points at the right
+     * file the moment the first save returns.
+     */
+    const [saved, setSaved] = useState<SkinManifest | null>(null);
+
+    /**
+     * The manifest to build on: this form's last save, or the installed file.
+     *
+     * `css` and `assets` are what matter here. A skin installed from a package
+     * has them, this form has no field for them, and dropping them on save
+     * would quietly turn a packaged skin into a bare token file.
      */
     const base = useMemo<SkinManifest | null>(() => {
+        if (saved) {
+            return saved;
+        }
         if (!skin) {
             return null;
         }
         return skinsQuery.data?.skins.find((entry) => entry.id === skin.id) ?? null;
-    }, [skin, skinsQuery.data]);
+    }, [saved, skin, skinsQuery.data]);
 
     const taken = useMemo(() => (skinsQuery.data?.skins ?? []).map((entry) => entry.id), [skinsQuery.data]);
 
-    const [saved, setSaved] = useState<Draft | null>(null);
+    /** The form as it was last saved or loaded — what `dirty` compares against. */
+    const [savedDraft, setSavedDraft] = useState<Draft | null>(null);
     const [draft, setDraft] = useState<Draft>(() => draftFor(null, []));
     const [error, setError] = useState<string | null>(null);
     /** Once someone types an id, the name stops rewriting it. */
@@ -225,17 +238,18 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
     const loadedFrom = useRef<string | null>(skin === null ? 'new' : null);
     const draftRef = useRef(draft);
     draftRef.current = draft;
-    const savedRef = useRef(saved);
-    savedRef.current = saved;
+    const savedDraftRef = useRef(savedDraft);
+    savedDraftRef.current = savedDraft;
 
-    const load = (next: Draft) => {
+    /** Adopt a draft as both what the form shows and what Save starts from. */
+    const load = useCallback((next: Draft) => {
         draftRef.current = next;
-        savedRef.current = next;
+        savedDraftRef.current = next;
         setDraft(next);
-        setSaved(next);
+        setSavedDraft(next);
         setError(null);
-        idEdited.current = skin !== null;
-    };
+        idEdited.current = true;
+    }, []);
 
     /**
      * Fill the form: once from the stored manifest, and nothing after that.
@@ -254,19 +268,14 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         }
 
         if (skin !== null) {
-            // A named skin waits for its manifest: without it the id, scope and
-            // every token would load as a new skin's defaults.
+            // A saved skin waits for its manifest: without it the scope and
+            // every token would load as a new skin's defaults. Once loaded it
+            // is never reloaded, or a refetch would undo an edit in progress.
             if (base === null || loadedFrom.current === base.id) {
                 return;
             }
             loadedFrom.current = base.id;
-            const next = draftFor(base, taken);
-            draftRef.current = next;
-            savedRef.current = next;
-            setDraft(next);
-            setSaved(next);
-            setError(null);
-            idEdited.current = true;
+            load(draftFor(base, taken));
             return;
         }
 
@@ -276,18 +285,18 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         if (idEdited.current) {
             return;
         }
-        const id = uniqueSkinId(draftFor(null, taken).meta.name, taken);
+        const id = uniqueSkinId(draftRef.current.meta.name, taken);
         if (id === draftRef.current.meta.id) {
             return;
         }
         const next: Draft = { ...draftRef.current, meta: { ...draftRef.current.meta, id } };
         draftRef.current = next;
-        savedRef.current = next;
+        savedDraftRef.current = next;
         setDraft(next);
-        setSaved(next);
-    }, [open, skin, base, taken]);
+        setSavedDraft(next);
+    }, [open, skin, base, taken, load]);
 
-    const dirty = saved !== null && !sameDraft(draft, saved);
+    const dirty = savedDraft !== null && !sameDraft(draft, savedDraft);
 
     const update = (patch: Partial<SkinDraftMeta>) => {
         setDraft((current) => ({ ...current, meta: { ...current.meta, ...patch } }));
@@ -342,10 +351,11 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         try {
             const result = await installSkin.mutateAsync(built.manifest);
             const stored = result.skin;
-            // The parent remounts this editor with the saved id once it hears,
-            // so from here every later Save writes the same file.
+            // A skin that was new has a file now, and it is the base for the
+            // next save: without this the id would follow a renamed name and
+            // the next Save would write a second copy under a new id.
+            setSaved(stored);
             load(draftFor(stored, taken));
-            pushToast(`${stored.name} was saved.`, 'success');
             onSaved?.(stored.id);
             return true;
         } catch (cause) {
@@ -361,20 +371,21 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
     });
 
     const exportSkin = () => {
-        if (!base) {
-            pushToast('Save the skin before exporting it.', 'info');
+        const id = base?.id ?? saved?.id ?? null;
+        if (id === null) {
+            setError('Save the skin before exporting it — a skin with no file has nothing to export.');
             return;
         }
         // A plain navigation: the route sets the disposition, so the browser
         // names the file and the server's ZIP never has to pass through a blob.
-        window.location.href = `/api/skins/${encodeURIComponent(base.id)}/export`;
+        window.location.href = `/api/skins/${encodeURIComponent(id)}/export`;
     };
 
     return (
         <Modal
             open={open}
             onClose={onClose}
-            title={skin ? `Edit skin — ${skin.name}` : 'New skin'}
+            title={skin || saved ? `Edit skin — ${draft.meta.name || draft.meta.id}` : 'New skin'}
             widthClassName="max-w-5xl"
             bodyClassName="flex flex-col overflow-hidden"
         >
@@ -400,7 +411,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                                 id={`${idPrefix}-id`}
                                 className="input-shell font-mono text-code"
                                 value={draft.meta.id}
-                                disabled={skin !== null}
+                                disabled={skin !== null || saved !== null}
                                 spellCheck={false}
                                 onChange={(event) => {
                                     idEdited.current = true;

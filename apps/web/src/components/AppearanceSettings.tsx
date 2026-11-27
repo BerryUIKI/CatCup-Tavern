@@ -381,6 +381,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                         type="file"
                         accept=".catcup,.json,application/json"
                         className="hidden"
+                        aria-label="Choose a skin file"
                         onChange={(event) => {
                             const file = event.target.files?.[0];
                             event.target.value = '';
