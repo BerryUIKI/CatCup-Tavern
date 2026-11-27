@@ -6,7 +6,15 @@ import { isRecord, type SkinManifest, skinManifestSchema } from '@catcup/shared'
 import { readJsonFile, readTextFile, writeJsonFile, writeTextFile } from './jsonFile.js';
 import { withFileLock } from './mutex.js';
 import { paths } from './paths.js';
-import { removeSkinAssets, type SkinAsset, writeSkinAssets } from './skinAssets.js';
+import {
+    type DeclaredAsset,
+    declaredAssetPaths,
+    declaredAssets,
+    readSkinAsset,
+    removeSkinAssets,
+    type SkinAsset,
+    writeSkinAssets,
+} from './skinAssets.js';
 
 /**
  * Installed skins, one loose file each, in a folder beside the profile.
@@ -105,12 +113,17 @@ export async function getSkin(id: string): Promise<SkinManifest | null> {
  * Validated again here rather than trusted: the route is reachable by anything
  * that can speak HTTP, and a manifest is the one thing a skin's whole behaviour
  * is derived from.
+ *
+ * `css` and `assets` default to keeping what is already stored rather than to
+ * "none". Three different callers write a manifest and two of them cannot carry
+ * a file: the editor saves tokens and knows nothing of the skin's stylesheet,
+ * and a bare `manifest.json` in the installer has no archive to read one out
+ * of. Deleting on the omitted argument meant editing a skin that ships a
+ * stylesheet removed the stylesheet — the edit succeeded and the skin quietly
+ * became a different one. `null` and `[]` still mean "remove", because the pack
+ * reader passes exactly those when the package carries none.
  */
-export async function installSkin(
-    manifest: unknown,
-    css?: string | null,
-    assets: SkinAsset[] = [],
-): Promise<SkinManifest> {
+export async function installSkin(manifest: unknown, css?: string | null, assets?: SkinAsset[]): Promise<SkinManifest> {
     const parsed = skinManifestSchema.parse(manifest);
     await withFileLock(skinFile(parsed.id), async () => {
         await writeJsonFile(skinFile(parsed.id), parsed);
@@ -118,15 +131,52 @@ export async function installSkin(
         // a document the browser inserts, not data the app reads, and putting a
         // whole sheet in a JSON string would make the manifest unreadable by the
         // person editing it.
-        const sheet = skinCssFile(parsed.id);
-        if (css) {
-            await writeTextFile(sheet, css);
-        } else {
-            await rm(sheet, { force: true });
+        if (css !== undefined) {
+            const sheet = skinCssFile(parsed.id);
+            if (css) {
+                await writeTextFile(sheet, css);
+            } else {
+                await rm(sheet, { force: true });
+            }
         }
-        await writeSkinAssets(parsed.id, assets);
+        if (assets !== undefined) {
+            await writeSkinAssets(parsed.id, assets);
+        }
     });
     return parsed;
+}
+
+/** One file an export carries, with the declaration it was installed under. */
+export interface SkinMediaFile extends DeclaredAsset {
+    bytes: Uint8Array;
+}
+
+/**
+ * A skin's media, as the export needs it: the declaration's ids and types, and
+ * each file's bytes.
+ *
+ * Read through the same declaration the media route serves from, so an export
+ * can only ever carry what the install wrote — a file dropped into the folder
+ * by hand stays there.
+ */
+export async function readSkinMedia(id: string): Promise<SkinMediaFile[]> {
+    const declared = await declaredAssetPaths(id);
+    const media: SkinMediaFile[] = [];
+    const byPath = new Map((await declaredAssets(id)).map((asset) => [asset.path, asset]));
+    for (const path of declared) {
+        const asset = await readSkinAsset(id, declared, path);
+        if (!asset) {
+            continue;
+        }
+        const declaration = byPath.get(path);
+        // A skin installed before the declaration recorded ids keeps its files
+        // and loses the index entry. Inventing an id would rename an asset the
+        // skin's stylesheet still refers to by path.
+        if (declaration) {
+            media.push({ ...declaration, bytes: new Uint8Array(asset.data) });
+        }
+    }
+    return media;
 }
 
 /** The checked, scoped stylesheet of an installed skin, or `null`. */

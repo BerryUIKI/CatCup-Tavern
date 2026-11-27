@@ -1,10 +1,12 @@
+import { checkSkinCss, rewriteSkinUrls, skinExportName, skinFontFaces } from '@catcup/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { badRequest, notFound } from '../http/errors.js';
 import { looksLikeArchive, parsePack } from '../packs/catcup.js';
-import { declaredAssetPaths, declaredFontFamilies, readSkinAsset } from '../storage/skinAssets.js';
-import { getSkin, installSkin, listSkins, readSkinCssFile, removeSkin } from '../storage/skins.js';
+import { type ArchiveBuildEntry, buildArchive } from '../packs/zip.js';
+import { declaredAssetPaths, declaredAssets, declaredFontFamilies, readSkinAsset } from '../storage/skinAssets.js';
+import { getSkin, installSkin, listSkins, readSkinCssFile, readSkinMedia, removeSkin } from '../storage/skins.js';
 
 const idParams = z.object({ id: z.string().min(1).max(160) });
 
@@ -36,19 +38,45 @@ export async function registerSkinRoutes(app: FastifyInstance): Promise<void> {
     });
 
     /**
-     * The skin's checked stylesheet.
+     * The skin's checked stylesheet, ready for the document.
      *
-     * Served rather than embedded in the manifest so the sheet is a document the
-     * person can read and a browser can cache, and so the manifest stays
+     * The stored file is the one the package carried — checked, not rewritten —
+     * because it has to go back into an export exactly as its author wrote it.
+     * What a browser needs is the other direction: the rules wrapped in the
+     * skin's own scope, every relative `url()` pointed at this skin's media
+     * route, and an `@font-face` for each font the skin carries, since the
+     * browser will not apply a family it has never been told about.
+     *
+     * Served rather than embedded in the manifest so the sheet is a document
+     * the person can read and a browser can cache, and so the manifest stays
      * editable by hand. 404 when the skin ships none.
      */
     app.get('/api/skins/:id/css', async (request, reply) => {
         const { id } = idParams.parse(request.params);
-        const css = await readSkinCssFile(id);
-        if (css === null) {
+        const stored = await readSkinCssFile(id);
+        if (stored === null) {
             throw notFound();
         }
-        return reply.type('text/css; charset=utf-8').send(css);
+
+        // `checkSkinCss` on the way out is not a second install check: it is
+        // how the scope wrap is produced, and it re-runs on every serve because
+        // a sheet edited on disk between two loads must not be served unchecked.
+        const result = checkSkinCss(stored);
+        if (result.problems.length > 0 || result.scoped === null) {
+            throw notFound();
+        }
+
+        const fonts = (await declaredAssets(id))
+            .filter((asset) => asset.type === 'font')
+            .map((asset) => ({ id: asset.id, path: asset.path }));
+        const faces = fonts.length > 0 ? skinFontFaces(id, fonts) : '';
+        const css = [faces, rewriteSkinUrls(result.scoped, id)].filter(Boolean).join(String.fromCharCode(10));
+
+        return reply
+            .type('text/css; charset=utf-8')
+            .header('Cache-Control', 'no-cache')
+            .header('X-Content-Type-Options', 'nosniff')
+            .send(css);
     });
 
     /**
@@ -83,6 +111,58 @@ export async function registerSkinRoutes(app: FastifyInstance): Promise<void> {
         return { skin };
     });
 
+    /**
+     * A skin as a `.catcup`, ready to install somewhere else.
+     *
+     * Written here rather than in the browser because a `.catcup` is a ZIP and
+     * `fflate` is a server dependency: a second ZIP implementation on the
+     * client would be a second thing that has to agree with the reader about
+     * where `manifest.json` goes.
+     *
+     * What goes in is the stored manifest plus the stylesheet and media the
+     * install wrote — the same two things a package is allowed to carry. Their
+     * paths are unchanged, so `css` and `assets` in the manifest still name
+     * entries the archive contains, and the file re-imports through
+     * `POST /api/skins/import` to the same skin.
+     */
+    app.get('/api/skins/:id/export', async (request, reply) => {
+        const { id } = idParams.parse(request.params);
+        const skin = await getSkin(id);
+        if (!skin) {
+            throw notFound();
+        }
+
+        const files: ArchiveBuildEntry[] = [];
+        const css = await readSkinCssFile(id);
+        if (css !== null) {
+            // The stored sheet is already scoped and already checked — it is
+            // what the app loaded — so it is written back as it stands. Running
+            // it through the checker again would scope it a second time and
+            // refuse the wrapper this install put there itself.
+            files.push({ path: skin.css ?? 'skin.css', data: css });
+        }
+        const media = await readSkinMedia(id);
+        for (const asset of media) {
+            files.push({ path: asset.path, data: asset.bytes });
+        }
+        if (skin.assets && media.length > 0) {
+            // The index is rebuilt from what the install recorded, not kept as
+            // an entry of its own: the install never stored it, and the ids and
+            // types it holds are the part of the package a file name cannot
+            // supply. Written last so every path it names is already in the zip.
+            const index = Object.fromEntries(media.map((asset) => [asset.id, { type: asset.type, path: asset.path }]));
+            files.push({ path: skin.assets, data: `${JSON.stringify({ media: index }, null, 4)}\n` });
+        }
+
+        const archive = buildArchive(skin, files);
+        const fileName = `${skinExportName(skin)}.catcup`;
+        return reply
+            .header('Content-Type', 'application/zip')
+            .header('Content-Disposition', `attachment; filename="${fileName}"`)
+            .header('Cache-Control', 'no-store')
+            .send(archive);
+    });
+
     app.put('/api/skins/:id', async (request) => {
         const { id } = idParams.parse(request.params);
         const body = request.body as { manifest?: unknown } | undefined;
@@ -93,6 +173,10 @@ export async function registerSkinRoutes(app: FastifyInstance): Promise<void> {
         // The id in the URL and the id in the manifest have to agree, or a
         // request could write one skin's values under another's name and the
         // selection would silently point at the wrong file.
+        //
+        // The stylesheet and media are not sent with a manifest, so they are
+        // left as they are: this route edits what a skin says, and a skin that
+        // ships a stylesheet keeps it when its tokens change.
         const parsed = await installSkin(manifest);
         if (parsed.id !== id) {
             throw badRequest('The manifest id does not match the id it was sent as');

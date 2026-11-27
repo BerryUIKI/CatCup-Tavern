@@ -1,11 +1,4 @@
-import {
-    checkSkinCss,
-    isRecord,
-    rewriteSkinUrls,
-    type SkinManifest,
-    skinFontFaces,
-    skinManifestSchema,
-} from '@catcup/shared';
+import { checkSkinCss, isRecord, type SkinManifest, skinManifestSchema } from '@catcup/shared';
 import { readSkinAssets, type SkinAsset } from '../storage/skinAssets.js';
 import { type ArchiveEntry, entryText, findEntry, readArchive } from './archive.js';
 
@@ -162,7 +155,7 @@ export function parsePack(buffer: Buffer | Uint8Array): ParsedPack {
             kind: 'skin',
             header,
             manifest: parsed.data,
-            css: readSkinCss(parsed.data, entries, assets),
+            css: readSkinCss(parsed.data, entries),
             assets,
             entries,
         };
@@ -179,12 +172,17 @@ export function parsePack(buffer: Buffer | Uint8Array): ParsedPack {
 /**
  * Read and check a skin's stylesheet.
  *
- * Returns what goes into the document — scoped and with its relative `url()`s
- * pointed at this skin's own media route — or `null` when the skin ships none.
+ * Returns the sheet **as the author wrote it, checked but not wrapped**: the
+ * stored file is a package member, and a package member has to be what goes
+ * back into an export. Scoping is a load-time concern — `GET /api/skins/:id/css`
+ * wraps the sheet and rewrites its `url()`s when it serves it — so doing it
+ * here as well would both double-wrap the rules and leave an export carrying a
+ * stylesheet the author never wrote.
+ *
  * A refusal is thrown with the file, line and reason, so the message an author
  * gets names the thing they have to change.
  */
-function readSkinCss(manifest: SkinManifest, entries: ArchiveEntry[], assets: SkinAsset[]): string | null {
+function readSkinCss(manifest: SkinManifest, entries: ArchiveEntry[]): string | null {
     if (!manifest.css) {
         return null;
     }
@@ -193,21 +191,14 @@ function readSkinCss(manifest: SkinManifest, entries: ArchiveEntry[], assets: Sk
         throw new Error(`The skin names "${manifest.css}" as its stylesheet, but the package does not contain it.`);
     }
 
-    const result = checkSkinCss(entryText(entry));
+    const source = entryText(entry);
+    const result = checkSkinCss(source);
     if (result.problems.length > 0) {
         const first = result.problems[0];
         const more = result.problems.length > 1 ? ` (and ${result.problems.length - 1} more)` : '';
         throw new Error(`${manifest.css}, line ${first?.line ?? 1}: ${first?.message ?? 'is not valid CSS'}${more}`);
     }
-    if (!result.scoped) {
-        return null;
-    }
-    // A font the skin carries needs an `@font-face`, and the face has to be
-    // emitted next to the rules that use it — the browser will not apply a
-    // family it has never been told about.
-    const fonts = assets.filter((asset) => asset.type === 'font').map((asset) => ({ id: asset.id, path: asset.path }));
-    const faces = fonts.length > 0 ? skinFontFaces(manifest.id, fonts) : '';
-    return [faces, rewriteSkinUrls(result.scoped, manifest.id)].filter(Boolean).join(String.fromCharCode(10));
+    return result.scoped ? source : null;
 }
 
 /** Whether a buffer starts like a ZIP, so a wrong file is refused before parsing. */

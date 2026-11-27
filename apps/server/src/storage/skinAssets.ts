@@ -127,7 +127,21 @@ export function skinMediaDirectory(id: string): string {
     return resolveInside(paths.skins, `${id}.media`);
 }
 
-/** Write a skin's assets, replacing whatever a previous install left. */
+/** One asset as the install recorded it: enough to rebuild a media index. */
+export interface DeclaredAsset {
+    id: string;
+    type: SkinMediaType;
+    path: string;
+}
+
+/**
+ * Write a skin's assets, replacing whatever a previous install left.
+ *
+ * The declaration records what the index said — id, type and path — rather
+ * than only the paths. Export has to rebuild `media/index.json`, and the ids
+ * and types are the part of it that cannot be recovered from a bare file: a
+ * path knows its extension, not which name the skin's tokens refer to it by.
+ */
 export async function writeSkinAssets(id: string, assets: SkinAsset[]): Promise<void> {
     const directory = skinMediaDirectory(id);
     await rm(directory, { recursive: true, force: true });
@@ -146,6 +160,7 @@ export async function writeSkinAssets(id: string, assets: SkinAsset[]): Promise<
                     .filter((asset) => asset.type === 'font')
                     .map((asset) => [asset.path, skinFontFamily(id, asset.id)]),
             ),
+            assets: assets.map((asset) => ({ id: asset.id, type: asset.type, path: asset.path })),
         }),
     );
     for (const asset of assets) {
@@ -229,17 +244,55 @@ export async function declaredFontFamilies(id: string): Promise<Record<string, s
 const DECLARED_FILE = 'index.json';
 
 export async function declaredAssetPaths(id: string): Promise<string[]> {
+    return (await readDeclaration(id)).paths;
+}
+
+/**
+ * The assets this install declared, with the id and type the index gave them.
+ *
+ * Read through the same file the media route trusts, so an export can only
+ * carry what the install wrote. A skin installed before this record existed
+ * has paths only; its export carries the files under the same paths and leaves
+ * the index's ids and types out rather than inventing them.
+ */
+export async function declaredAssets(id: string): Promise<DeclaredAsset[]> {
+    return (await readDeclaration(id)).assets;
+}
+
+interface Declaration {
+    paths: string[];
+    assets: DeclaredAsset[];
+}
+
+async function readDeclaration(id: string): Promise<Declaration> {
     const raw = await readFile(path.join(skinMediaDirectory(id), DECLARED_FILE), 'utf8').catch(() => null);
     if (!raw) {
-        return [];
+        return { paths: [], assets: [] };
     }
     try {
-        const parsed = JSON.parse(raw) as { paths?: unknown };
-        return Array.isArray(parsed.paths)
+        const parsed = JSON.parse(raw) as { paths?: unknown; assets?: unknown };
+        const paths = Array.isArray(parsed.paths)
             ? parsed.paths.filter((entry): entry is string => typeof entry === 'string')
             : [];
+        const assets: DeclaredAsset[] = [];
+        if (Array.isArray(parsed.assets)) {
+            for (const entry of parsed.assets) {
+                if (!isRecord(entry)) {
+                    continue;
+                }
+                if (
+                    typeof entry.id === 'string' &&
+                    typeof entry.path === 'string' &&
+                    typeof entry.type === 'string' &&
+                    (SKIN_MEDIA_TYPES as readonly string[]).includes(entry.type)
+                ) {
+                    assets.push({ id: entry.id, type: entry.type as SkinMediaType, path: entry.path });
+                }
+            }
+        }
+        return { paths, assets };
     } catch {
-        return [];
+        return { paths: [], assets: [] };
     }
 }
 

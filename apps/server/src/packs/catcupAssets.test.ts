@@ -106,7 +106,10 @@ describe('a skin with assets', () => {
         }
     });
 
-    it('emits an @font-face for a font the skin carries, pointing at its own route', () => {
+    it('keeps the stylesheet as the author wrote it, checked but not wrapped', () => {
+        // The stored sheet is a package member, and a package member is what
+        // has to go back into an export. The scope and the `@font-face` are
+        // applied by the route that serves it, which has its own test.
         const result = parsePack(
             pack({
                 'manifest.json': JSON.stringify({
@@ -125,10 +128,6 @@ describe('a skin with assets', () => {
         if (result.kind !== 'skin') {
             return;
         }
-        // The family is derived from the skin and asset ids, so it cannot collide
-        // with a built-in face, and it is the name `tokens.font` resolves to.
-        expect(result.css).toContain('@font-face');
-        expect(result.css).toContain('CatCupSkin-grimoire-night-display');
-        expect(result.css).toContain('/api/skins/grimoire-night/media/media/display.woff2');
+        expect(result.css).toBe('.a { font-family: inherit; }');
     });
 });
