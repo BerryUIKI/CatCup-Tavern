@@ -1,21 +1,24 @@
 import { checkSkin, SKIN_CONTRAST_PAIRS, type SkinManifest, skinManifestSchema } from '@catcup/shared';
-import { AlertTriangle, Check, Paintbrush, RotateCcw, Upload } from 'lucide-react';
+import { AlertTriangle, Check, Download, Paintbrush, Pencil, Plus, RotateCcw, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useImportSkin, useInstallSkin, useRemoveSkin, useSettings, useSkins, useUpdateSettings } from '../hooks/data';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
 import { useAppStore } from '../store/app';
 import { applySkin, type InstalledSkin, toInstalledSkin, useSkinStore } from '../store/skin';
+import { SkinEditor } from './SkinEditor';
 import { SkinSurface } from './SkinSurface';
 import { Spinner } from './Spinner';
 
 /**
- * Appearance: which skin is applied, and what installing one tells you first.
+ * Appearance: which skin is applied, what installing one tells you first, and
+ * the editor that makes one without a text editor.
  *
- * A skin is a file a person brings; the app carries one built-in theme. That is
- * why this panel has no colour pickers. A picker would be a second way to make
- * a skin, and the two would immediately disagree about what a skin is — this
- * one reads `catcup.skin` and nothing else. See `docs/RFC/0007-skins-and-packs.md`.
+ * A skin is still a file — the list reads `catcup.skin` and nothing else — but
+ * "write JSON by hand" was the only way to make one. The editor writes the
+ * same manifest through the same route, so a skin made here and a skin dragged
+ * in from disk are the same thing, and one can become the other by exporting
+ * and importing it. See `docs/RFC/0007-skins-and-packs.md`.
  */
 
 /** What the review sheet shows before a skin is accepted. */
@@ -110,6 +113,14 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
     /** A surface skin shown in the preview box, not applied to the window. */
     const [preview, setPreview] = useState<InstalledSkin | null>(null);
     const [reading, setReading] = useState(false);
+    /**
+     * The editor's target: an installed skin, `null` inside an open dialog for a
+     * new one, and `undefined` when the editor is closed.
+     *
+     * Three states rather than two, because "New skin" and "closed" would both
+     * be `null` otherwise and the dialog would open the moment it closed.
+     */
+    const [editing, setEditing] = useState<InstalledSkin | null | undefined>(undefined);
 
     const activeId = settings?.ui.skinId ?? '';
 
@@ -319,6 +330,24 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                 )}
                                 <button
                                     type="button"
+                                    className="icon-btn"
+                                    title={`Edit ${skin.name}`}
+                                    aria-label={`Edit ${skin.name}`}
+                                    onClick={() => setEditing(skin)}
+                                >
+                                    <Pencil size={14} />
+                                </button>
+                                <a
+                                    className="icon-btn"
+                                    href={`/api/skins/${encodeURIComponent(skin.id)}/export`}
+                                    download
+                                    title={`Export ${skin.name} as a .catcup`}
+                                    aria-label={`Export ${skin.name}`}
+                                >
+                                    <Download size={14} />
+                                </a>
+                                <button
+                                    type="button"
                                     className="btn-ghost px-2 py-1 text-xs hover:border-danger/50 hover:text-danger"
                                     onClick={() => void remove(skin)}
                                 >
@@ -330,6 +359,10 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                 </ul>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button type="button" className="btn-primary" onClick={() => setEditing(null)}>
+                        <Plus size={15} />
+                        New skin
+                    </button>
                     <button
                         type="button"
                         className="btn-ghost"
@@ -470,6 +503,21 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                     </div>
                 </section>
             ) : null}
+
+            <SkinEditor
+                key={editing?.id ?? (editing === null ? 'new' : 'closed')}
+                open={editing !== undefined}
+                skin={editing ?? null}
+                registerDraft={registerDraft}
+                onClose={() => setEditing(undefined)}
+                onSaved={(id) => {
+                    // A new skin becomes the one the dialog edits, so a second
+                    // Save writes the same file rather than a copy. The key
+                    // above remounts the editor with the saved id as its base.
+                    const saved = skinsQuery.data?.skins.find((entry) => entry.id === id);
+                    setEditing(saved ? toInstalledSkin(saved) : (editing ?? null));
+                }}
+            />
         </div>
     );
 }

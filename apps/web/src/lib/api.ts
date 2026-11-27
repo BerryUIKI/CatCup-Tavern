@@ -313,6 +313,15 @@ export const api = {
                 body: JSON.stringify({ manifest }),
             }),
         remove: (id: string) => request<{ removed: boolean }>(`/skins/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        /**
+         * The skin as a `.catcup` download.
+         *
+         * A plain `href` rather than a fetch: the browser's own download
+         * handling is what names the file, and the route sets the disposition.
+         * The archive is built on the server because a `.catcup` is a ZIP and
+         * the ZIP writer is a server dependency.
+         */
+        exportUrl: (id: string) => `/api/skins/${encodeURIComponent(id)}/export`,
     },
     regex: {
         list: () => request<{ scripts: RegexScriptView[] }>('/regex'),
