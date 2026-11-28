@@ -202,8 +202,32 @@ token means adding it in both places.
 - **The reset is never skinned.** Settings → Appearance is reachable at any time, and
   **Preview the built-in theme** clears the applied skin without changing what is saved.
 
-See [RFC 0007](RFC/0007-skins-and-packs.md) for the file format, the CSS rules and the security
-boundary.
+### The editor
+
+Settings → Appearance can make a skin as well as install one, and the same rules hold inside it.
+
+- **The form is the whitelist.** Every field comes from `SKIN_TOKENS` through `SKIN_FIELD_GROUPS`;
+  nothing in the editor names a token, and there is no field for raw CSS. Adding a painted token adds
+  a field, and a token the schema refuses cannot be typed.
+- **An empty field is "inherit".** Clearing a colour restores the built-in value for that one
+  property and drops the token from the manifest. A skin that changes two things is a two-line file,
+  and an empty skin is the theme the app already ships. Say so on the field — the placeholder reads
+  `inherit (#1b1410)` rather than nothing, so "unset" never looks like "missing".
+- **A colour is a picker _and_ text.** The picker covers the common case; the text field is there
+  because the format accepts `oklch()` and `color-mix()` and a picker cannot express them. Neither is
+  the "real" one.
+- **Preview beside the form, not instead of it.** The panel is two columns on a wide window and stacks
+  on a narrow one. The preview is a `SkinSurface`, so it is the same mechanism a surface skin uses and
+  it changes nothing outside itself — the rest of the window keeps the theme the person is actually
+  living in while they decide.
+- **The contrast readout sits with the preview**, updates as values change, and blocks nothing.
+  The same `checkSkin`, the same pairs, the same floor as the install review sheet. Two places that
+  disagreed about "hard to read" would teach people to ignore both.
+- **Unsaved changes are visible before the guard fires.** The footer says `Unsaved changes.` /
+  `Saved.` beside the save button, and the dialog's leave guard covers switching section or closing.
+
+See [RFC 0007](RFC/0007-skins-and-packs.md) for the file format, the CSS rules, the security
+boundary and what the editor deliberately does not do.
 
 ## Typography
 

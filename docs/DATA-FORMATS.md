@@ -259,8 +259,10 @@ A skin is a JSON manifest today, read by **Settings → Appearance**. It becomes
   - A `tokens.font` value that is a file path is declared as an `@font-face` from the skin's own media route, under a family derived from the skin and asset ids (`CatCupSkin-<skin>-<asset>`), so it cannot collide with a built-in face. The token resolves to that family with a generic fallback behind it.
 
 - **Installed at `data/profiles/<profile>/skins/<id>.json`**, one file per skin, stored as the manifest that arrived rather than flattened into settings. Editing a skin's file therefore reaches the theme on the next load, and removing one is removing one file. A file that no longer validates is skipped when the list is read; its bytes stay, so the author can see what they wrote.
+- **The stylesheet beside it is stored as the author wrote it**, checked but not wrapped: `skins/<id>.css` is the package member, and the scope wrap, the `url()` rewrite and the font faces are applied when it is served. That is what lets an export write back a file the author recognises.
+- **Made in Settings → Appearance, by a form over the same whitelist.** The editor derives its fields from `SKIN_TOKENS`, writes no token it was not given a value for, and saves through the same `PUT` a hand-written manifest takes — so a skin made in the app and one written in a text editor are the same file, and `GET /api/skins/:id/export` turns the first into the second.
 - Stored as `ui.skinId` in the profile's `settings.json` — the **id**, not the values, so an edited skin file still reaches the theme. An id that no longer resolves clears the skin and shows the built-in palette; **Settings → Appearance** says so.
-- Routes: `GET /api/skins`, `GET /api/skins/:id`, `PUT /api/skins/:id` (body `{ "manifest": … }`, and the manifest's `id` must equal the one in the path), `DELETE /api/skins/:id` → `{ removed: boolean }`.
+- Routes: `GET /api/skins`, `GET /api/skins/:id`, `PUT /api/skins/:id` (body `{ "manifest": … }`, and the manifest's `id` must equal the one in the path), `GET /api/skins/:id/export` (a `.catcup`), `DELETE /api/skins/:id` → `{ removed: boolean }`.
 
 ### Writing cards back
 

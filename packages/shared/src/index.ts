@@ -27,5 +27,6 @@ export * from './schemas/tts.js';
 export * from './schemas/worldinfo.js';
 export * from './skins/contrast.js';
 export * from './skins/css.js';
+export * from './skins/draft.js';
 export * from './tts.js';
 export * from './utils.js';

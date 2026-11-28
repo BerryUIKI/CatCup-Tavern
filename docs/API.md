@@ -1890,15 +1890,22 @@ The bot's own commands are not API routes — they are handled inside the Telegr
 
 A skin is a manifest in the `catcup.skin` format; [DATA-FORMATS.md](DATA-FORMATS.md#skins) lists its fields.
 
-| Method   | Path             | Body                         | Returns                     |
-| -------- | ---------------- | ---------------------------- | --------------------------- |
-| `GET`    | `/api/skins`     | —                            | `{ skins: SkinManifest[] }` |
-| `GET`    | `/api/skins/:id` | —                            | `{ skin: SkinManifest }`    |
-| `PUT`    | `/api/skins/:id` | `{ manifest: SkinManifest }` | `{ skin }`                  |
-| `DELETE` | `/api/skins/:id` | —                            | `{ removed: boolean }`      |
+| Method   | Path                    | Body                         | Returns                     |
+| -------- | ----------------------- | ---------------------------- | --------------------------- |
+| `GET`    | `/api/skins`            | —                            | `{ skins: SkinManifest[] }` |
+| `GET`    | `/api/skins/:id`        | —                            | `{ skin: SkinManifest }`    |
+| `PUT`    | `/api/skins/:id`        | `{ manifest: SkinManifest }` | `{ skin }`                  |
+| `GET`    | `/api/skins/:id/export` | —                            | a `.catcup` (ZIP)           |
+| `DELETE` | `/api/skins/:id`        | —                            | `{ removed: boolean }`      |
 
 `GET /api/skins` returns each skin with a `fonts` map — archive path to the CSS family name the server declared for it — so the client can turn a `tokens.font` path into a family without the media index. `GET /api/skins/:id/media/*` serves only what the install declared; anything else, including a path that escapes the folder, answers 404.
+
+`GET /api/skins/:id/css` serves the skin's stylesheet **as the document needs it**: `checkSkinCss` wraps the stored sheet in `[data-skin]`, every relative `url()` is rewritten to this skin's media route, and an `@font-face` is emitted for each font the skin carries. The stored file is the sheet the package carried, unchanged, so an export writes back what the author wrote. 404 when the skin ships none, and 404 for a stored sheet that no longer passes the checks — a file edited on disk is not served unchecked.
+
+`GET /api/skins/:id/export` writes `manifest.json`, the stylesheet and every declared media file through `apps/server/src/packs/zip.ts`, and rebuilds `media/index.json` from what the install recorded. The result re-imports through `POST /api/skins/import` as the same skin. It is served rather than built in the browser because a `.catcup` is a ZIP and `fflate` is a server dependency.
 
 `POST /api/skins/import` accepts a `.catcup` holding a `catcup.skin` manifest, or a bare `manifest.json`. It decides which by the ZIP signature rather than the file name, so an archive renamed to `.json` still works. A package of another format, an unreadable archive or a missing manifest answers **400 with the reason**, not a 500: those are request problems, and the message is the one written for the person holding the file.
 
 `PUT` validates the manifest with the same schema the client uses, so the review sheet shows exactly what the route will accept, and refuses a manifest whose `id` differs from the one in the path — otherwise a request could write one skin's values under another's name and the selection would point at the wrong file. An unknown manifest field is preserved rather than stripped: [RFC 0007](RFC/0007-skins-and-packs.md) promises that a newer format survives an older host.
+
+A `PUT` carries no stylesheet and no assets, so it **leaves the stored ones alone**. An edit changes what a skin says, not what it ships — a packaged skin keeps its sheet and its fonts when its tokens are edited. `installSkin` takes `undefined` to mean keep and `null` / `[]` to mean remove, which is how the pack reader clears a skin whose package carries none.
