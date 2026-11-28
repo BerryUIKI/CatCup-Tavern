@@ -2,7 +2,7 @@
 
 CatCup Tavern is early-access software. The goal is narrow: someone who already has a library in another tavern client can install it, point it at their data, and keep roleplaying — one character or a whole group, with lorebooks, presets, memory, speech and images — without going back. Everything outside that is either partial or absent, and this page says which.
 
-This page describes the repository as it stands, which is what `0.4.0` ships. Earlier builds predate the Telegram channel, world info aliases, the lexical retrieval pass and the desktop title bar; the [CHANGELOG](../CHANGELOG.md) says which release carries what.
+This page describes the repository as it stands, which is what `0.5.0` ships. Earlier builds predate the appearance and skin system, creating a character from nothing, and the two conversation views sharing their behaviour; the [CHANGELOG](../CHANGELOG.md) says which release carries what.
 
 ## What works
 
@@ -58,6 +58,14 @@ This page describes the repository as it stands, which is what `0.4.0` ships. Ea
 
 - Tags and favorites on every card, filter by tags (multi-select, all must match) or favorites only, sort by name, recently changed, newest created or favorites, and apply favorite, tag or delete in bulk.
 
+**Appearance and skins**
+
+- The whole interface reads its colours, type, spacing, radii and elevation from theme tokens, so **Settings → Appearance** can change all of it at once — no rebuild, no restart.
+- **Install a skin** from a `.catcup` file or a bare `manifest.json`. Every install is reviewed first: the tokens it sets are listed, and every foreground/background pair under 4.5:1 is named, worst first. The warning never blocks — a deliberately low-contrast skin is a choice — it stops an author shipping one by accident.
+- **Make a skin in the app**, with no text editor. The form is generated from the token list the format allows, so it cannot produce a file the app would refuse; a live preview shows the result on real controls, and the same contrast check runs as you type. **Export** writes a `.catcup` that re-imports with the same id, name and tokens.
+- A skin can bring its own **images, audio and fonts**, and one optional stylesheet. The stylesheet is checked before it runs: no `@import`, no remote `url()`, no `@font-face`, and the loader scopes it so it cannot restyle anything the skin was not given. **A skin cannot make the app contact another server** — that rule is enforced by the parser and, in the desktop build, by the webview's content security policy as well.
+- A skin declared `surface` restyles only the view it is applied to, leaving the rest of the window alone. The app refuses to make one the window's skin, because that is the leak the scope exists to prevent; it shows a preview instead.
+
 **Providers**
 
 - Add, duplicate and delete providers, including any OpenAI-compatible endpoint. A **Custom provider** entry starts one from nothing: pick the request protocol and type the endpoint.
@@ -69,6 +77,8 @@ This page describes the repository as it stands, which is what `0.4.0` ships. Ea
 
 **Not there at all**
 
+- **Drag-and-drop layout in a skin.** A skin changes tokens and may carry a stylesheet, but it cannot rearrange the interface. Arbitrary layout would break keyboard reachability and the focus trap, and the gain is far smaller than that cost.
+- **A game pack's own views.** Skins and character cards are the two formats the app reads today; a `catcup.game` package is defined and refused by name. Game mode itself is not started.
 - **STscript and typed slash commands.** A line such as `/send hello` typed into the message box is sent to the model as ordinary text. Only Quick Reply buttons run the supported commands.
 - **SillyTavern extensions.** None load.
 - **Attachments and images.** No file upload, no vision input, no character sprites or backgrounds.
