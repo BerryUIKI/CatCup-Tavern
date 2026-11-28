@@ -456,14 +456,21 @@ back first.
 
 A single chat and a group chat are separate components — they differ in their speaker resolution,
 their member roster and their composer, and those differences are real. What they share is the
-transcript's behaviour: following the newest line as it arrives, jumping to it when the chat changes,
-and stopping the previous chat's audio. That behaviour lives in `hooks/useTranscript.ts` so a change
-to it is one change.
+transcript's behaviour — following the newest line as it arrives, jumping to it when the chat
+changes, and stopping the previous chat's audio (`hooks/useTranscript.ts`) — and the rename and
+delete actions, with their dialog and confirmation (`hooks/useChatActions.ts`,
+`components/RenameChatDialog.tsx`). A change to any of that is one change.
 
 **The rule for anything added from here:** a behaviour that is identical in both views belongs in a
 hook, not copied into both. Stage C is a gradual extraction for exactly this reason — the duplicated
 half is being moved out piece by piece, each piece verified on its own, rather than a rewrite that
 would have to guess which differences were intentional.
+
+**Where a shared component takes an element id, the id is a required prop.** The group's rename
+dialog labelled `htmlFor="chat-name"` while its input was `id="group-chat-name"`, so its label
+reached nothing and the field had no accessible name — a copy-paste that no test would have caught.
+Making the caller state the id once, in a prop the component cannot omit, is what keeps the pair
+together.
 
 ## Interaction rules
 
