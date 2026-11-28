@@ -11,7 +11,7 @@ This page is the reference for UI work. The full-app UX overhaul is delivered in
 | ----- | ----------------------------------------------------- | -------------------- |
 | A     | Foundations, Settings shell, Providers                | Delivered 2026-11-12 |
 | B     | App shell and chat chrome                             | Delivered 2026-11-13 |
-| C     | Message experience                                    | Planned              |
+| C     | Message experience                                    | In progress          |
 | D     | Character/group editors and remaining settings panels | Planned              |
 | E     | Accessibility, contrast and responsive audit          | Planned              |
 
@@ -451,6 +451,19 @@ back first.
   quiet text beside its name. Shared items are listed by default rather than behind a toggle, because
   a person who marks something reusable and then sees nothing would read that as broken; hiding them
   is the library's **Scope** filter, and the choice is remembered per profile.
+
+### The two conversation views
+
+A single chat and a group chat are separate components — they differ in their speaker resolution,
+their member roster and their composer, and those differences are real. What they share is the
+transcript's behaviour: following the newest line as it arrives, jumping to it when the chat changes,
+and stopping the previous chat's audio. That behaviour lives in `hooks/useTranscript.ts` so a change
+to it is one change.
+
+**The rule for anything added from here:** a behaviour that is identical in both views belongs in a
+hook, not copied into both. Stage C is a gradual extraction for exactly this reason — the duplicated
+half is being moved out piece by piece, each piece verified on its own, rather than a rewrite that
+would have to guess which differences were intentional.
 
 ## Interaction rules
 

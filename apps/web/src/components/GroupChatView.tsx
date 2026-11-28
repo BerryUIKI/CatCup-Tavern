@@ -47,6 +47,7 @@ import {
 } from '../hooks/data';
 import { useGeneration } from '../hooks/useGeneration';
 import type { ImageChatTarget } from '../hooks/useImages';
+import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
 import { useTts } from '../hooks/useTts';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
@@ -186,28 +187,17 @@ export function GroupChatView({
         setAutoStopReason(null);
     }, [selectedChatId]);
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: stop the old chat's audio on a chat switch
-    useEffect(() => {
-        tts.stop();
-    }, [selectedChatId]);
-
     useEffect(() => {
         if (!enabledMembers.some((member) => member.fileName === manualSpeaker)) {
             setManualSpeaker(enabledMembers[0]?.fileName ?? '');
         }
     }, [enabledMembers, manualSpeaker]);
 
-    const scrollRef = useRef<HTMLDivElement>(null);
-    const scrollToBottom = useCallback((smooth = false) => {
-        const element = scrollRef.current;
-        if (!element) {
-            return;
-        }
-        element.scrollTo({ top: element.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-    }, []);
+    const { ref: scrollRef, scrollToBottom } = useTranscriptScroll();
 
     const generation = useGeneration({ kind: 'group', groupId: group.id }, selectedChatId, () => scrollToBottom(true));
     const tts = useTts();
+    useStopSpeechOnChatChange(selectedChatId, tts.stop);
     const settingsData = useSettings().data;
     const imageEnabled = settingsData?.imageGeneration.enabled ?? false;
     const imageTarget: ImageChatTarget | null = selectedChatId
@@ -306,22 +296,14 @@ export function GroupChatView({
     const streamingName = streamingMember?.name ?? 'The group';
     const streamingAvatar = streamingMember?.avatarUrl ?? null;
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: switching chats should jump to the latest message
-    useEffect(() => {
-        scrollToBottom();
-    }, [selectedChatId, scrollToBottom]);
-
-    // biome-ignore lint/correctness/useExhaustiveDependencies: streaming output intentionally re-triggers the scroll
-    useEffect(() => {
-        scrollToBottom();
-    }, [
-        messages.length,
-        generation.optimisticUser,
-        generation.assistantText,
-        generation.reasoningText,
-        generation.streaming,
-        scrollToBottom,
-    ]);
+    useFollowTranscript(scrollToBottom, {
+        chatId: selectedChatId,
+        messageCount: messages.length,
+        optimisticUser: generation.optimisticUser,
+        assistantText: generation.assistantText,
+        reasoningText: generation.reasoningText,
+        streaming: generation.streaming,
+    });
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: speak once per completed reply
     useEffect(() => {
