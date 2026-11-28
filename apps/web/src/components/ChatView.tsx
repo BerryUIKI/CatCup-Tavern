@@ -45,6 +45,7 @@ import {
     useSettings,
     useUpdateMessage,
 } from '../hooks/data';
+import { useChatActions } from '../hooks/useChatActions';
 import { useGeneration } from '../hooks/useGeneration';
 import type { ImageChatTarget } from '../hooks/useImages';
 import { useImpersonation } from '../hooks/useImpersonation';
@@ -63,8 +64,8 @@ import { ImageGenerationDialog } from './ImageGenerationDialog';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
 import { MemoryDialog } from './MemoryDialog';
 import { MessageBubble, StreamingBubble } from './MessageBubble';
-import { Modal } from './Modal';
 import { QuickReplyBar } from './QuickReplyBar';
+import { RenameChatDialog } from './RenameChatDialog';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
 import { ToolsMenu, type ToolsMenuItem } from './ToolsMenu';
@@ -191,18 +192,12 @@ export function ChatView({
         );
     };
 
-    const [renameOpen, setRenameOpen] = useState(false);
-    const [renameValue, setRenameValue] = useState('');
     const [inspectorOpen, setInspectorOpen] = useState(false);
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [directorOpen, setDirectorOpen] = useState(false);
     const [imageDialog, setImageDialog] = useState<{ messageIndex?: number } | null>(null);
     const [galleryOpen, setGalleryOpen] = useState(false);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
-    /** Which destructive action is waiting on a confirmation. */
-    const [pendingDelete, setPendingDelete] = useState<{ kind: 'message'; index: number } | { kind: 'chat' } | null>(
-        null,
-    );
     const [draft, setDraft] = useState('');
     const [focusRequest, setFocusRequest] = useState(0);
     // A quick reply result arrives after a round trip; read the latest draft
@@ -229,6 +224,16 @@ export function ChatView({
     );
     const tts = useTts();
     useStopSpeechOnChatChange(selectedChatId, tts.stop);
+
+    const chatActions = useChatActions({
+        chatId: selectedChatId,
+        // `useRenameChat` resolves to the chat; the hook wants only its id.
+        renameChat: async (variables) => ({ chatId: (await renameChatMutation.mutateAsync(variables)).chatId }),
+        deleteChat: (chatId) => deleteChatMutation.mutateAsync(chatId),
+        // A rename moves the file, so the id changes and the view has to follow it.
+        onRenamed: (chatId) => onSelectChat(chatId),
+        busy: renameChatMutation.isPending || deleteChatMutation.isPending,
+    });
     const impersonation = useImpersonation({
         characterId: character?.id ?? null,
         chatId: selectedChatId,
@@ -440,47 +445,18 @@ export function ChatView({
         );
     };
 
-    const handleOpenRename = () => {
-        if (!selectedChatId) {
-            return;
-        }
-        setRenameValue(selectedChatId);
-        setRenameOpen(true);
-    };
-
-    const handleRename = () => {
-        if (!selectedChatId || !renameValue.trim()) {
-            return;
-        }
-        renameChatMutation.mutate(
-            { chatId: selectedChatId, name: renameValue.trim() },
-            {
-                onSuccess: (chat) => {
-                    setRenameOpen(false);
-                    onSelectChat(chat.chatId);
-                    pushToast('Chat renamed.', 'success');
-                },
-                onError: (error) => pushToast(error.message, 'error'),
-            },
-        );
-    };
-
-    const handleDeleteChat = () => {
-        if (!selectedChatId) {
-            return;
-        }
-        deleteChatMutation.mutate(selectedChatId, {
-            onSuccess: () => {
-                setPendingDelete(null);
-                pushToast('Chat deleted.', 'success');
-            },
-            onError: (error) => {
-                setPendingDelete(null);
-                pushToast(error.message, 'error');
-            },
-        });
-    };
-
+    const {
+        openRename,
+        rename,
+        renameOpen,
+        renameValue,
+        setRenameValue,
+        closeRename,
+        pendingDelete,
+        setPendingDelete,
+        deleteCurrentChat,
+        disabledReason,
+    } = chatActions;
     const actionsDisabled = generation.streaming || updateMessageMutation.isPending || deleteMessageMutation.isPending;
 
     const provider = settingsData?.providers.find((item) => item.id === settingsData.activeProviderId) ?? null;
@@ -497,7 +473,6 @@ export function ChatView({
         resolvedModel?.source === 'fallback' && resolvedModel.requested
             ? `${resolvedModel.requested} is not on this provider; using ${resolvedModel.model}.`
             : null;
-    const disabledReason = !selectedChatId ? 'Start a chat first.' : undefined;
 
     const tools: ToolsMenuItem[] = character
         ? [
@@ -513,7 +488,7 @@ export function ChatView({
                   id: 'rename',
                   label: 'Rename chat',
                   icon: Pencil,
-                  onSelect: handleOpenRename,
+                  onSelect: openRename,
                   disabled: !selectedChatId,
                   ...(disabledReason ? { hint: disabledReason } : {}),
               },
@@ -953,7 +928,7 @@ export function ChatView({
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {
-                        handleDeleteChat();
+                        deleteCurrentChat();
                     } else if (pendingDelete?.kind === 'message') {
                         handleDelete(pendingDelete.index);
                     }
@@ -961,44 +936,15 @@ export function ChatView({
                 busy={deleteMessageMutation.isPending || deleteChatMutation.isPending}
             />
 
-            <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Rename chat">
-                <div className="space-y-4 p-5">
-                    <div>
-                        <label className="label-text" htmlFor="chat-name">
-                            Chat name
-                        </label>
-                        <input
-                            id="chat-name"
-                            className="input-shell"
-                            value={renameValue}
-                            onChange={(event) => setRenameValue(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    handleRename();
-                                }
-                            }}
-                        />
-                        <p className="mt-1 text-xs text-parchment-dim">
-                            The chat is stored as a file, so renaming moves it. A name already in use gets a numeric
-                            suffix.
-                        </p>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <button type="button" className="btn-ghost" onClick={() => setRenameOpen(false)}>
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            className="btn-primary"
-                            onClick={handleRename}
-                            disabled={!renameValue.trim() || renameChatMutation.isPending}
-                        >
-                            {renameChatMutation.isPending ? <Spinner size={15} /> : null}
-                            Rename
-                        </button>
-                    </div>
-                </div>
-            </Modal>
+            <RenameChatDialog
+                open={renameOpen}
+                id="chat-name"
+                value={renameValue}
+                onChange={setRenameValue}
+                onCancel={closeRename}
+                onConfirm={rename}
+                pending={renameChatMutation.isPending}
+            />
         </div>
     );
 }
