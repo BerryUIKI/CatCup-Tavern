@@ -1,6 +1,6 @@
 # Milestones
 
-> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.5.0` on 2026-11-29; `0.5.0` adds the appearance and skin system, a `.catcup` container discriminated by its manifest, blank character creation (M6 slice 1) and the first two cuts of the stage C interface work; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and is not started; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
+> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.5.1` on 2026-11-29; `0.5.1` begins M5's i18n work with a Chinese interface chosen per profile and the first surfaces translated; `0.5.0` adds the appearance and skin system, a `.catcup` container discriminated by its manifest, blank character creation (M6 slice 1) and the first two cuts of the stage C interface work; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and is not started; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
 >
 > This document is the source of truth for scope, sequencing and acceptance criteria. If a roadmap table elsewhere disagrees with this file, this file wins.
 
@@ -27,8 +27,9 @@ timeline
         2026-11-16 : 0.3.2 - request protocols, custom provider, styled dropdowns, desktop fixes
         2026-11-26 : M2.5 - director, Telegram channel, aliases, lexical retrieval, 0.4.0
         2026-11-29 : 0.5.0 - appearance and skins, the .catcup container, blank card creation
+                   : 0.5.1 - a Chinese interface, chosen per profile
     section In progress
-        UX stages C-E : message experience, editors, accessibility
+        M5 : i18n landed for the first surfaces; mobile, accessibility, UX stages C-E
     section Planned
         M3 : STscript, full Quick Replies, getContext and the extension sandbox
         M4 : Authenticode signing; macOS and Linux releases
@@ -124,7 +125,7 @@ Released after the MVP, before M2:
 | **M2.5**  | Channels and guidance: director, Telegram, aliases, lexical retrieval      | Complete    | M1, M2     |
 | **M3**    | Scripting and extension compatibility: STscript, Quick Replies, getContext | Planned     | M1, M2     |
 | **M4**    | Desktop: signing, auto-updater, file associations, macOS/Linux             | In progress | M0, M1     |
-| **M5**    | Polish and release: mobile, i18n, accessibility, performance, CI, v1.0     | Planned     | M0–M4      |
+| **M5**    | Polish and release: mobile, i18n, accessibility, performance, CI, v1.0     | In progress | M0–M4      |
 | **M6**    | Game mode: three modes, a declarative plugin host, workspaces              | Planned     | M1, M2     |
 
 ## M0 — Runnable foundation (Complete)
@@ -444,7 +445,7 @@ The MVP takes the shell, the sidecar, the first-run path and the installer. Sign
 - [ ] Updates and file associations work — `.catcup` associations ship in the installer, and self-update lives behind the tray's **Check for Updates…**. The association has only been exercised from a development build. Self-update broke on the way out: 0.3.2's and 0.4.0's `latest.json` each named a download URL that answered 404, because the manifest was built from the bundler's on-disk file name while `gh release upload` had stored it with the spaces turned into dots. The workflow is fixed (upload first, read the stored name back, then fetch the URL the manifest advertises before publishing), and both published manifests were corrected in place on 2026-11-27 and verified end to end against the live release. This stays open until one release built by the fixed workflow — not a hand-corrected manifest — updates an installed app end to end. See [DESKTOP.md](DESKTOP.md#updates).
 - [x] Data can be migrated from the web build — `CATCUP_DATA_DIR` points the desktop app at an existing folder, so a web `data/` directory opens as it is. Verified by listing a web folder's characters from the desktop server; there is no in-app migration screen. See [DESKTOP.md](DESKTOP.md#data-directory).
 
-## M5 — Polish and release (Planned)
+## M5 — Polish and release (In progress)
 
 **Goal:** a v1.0 that is comfortable on phones, accessible, translatable and releasable.
 

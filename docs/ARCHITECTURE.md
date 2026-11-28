@@ -282,7 +282,7 @@ The authoritative scope, status and acceptance criteria live in [MILESTONES.md](
 | M2        | Complete    | Groups, summary memory, Quick Replies subset, TTS, images, CharX  |
 | M3        | Planned     | STscript, full Quick Replies, getContext/event bus, extensions    |
 | M4        | In progress | Signing, auto-updater, file associations, tray, macOS/Linux       |
-| M5        | Planned     | Mobile, i18n, accessibility, UX stages B–E, performance, v1.0     |
+| M5        | In progress | Mobile, i18n, accessibility, UX stages B–E, performance, v1.0     |
 
 ## 12. Decision log
 
