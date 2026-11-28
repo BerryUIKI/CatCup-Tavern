@@ -2,10 +2,15 @@
     "version": "0.0.1",
     "configurations": [
         {
-            "name": "catcup",
-            "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["start"],
-            "port": 8000
+            "name": "catcup-verify",
+            "runtimeExecutable": "node",
+            "runtimeArgs": ["apps/server/dist/index.js"],
+            "port": 8126,
+            "env": {
+                "CATCUP_DATA_DIR": "C:/Users/Berry/AppData/Local/Temp/catcup-rename-verify",
+                "CATCUP_PORT": "8126",
+                "CATCUP_LOG_LEVEL": "warn"
+            }
         },
         {
             "name": "site",

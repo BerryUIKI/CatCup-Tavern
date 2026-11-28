@@ -45,6 +45,7 @@ import {
     useSettings,
     useUpdateGroupMessage,
 } from '../hooks/data';
+import { useChatActions } from '../hooks/useChatActions';
 import { useGeneration } from '../hooks/useGeneration';
 import type { ImageChatTarget } from '../hooks/useImages';
 import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
@@ -61,8 +62,8 @@ import { ImageGenerationDialog } from './ImageGenerationDialog';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
 import { MemoryDialog } from './MemoryDialog';
 import { MessageBubble, StreamingBubble } from './MessageBubble';
-import { Modal } from './Modal';
 import { QuickReplyBar } from './QuickReplyBar';
+import { RenameChatDialog } from './RenameChatDialog';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
 import { ToolsMenu, type ToolsMenuItem } from './ToolsMenu';
@@ -148,14 +149,9 @@ export function GroupChatView({
     const pinnedPersonaId = chatPersonaId(chatQuery.data?.header.chat_metadata);
     const persona = resolvePersona({ personas, activePersonaId }, pinnedPersonaId);
 
-    const [renameOpen, setRenameOpen] = useState(false);
-    const [renameValue, setRenameValue] = useState('');
     const [manualSpeaker, setManualSpeaker] = useState('');
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [directorOpen, setDirectorOpen] = useState(false);
-    const [pendingDelete, setPendingDelete] = useState<{ kind: 'message'; index: number } | { kind: 'chat' } | null>(
-        null,
-    );
     const [imageDialog, setImageDialog] = useState<{ messageIndex?: number } | null>(null);
     const [galleryOpen, setGalleryOpen] = useState(false);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
@@ -529,46 +525,31 @@ export function GroupChatView({
         });
     };
 
-    const handleOpenRename = () => {
-        if (!selectedChatId) {
-            return;
-        }
-        setRenameValue(selectedChatId);
-        setRenameOpen(true);
-    };
+    const chatActions = useChatActions({
+        chatId: selectedChatId,
+        // `useRenameGroupChat` resolves to `{ chat, group }`; the hook wants
+        // only the id, so this adapter is where that shape difference stops.
+        renameChat: async (variables) => ({ chatId: (await renameChatMutation.mutateAsync(variables)).chat.chatId }),
+        deleteChat: (chatId) => deleteChatMutation.mutateAsync(chatId),
+        // A rename moves the file, so the id changes and the view has to follow
+        // it — through this view's own selector, which also records the group's
+        // `chat_id` the way SillyTavern does.
+        onRenamed: (chatId) => handleSelectChat(chatId),
+        busy: renameChatMutation.isPending || deleteChatMutation.isPending,
+    });
 
-    const handleRename = () => {
-        if (!selectedChatId || !renameValue.trim()) {
-            return;
-        }
-        renameChatMutation.mutate(
-            { chatId: selectedChatId, name: renameValue.trim() },
-            {
-                onSuccess: (result) => {
-                    setRenameOpen(false);
-                    handleSelectChat(result.chat.chatId);
-                    pushToast('Chat renamed.', 'success');
-                },
-                onError: (error) => pushToast(error.message, 'error'),
-            },
-        );
-    };
-
-    const handleDeleteChat = () => {
-        if (!selectedChatId) {
-            return;
-        }
-        deleteChatMutation.mutate(selectedChatId, {
-            onSuccess: () => {
-                setPendingDelete(null);
-                pushToast('Chat deleted.', 'success');
-            },
-            onError: (error) => {
-                setPendingDelete(null);
-                pushToast(error.message, 'error');
-            },
-        });
-    };
+    const {
+        openRename,
+        rename,
+        renameOpen,
+        renameValue,
+        setRenameValue,
+        closeRename,
+        pendingDelete,
+        setPendingDelete,
+        deleteCurrentChat,
+        disabledReason,
+    } = chatActions;
 
     const actionsDisabled = generation.streaming || updateMessageMutation.isPending || deleteMessageMutation.isPending;
 
@@ -584,14 +565,13 @@ export function GroupChatView({
         resolvedModel?.source === 'fallback' && resolvedModel.requested
             ? `${resolvedModel.requested} is not on this provider; using ${resolvedModel.model}.`
             : null;
-    const disabledReason = !selectedChatId ? 'Start a chat first.' : undefined;
 
     const tools: ToolsMenuItem[] = [
         {
             id: 'rename',
             label: 'Rename chat',
             icon: Pencil,
-            onSelect: handleOpenRename,
+            onSelect: openRename,
             disabled: !selectedChatId,
             ...(disabledReason ? { hint: disabledReason } : {}),
         },
@@ -1044,7 +1024,7 @@ export function GroupChatView({
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {
-                        handleDeleteChat();
+                        deleteCurrentChat();
                     } else if (pendingDelete?.kind === 'message') {
                         handleDelete(pendingDelete.index);
                     }
@@ -1052,44 +1032,18 @@ export function GroupChatView({
                 busy={deleteMessageMutation.isPending || deleteChatMutation.isPending}
             />
 
-            <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Rename chat">
-                <div className="space-y-4 p-5">
-                    <div>
-                        <label className="label-text" htmlFor="group-chat-name">
-                            Chat name
-                        </label>
-                        <input
-                            id="group-chat-name"
-                            className="input-shell"
-                            value={renameValue}
-                            onChange={(event) => setRenameValue(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    handleRename();
-                                }
-                            }}
-                        />
-                        <p className="mt-1 text-xs text-parchment-dim">
-                            The chat is stored as a file, so renaming moves it. A name already in use gets a numeric
-                            suffix.
-                        </p>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <button type="button" className="btn-ghost" onClick={() => setRenameOpen(false)}>
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            className="btn-primary"
-                            onClick={handleRename}
-                            disabled={!renameValue.trim() || renameChatMutation.isPending}
-                        >
-                            {renameChatMutation.isPending ? <Spinner size={15} /> : null}
-                            Rename
-                        </button>
-                    </div>
-                </div>
-            </Modal>
+            <RenameChatDialog
+                open={renameOpen}
+                // This view used to label `chat-name` while its input was
+                // `group-chat-name`, so the label reached nothing. The id is a
+                // prop now, and it is the one the input gets.
+                id="group-chat-name"
+                value={renameValue}
+                onChange={setRenameValue}
+                onCancel={closeRename}
+                onConfirm={rename}
+                pending={renameChatMutation.isPending}
+            />
         </div>
     );
 }
