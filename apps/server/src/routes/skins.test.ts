@@ -281,6 +281,37 @@ describe('exporting a skin', () => {
         const media = await call('GET', `/api/skins/${packaged.id}/media/media/display.woff2`);
         expect(media.statusCode).toBe(200);
         expect(media.rawPayload.length).toBe(WOFF2.length);
+
+        // Keeping the files is only half of it. The manifest also says the skin
+        // *has* a stylesheet and where its media index lives; a PUT that carries
+        // tokens alone must not write that declaration away, or the sheet stays
+        // on disk while `hasCss` says there is none and the next export ships an
+        // orphan the re-import drops.
+        const stored = await call('GET', `/api/skins/${packaged.id}`);
+        const skin = (stored.json() as { skin: { css?: string; assets?: string } }).skin;
+        expect(skin.css).toBe(packaged.css);
+        expect(skin.assets).toBe(packaged.assets);
+    });
+
+    it('exports the same declaration an edited skin still holds', async () => {
+        // The trip that exposes a lost declaration: edit, then export. If the
+        // manifest inside the archive has forgotten the stylesheet it carries,
+        // a re-import installs a skin that silently lost its styling.
+        await call('PUT', `/api/skins/${packaged.id}`, {
+            manifest: { ...packaged, tokens: { color: { ink: '#eeeeee' } } },
+        });
+
+        const exported = await call('GET', `/api/skins/${packaged.id}/export`);
+        expect(exported.statusCode).toBe(200);
+
+        const files = unzipSync(new Uint8Array(exported.rawPayload));
+        const manifest = JSON.parse(strFromU8(files['manifest.json'] ?? new Uint8Array())) as {
+            css?: string;
+            assets?: string;
+        };
+        expect(Object.keys(files)).toContain(packaged.css ?? '');
+        expect(manifest.css).toBe(packaged.css);
+        expect(manifest.assets).toBe(packaged.assets);
     });
 
     it('answers 404 for a skin that is not installed', async () => {

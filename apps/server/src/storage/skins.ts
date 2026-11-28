@@ -122,17 +122,32 @@ export async function getSkin(id: string): Promise<SkinManifest | null> {
  * stylesheet removed the stylesheet — the edit succeeded and the skin quietly
  * became a different one. `null` and `[]` still mean "remove", because the pack
  * reader passes exactly those when the package carries none.
+ *
+ * Keeping the *files* is not enough, and that is the second half of the same
+ * bug: a manifest also says whether it has a stylesheet and where its media
+ * index is. A caller that sends tokens alone leaves `css` and `assets` out of
+ * the manifest it sends, so writing that manifest verbatim left the sheet on
+ * disk but undeclared — served, yet invisible to `hasCss`, and exported as an
+ * orphan the re-import would drop. An omitted declaration is therefore carried
+ * forward from the manifest already stored, for exactly the same reason an
+ * omitted file is.
  */
 export async function installSkin(manifest: unknown, css?: string | null, assets?: SkinAsset[]): Promise<SkinManifest> {
     const parsed = skinManifestSchema.parse(manifest);
-    await withFileLock(skinFile(parsed.id), async () => {
-        await writeJsonFile(skinFile(parsed.id), parsed);
+    const previous = css === undefined || assets === undefined ? await getSkin(parsed.id) : null;
+    const merged: SkinManifest = {
+        ...parsed,
+        ...(parsed.css === undefined && previous?.css !== undefined ? { css: previous.css } : {}),
+        ...(parsed.assets === undefined && previous?.assets !== undefined ? { assets: previous.assets } : {}),
+    };
+    await withFileLock(skinFile(merged.id), async () => {
+        await writeJsonFile(skinFile(merged.id), merged);
         // The stylesheet lives beside the manifest rather than inside it: it is
         // a document the browser inserts, not data the app reads, and putting a
         // whole sheet in a JSON string would make the manifest unreadable by the
         // person editing it.
         if (css !== undefined) {
-            const sheet = skinCssFile(parsed.id);
+            const sheet = skinCssFile(merged.id);
             if (css) {
                 await writeTextFile(sheet, css);
             } else {
@@ -140,10 +155,10 @@ export async function installSkin(manifest: unknown, css?: string | null, assets
             }
         }
         if (assets !== undefined) {
-            await writeSkinAssets(parsed.id, assets);
+            await writeSkinAssets(merged.id, assets);
         }
     });
-    return parsed;
+    return merged;
 }
 
 /** One file an export carries, with the declaration it was installed under. */
