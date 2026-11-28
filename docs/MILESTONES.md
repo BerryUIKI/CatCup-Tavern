@@ -1,6 +1,6 @@
 # Milestones
 
-> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.4.0` on 2026-11-26; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and is not started; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
+> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.5.0` on 2026-11-29; `0.5.0` adds the appearance and skin system, a `.catcup` container discriminated by its manifest, blank character creation (M6 slice 1) and the first two cuts of the stage C interface work; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and is not started; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
 >
 > This document is the source of truth for scope, sequencing and acceptance criteria. If a roadmap table elsewhere disagrees with this file, this file wins.
 
@@ -26,6 +26,7 @@ timeline
         2026-11-15 : 0.3.1 - profiles and the shared layer, multi-model, book distillation
         2026-11-16 : 0.3.2 - request protocols, custom provider, styled dropdowns, desktop fixes
         2026-11-26 : M2.5 - director, Telegram channel, aliases, lexical retrieval, 0.4.0
+        2026-11-29 : 0.5.0 - appearance and skins, the .catcup container, blank card creation
     section In progress
         UX stages C-E : message experience, editors, accessibility
     section Planned
