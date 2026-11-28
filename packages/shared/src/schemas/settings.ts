@@ -92,7 +92,15 @@ export const DEFAULT_PERSONA: PersonaSettings = {
 export const LEGACY_PERSONA_ID = 'default';
 
 export const uiSettingsSchema = z.object({
-    /** Reserved for future i18n; the UI is English-only for now. */
+    /**
+     * The interface language, as a BCP 47 tag — `en`, `zh-CN`.
+     *
+     * A code rather than a deck: the translation ships with the app, and a
+     * settings file naming a language this build does not carry opens in English
+     * rather than failing, which is the same rule `skinId` follows. Per profile,
+     * like the skin: a profile is the unit that decides how the app presents
+     * itself.
+     */
     language: z.string().default('en'),
     /** The built-in theme's name — always `tavern-dark`; kept for round-tripping. */
     theme: z.string().default('tavern-dark'),

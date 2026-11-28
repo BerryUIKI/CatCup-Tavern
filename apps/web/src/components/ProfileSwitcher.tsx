@@ -1,7 +1,7 @@
 import type { ProfileSummary } from '@catcup/shared';
 import { Check, ChevronDown, Layers } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { Spinner } from './Spinner';
 
@@ -33,6 +33,7 @@ export function ProfileSwitcher({
     onManage,
 }: ProfileSwitcherProps) {
     const [open, setOpen] = useState(false);
+    const { t, tp } = useI18n();
     const menuId = useId();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -79,11 +80,11 @@ export function ProfileSwitcher({
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? menuId : undefined}
-                title="Switch profile"
+                title={t('profile.switchProfile')}
             >
                 <span className="flex items-center gap-1.5">
                     <Layers size={12} className="shrink-0 text-muted" aria-hidden="true" />
-                    <span className="text-caption uppercase tracking-[0.14em] text-muted">Profile</span>
+                    <span className="text-caption uppercase tracking-[0.14em] text-muted">{t('profile.profile')}</span>
                     {switching ? <Spinner size={10} className="ml-auto text-muted" /> : null}
                     <ChevronDown
                         size={12}
@@ -91,7 +92,9 @@ export function ProfileSwitcher({
                         aria-hidden="true"
                     />
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-parchment">{active?.name ?? 'No profile'}</span>
+                <span className="mt-0.5 block truncate text-xs text-parchment">
+                    {active?.name ?? t('profile.noProfile')}
+                </span>
                 <span className="mt-1 flex items-center gap-1.5">
                     <span
                         className={cn('size-1.5 shrink-0 rounded-full', providerReady ? 'bg-sage' : 'bg-amber/70')}
@@ -106,7 +109,7 @@ export function ProfileSwitcher({
                     ref={menuRef}
                     id={menuId}
                     role="menu"
-                    aria-label="Profiles"
+                    aria-label={t('profile.profiles')}
                     className="absolute bottom-full left-0 z-40 mb-1.5 w-full min-w-[220px] overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-float"
                 >
                     {live.map((profile) => {
@@ -134,8 +137,11 @@ export function ProfileSwitcher({
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate">{profile.name}</span>
                                     <span className="block truncate text-footnote text-muted">
-                                        {profile.counts.characters} characters · {profile.counts.chats} chats ·{' '}
-                                        {profile.counts.books} books
+                                        {t('profile.counts', {
+                                            characters: tp('profileCharacters', profile.counts.characters),
+                                            chats: tp('profileChats', profile.counts.chats),
+                                            books: tp('profileBooks', profile.counts.books),
+                                        })}
                                     </span>
                                 </span>
                                 {isActive ? <Check size={14} className="mt-0.5 shrink-0 text-amber" /> : null}
@@ -152,7 +158,7 @@ export function ProfileSwitcher({
                             onManage();
                         }}
                     >
-                        Manage profiles…
+                        {t('profile.manageProfiles')}
                     </button>
                 </div>
             ) : null}

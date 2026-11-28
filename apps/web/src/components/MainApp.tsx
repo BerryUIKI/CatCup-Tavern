@@ -33,6 +33,7 @@ import { ConfirmHost } from './ConfirmHost';
 import { GroupChatView } from './GroupChatView';
 import { GroupEditor } from './GroupEditor';
 import { ImportFromInstall } from './ImportFromInstall';
+import { LocaleSync } from './LocaleSync';
 import { Modal } from './Modal';
 import { NewCharacterDialog } from './NewCharacterDialog';
 import { SettingsDialog } from './SettingsDialog';
@@ -731,6 +732,7 @@ export function MainApp() {
             ) : null}
 
             <SkinApplier />
+            <LocaleSync />
             <ConfirmHost />
             <ToastViewport />
         </div>

@@ -115,7 +115,24 @@
      * component classes read. They are the app's whole elevation: cards,
      * raised controls, floating layers.
      */
-    --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    /*
+     * The display face is the one token a language has to move. `Newsreader` is
+     * a Latin subset, so a Chinese heading falls through to whatever the
+     * operating system calls `serif` — SimSun on Windows, which reads like a page
+     * of a document rather than a title. `--catcup-locale-display` is set on
+     * `:root` by `I18nProvider` from the locale's own stack, and this reference
+     * is what lets it in. A skin that sets `--font-display` outright still wins:
+     * the file is the person's own choice, and it replaces this whole value.
+     */
+    --font-display: var(
+        --catcup-locale-display,
+        "Newsreader",
+        "Iowan Old Style",
+        "Palatino Linotype",
+        "Book Antiqua",
+        Georgia,
+        serif
+    );
     --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 }

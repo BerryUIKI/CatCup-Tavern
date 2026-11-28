@@ -249,7 +249,8 @@ not only to how it looks today.
 | system mono  | `--font-mono`    | ids, URLs, headers — a monospace face is a property of the OS, not brand |
 
 - **Latin only, for now.** The subsets carry ASCII, Latin-1 and the accented Latin a European name
-  needs; a locale added in M5 brings its own subset rather than a font that already has it.
+  needs. A script the bundles do not cover falls through to the system, which is correct for body
+  text and not correct for a heading — see **Language** below.
 - **A skin may swap a face** by shipping a woff2 and setting `--font-sans` or `--font-display`. The
   extension is `woff2` and nothing else, so a theme file cannot smuggle in a format the browser
   handles differently.
@@ -259,6 +260,28 @@ not only to how it looks today.
 - The server sends `Cache-Control: immutable` for fonts and `/assets/` and `no-cache` for everything
   else, so a font downloads once and `index.html` is always revalidated — belt and braces for an app
   that updates itself.
+
+### Language
+
+The interface ships in English and 简体中文, chosen per profile in Settings → Appearance, and `I18nProvider`
+sets `<html lang>` and `dir` from it.
+
+- **A locale may carry a display stack.** `--font-display` is Latin-only, so a Chinese heading would
+  otherwise fall through to whatever the operating system calls `serif` — SimSun on Windows, which
+  reads like a page of a document rather than a title. `LOCALE_META[code].fontDisplay` names CJK
+  serifs first, `styles.css` reads it through `--catcup-locale-display`, and the Latin faces keep
+  doing the Latin work. These are system faces, not bundled files: every platform we ship has one,
+  offline, and a subsetted CJK face is its own piece of tooling.
+- **A skin still wins.** A skin that sets `--font-display` outright replaces the whole value,
+  including the locale layer — the file is the person's choice.
+- **Times and numbers follow the language.** `formatMessageTime(value, locale)` and `i18n.number`
+  take the tag from the translator; nothing formats with a hard-coded `en-US` any more.
+- **A new string lands in both decks.** This is the same rule as "docs are part of done", applied to
+  translation: a surface that has been extracted is not half-English later. See
+  [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **CJK sets tighter than Latin.** A Chinese label at 12 px with 0.12em tracking is already loose; keep
+  tracking off translated strings unless the Latin original used it for an all-caps label, which
+  Chinese has no equivalent of.
 
 | Role                   | Class          | Size / weight                     |
 | ---------------------- | -------------- | --------------------------------- |

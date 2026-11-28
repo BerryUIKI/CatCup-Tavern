@@ -121,7 +121,10 @@ Trunk-based development. `main` is the trunk and the only long-lived branch.
 
 ## Conventions
 
-- **English-first.** UI copy, comments, docs and error messages are English. i18n is deferred; keep user-facing strings centralized enough to extract later, but do not add an i18n framework yet.
+- **Interface strings live in the message deck.** User-facing text is in `apps/web/src/i18n/en.ts` (the
+  source) and its translations, never a literal in a component. `zh-CN` is the second language and
+  a surface counts as done when both decks have it. The mechanism is ~90 lines over `Intl` with no
+  dependency — see `docs/DEVELOPMENT.md#interface-strings`. Comments and `docs/` stay English.
 - API keys may only live in `data/secrets.json`. No API response may contain a plaintext key; the client sees only `hasKey`.
 - Single user + password. First-time setup is limited to loopback. LAN login uses the same password. Every shape can change the password; only the desktop can remove one, because a LAN server with none would be reachable and unauthenticated.
 - Before changing character card / chat / world info / preset schemas, compare with `.ref/SillyTavern` and preserve field names and the JSONL header format.

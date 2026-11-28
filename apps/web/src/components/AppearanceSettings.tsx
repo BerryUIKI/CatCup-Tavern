@@ -2,10 +2,14 @@ import { checkSkin, SKIN_CONTRAST_PAIRS, type SkinManifest, skinManifestSchema }
 import { AlertTriangle, Check, Download, Paintbrush, Pencil, Plus, RotateCcw, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useImportSkin, useInstallSkin, useRemoveSkin, useSettings, useSkins, useUpdateSettings } from '../hooks/data';
+import { useI18n, useLocale } from '../i18n/I18nProvider';
+import { LOCALES } from '../i18n/locales';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { applySkin, type InstalledSkin, toInstalledSkin, useSkinStore } from '../store/skin';
+import { Select } from './Select';
 import { SkinEditor } from './SkinEditor';
 import { SkinSurface } from './SkinSurface';
 import { Spinner } from './Spinner';
@@ -97,9 +101,12 @@ async function readSkinFile(file: File): Promise<PendingSkin> {
 }
 
 export function AppearanceSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const { setLocale } = useLocale();
     const settings = useSettings().data;
     const updateSettings = useUpdateSettings();
     const pushToast = useAppStore((state) => state.pushToast);
+    const pushErrorToast = useErrorToast();
     const skinsQuery = useSkins();
     const importSkin = useImportSkin();
     const installSkin = useInstallSkin();
@@ -231,8 +238,48 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
         }
     };
 
+    /**
+     * Save the language and repaint in it.
+     *
+     * The order matters: the server is written first and the interface switches
+     * once that succeeds, so a failed save leaves the screen saying what the
+     * settings file still says. It is saved immediately rather than through the
+     * leave guard for the same reason a skin choice is — there is nothing to
+     * discard, and the result is visible at once.
+     */
+    const chooseLanguage = async (code: string) => {
+        try {
+            await updateSettings.mutateAsync({ ui: { language: code } });
+            setLocale(code);
+            const name = LOCALES.find((locale) => locale.code === code)?.name ?? code;
+            pushToast(t('appearance.languageChanged', { language: name }), 'success');
+        } catch (error) {
+            // The one place this panel reports a failure through the shared
+            // helper: the sentence is the panel's own, and the server's line
+            // rides underneath it rather than replacing it.
+            pushErrorToast('appearance.languageFailed', error);
+        }
+    };
+
+    const language = settings?.ui.language ?? 'en';
+
     return (
         <div className="space-y-5 p-5">
+            <section aria-labelledby="language-heading">
+                <h3 id="language-heading" className="mb-2 text-sm font-medium text-parchment">
+                    {t('appearance.languageHeading')}
+                </h3>
+                <Select
+                    id="appearance-language"
+                    label={t('appearance.languageField')}
+                    description={t('appearance.languageHint')}
+                    value={language}
+                    options={LOCALES.map((locale) => ({ value: locale.code, label: locale.name }))}
+                    onChange={(code) => void chooseLanguage(code)}
+                    disabled={updateSettings.isPending}
+                />
+            </section>
+
             <p className="text-sm leading-relaxed text-muted">
                 A skin changes colours, type, spacing and elevation — everything the interface is painted with, and
                 nothing about how it behaves.

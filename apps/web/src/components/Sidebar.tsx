@@ -1,7 +1,7 @@
 import type { CharacterSummary, GroupView, ProfileSummary, ProviderPublic } from '@catcup/shared';
 import { BookOpen, FolderInput, LogOut, Pencil, Search, Settings2, Upload, UserPlus, Users, X } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import type { LibraryTab } from '../store/app';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -68,7 +68,12 @@ interface SidebarProps {
     titleBarHeight: number;
 }
 
-const ACTIVATION_SHORT = ['Natural', 'List', 'Manual', 'Pooled'];
+const ACTIVATION_KEYS = [
+    'sidebar.activation.natural',
+    'sidebar.activation.list',
+    'sidebar.activation.manual',
+    'sidebar.activation.pooled',
+] as const;
 
 export function Sidebar({
     characters,
@@ -115,6 +120,7 @@ export function Sidebar({
     onClose,
     titleBarHeight,
 }: SidebarProps) {
+    const { t, tp } = useI18n();
     // The desktop shell floats its window buttons over this rail's top-right
     // corner, so the brand row starts below them instead of under them. Zero
     // in a browser, which is also where the strip is absent entirely.
@@ -166,7 +172,7 @@ export function Sidebar({
                 'fixed inset-y-0 left-0 z-40 flex w-[286px] flex-col border-r border-line-soft bg-ink-soft/95 backdrop-blur-xl transition-transform duration-200 md:static md:z-auto md:translate-x-0 md:bg-ink-soft/55',
                 open ? 'translate-x-0 shadow-float' : '-translate-x-full md:translate-x-0',
             )}
-            aria-label="Library"
+            aria-label={t('sidebar.library')}
         >
             <div className="flex items-center gap-3 px-4 pb-3 pt-5" style={dragRegion}>
                 <Logo size={38} className="shrink-0 text-amber" />
@@ -174,16 +180,21 @@ export function Sidebar({
                     <h1 className="truncate font-display text-lg leading-tight tracking-wide text-parchment">
                         CatCup Tavern
                     </h1>
-                    <p className="text-footnote text-muted">Stories, served warm.</p>
+                    <p className="text-footnote text-muted">{t('sidebar.tagline')}</p>
                 </div>
-                <button type="button" className="icon-btn md:hidden" onClick={onClose} aria-label="Close library">
+                <button
+                    type="button"
+                    className="icon-btn md:hidden"
+                    onClick={onClose}
+                    aria-label={t('sidebar.closeLibrary')}
+                >
                     <X size={18} />
                 </button>
             </div>
 
             <div className="mx-3 mb-2 grid grid-cols-2 gap-1 rounded-xl border border-line/70 bg-ink/50 p-1">
-                {tabButton('characters', 'Characters', <BookOpen size={13} />)}
-                {tabButton('groups', 'Groups', <Users size={13} />)}
+                {tabButton('characters', t('sidebar.charactersTab'), <BookOpen size={13} />)}
+                {tabButton('groups', t('sidebar.groupsTab'), <Users size={13} />)}
             </div>
 
             <div className="px-3 pb-2">
@@ -196,9 +207,11 @@ export function Sidebar({
                         type="search"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        placeholder={libraryTab === 'groups' ? 'Search groups' : 'Search characters'}
+                        placeholder={
+                            libraryTab === 'groups' ? t('sidebar.searchGroups') : t('sidebar.searchCharacters')
+                        }
                         className="input-shell py-2 pl-9 text-sm"
-                        aria-label={libraryTab === 'groups' ? 'Search groups' : 'Search characters'}
+                        aria-label={libraryTab === 'groups' ? t('sidebar.searchGroups') : t('sidebar.searchCharacters')}
                     />
                 </div>
             </div>
@@ -213,7 +226,7 @@ export function Sidebar({
                             disabled={importing}
                         >
                             {importing ? <Spinner size={15} /> : <Upload size={16} />}
-                            {importing ? 'Importing…' : 'Import'}
+                            {importing ? t('sidebar.importing') : t('sidebar.import')}
                         </button>
                         <button
                             type="button"
@@ -221,7 +234,7 @@ export function Sidebar({
                             onClick={onNewCharacter}
                         >
                             <UserPlus size={16} />
-                            New
+                            {t('sidebar.new')}
                         </button>
                     </div>
                     <input
@@ -238,7 +251,7 @@ export function Sidebar({
                         onClick={onImportFromInstall}
                     >
                         <FolderInput size={14} />
-                        Import from another app
+                        {t('sidebar.importFromAnotherApp')}
                     </button>
                     <button
                         type="button"
@@ -246,7 +259,7 @@ export function Sidebar({
                         onClick={onDistillBook}
                     >
                         <BookOpen size={14} />
-                        Distil from a book
+                        {t('sidebar.distillFromBook')}
                     </button>
                 </div>
             ) : (
@@ -257,7 +270,7 @@ export function Sidebar({
                         onClick={onNewGroup}
                     >
                         <Users size={16} />
-                        New group
+                        {t('sidebar.newGroup')}
                     </button>
                 </div>
             )}
@@ -292,14 +305,14 @@ export function Sidebar({
                     <div className="px-4 py-10 text-center text-sm leading-relaxed text-muted">
                         {groups.length === 0 ? (
                             <>
-                                <p>No groups yet. Bring two or more characters into one room.</p>
+                                <p>{t('sidebar.noGroups')}</p>
                                 <button type="button" className="btn-ghost mx-auto mt-3" onClick={onNewGroup}>
                                     <Users size={15} />
-                                    New group
+                                    {t('sidebar.newGroup')}
                                 </button>
                             </>
                         ) : (
-                            'No groups match this search.'
+                            t('sidebar.noGroupsMatch')
                         )}
                     </div>
                 ) : (
@@ -335,14 +348,16 @@ export function Sidebar({
                                                 {group.disabled_members.length > 0 ? (
                                                     <span
                                                         className="size-1.5 shrink-0 rounded-full bg-muted/60"
-                                                        title="Some members are muted"
+                                                        title={t('sidebar.someMembersMuted')}
                                                     />
                                                 ) : null}
                                             </span>
                                             <span className="block truncate text-footnote text-muted">
-                                                {group.memberDetails.length}{' '}
-                                                {group.memberDetails.length === 1 ? 'member' : 'members'} ·{' '}
-                                                {ACTIVATION_SHORT[group.activation_strategy] ?? 'Natural'}
+                                                {tp('groupMembers', group.memberDetails.length)} ·{' '}
+                                                {t(
+                                                    ACTIVATION_KEYS[group.activation_strategy] ??
+                                                        'sidebar.activation.natural',
+                                                )}
                                             </span>
                                         </span>
                                         {active ? <span className="size-1.5 shrink-0 rounded-full bg-amber" /> : null}
@@ -350,7 +365,7 @@ export function Sidebar({
                                     <button
                                         type="button"
                                         onClick={() => onEditGroup(group.id)}
-                                        aria-label={`Edit ${group.name}`}
+                                        aria-label={t('sidebar.editGroup', { name: group.name })}
                                         className="icon-btn mr-1.5 size-7 shrink-0 text-muted hover:text-parchment"
                                     >
                                         <Pencil size={13} />
@@ -366,7 +381,7 @@ export function Sidebar({
                 <ProfileSwitcher
                     profiles={profiles ?? []}
                     activeProfileId={activeProfileId}
-                    providerLine={activeProviderName ?? 'No provider configured'}
+                    providerLine={activeProviderName ?? t('sidebar.noProviderConfigured')}
                     providerReady={activeProviderReady}
                     switching={switchingProfile}
                     onSwitch={onSwitchProfile}
@@ -374,18 +389,20 @@ export function Sidebar({
                 />
                 <div className="mb-2 rounded-lg bg-surface/60 px-3 py-2">
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-caption uppercase tracking-[0.14em] text-muted">Active provider</p>
+                        <p className="text-caption uppercase tracking-[0.14em] text-muted">
+                            {t('sidebar.activeProvider')}
+                        </p>
                         <span
                             className={cn(
                                 'size-2 shrink-0 rounded-full',
                                 activeProviderReady ? 'bg-sage' : 'bg-amber/70',
                             )}
-                            title={activeProviderReady ? 'Provider ready' : 'API key may be required'}
+                            title={activeProviderReady ? t('sidebar.providerReady') : t('sidebar.apiKeyMayBeRequired')}
                         />
                     </div>
                     {switchableProviders.length > 1 ? (
                         <Select
-                            label="Active provider"
+                            label={t('sidebar.activeProvider')}
                             hideLabel
                             size="sm"
                             className="mt-1"
@@ -397,14 +414,16 @@ export function Sidebar({
                             }))}
                         />
                     ) : (
-                        <p className="truncate text-xs text-parchment-dim">{activeProviderName ?? 'Not configured'}</p>
+                        <p className="truncate text-xs text-parchment-dim">
+                            {activeProviderName ?? t('sidebar.notConfigured')}
+                        </p>
                     )}
                 </div>
 
                 <div className="flex items-center gap-2">
                     <button type="button" className="btn-ghost flex-1 justify-start" onClick={onOpenSettings}>
                         <Settings2 size={16} />
-                        Settings
+                        {t('sidebar.settings')}
                     </button>
                     {onLogout ? (
                         <button
@@ -412,8 +431,8 @@ export function Sidebar({
                             className="icon-btn"
                             onClick={onLogout}
                             disabled={loggingOut}
-                            title="Sign out"
-                            aria-label="Sign out"
+                            title={t('sidebar.signOut')}
+                            aria-label={t('sidebar.signOut')}
                         >
                             {loggingOut ? <Spinner size={16} /> : <LogOut size={17} />}
                         </button>

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { LoginScreen, SetupScreen, SplashScreen } from './components/AuthScreens';
 import { MainApp } from './components/MainApp';
 import { useAuthStatus } from './hooks/data';
+import { useI18n } from './i18n/I18nProvider';
 
 /**
  * Keep the browser's chrome colour in step with the page.
@@ -27,6 +28,7 @@ function useThemeColor() {
 export default function App() {
     const auth = useAuthStatus();
     const { refetch } = auth;
+    const { t } = useI18n();
     useThemeColor();
 
     useEffect(() => {
@@ -45,12 +47,12 @@ export default function App() {
         return (
             <div className="flex min-h-dvh items-center justify-center px-6 text-center">
                 <div>
-                    <p className="font-display text-xl text-parchment">Cannot reach the tavern server.</p>
+                    <p className="font-display text-xl text-parchment">{t('app.unreachableTitle')}</p>
                     <p className="mt-2 text-sm text-muted">
-                        {auth.error instanceof Error ? auth.error.message : 'Unknown error'}
+                        {auth.error instanceof Error ? auth.error.message : t('app.unknownError')}
                     </p>
                     <button type="button" className="btn-primary mt-5" onClick={() => void refetch()}>
-                        Try again
+                        {t('app.tryAgain')}
                     </button>
                 </div>
             </div>
