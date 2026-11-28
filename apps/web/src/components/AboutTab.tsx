@@ -22,6 +22,7 @@ const WORKS = [
     'Edit character cards and export them back to PNG or JSON, or as a CharX or .catcup package with its assets.',
     'A character library with tags, favorites, tag and favorite filters, five sort orders, and bulk favorite, tag and delete actions.',
     'Windows desktop app that installs without an administrator, carries its own runtime, lives in the tray and updates itself.',
+    'An interface in English or 简体中文, chosen per profile; the sign-in screen, library rail, Settings navigation and appearance panel are translated, and the rest is being moved over.',
 ];
 
 const DOES_NOT_WORK = [
@@ -32,7 +33,7 @@ const DOES_NOT_WORK = [
     'Regex scripts are global only: per-character and per-preset scopes are not implemented.',
     'Personas have no avatars, no per-persona injection settings and no attached lorebook.',
     'Story mode: chapters, scenes and a story graph are designed but not built.',
-    'Phone-sized layouts and translated interfaces.',
+    'Phone-sized layouts.',
     'A signed installer — SmartScreen warns once on a downloaded copy.',
 ];
 

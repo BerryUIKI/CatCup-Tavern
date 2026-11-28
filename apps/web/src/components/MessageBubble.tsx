@@ -16,7 +16,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { galleryImageUrl } from '../lib/api';
 import { cn } from '../lib/cn';
 import { formatMessageTime } from '../lib/format';
@@ -124,6 +124,9 @@ export function MessageBubble({
     onIllustrate,
     onChoose,
 }: MessageBubbleProps) {
+    // Only the timestamp's format is taken from here; the rest of this bubble
+    // is a surface of its own, extracted later.
+    const { locale } = useI18n();
     const isUser = Boolean(message.is_user);
     /** SillyTavern narrator messages carry this type but are not user messages. */
     const isNarrator = message.extra?.type === 'narrator';
@@ -193,7 +196,7 @@ export function MessageBubble({
                         {message.name || (isUser ? 'You' : isNarrator ? 'System' : characterName)}
                     </span>
                     {message.send_date ? (
-                        <span className="text-caption text-muted">{formatMessageTime(message.send_date)}</span>
+                        <span className="text-caption text-muted">{formatMessageTime(message.send_date, locale)}</span>
                     ) : null}
                 </header>
 

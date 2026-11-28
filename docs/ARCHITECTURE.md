@@ -290,7 +290,7 @@ The authoritative scope, status and acceptance criteria live in [MILESTONES.md](
 - **Assemble prompts on the server.** Keys, token budgeting and world-info scanning stay on one side; LAN mode never stores keys in a browser.
 - **Filesystem storage.** ST's ecosystem is built on files. At single-user scale the migration and hand-editing convenience outweigh SQLite.
 - **Single user + password.** v1 is explicitly not multi-tenant; per-user isolation would add cost to every endpoint and storage path. Revisit if the need appears.
-- **English-first, i18n later.** The initial UI and docs are English; i18n is a deliberate later step rather than a half-built locale layer.
+- **One message deck, two languages.** Every user-facing string is a key in `apps/web/src/i18n/en.ts`, and a translation is a typed mirror of it, so a missing key is a compile error rather than a blank in another language. The runtime is a few dozen lines over `Intl.PluralRules` and `Intl.DateTimeFormat` with no dependency; `ui.language` picks the deck, per profile. `docs/` stays English.
 
 ## 13. Related documentation
 

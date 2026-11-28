@@ -39,9 +39,10 @@ The server serves `apps/web/dist` when it exists. The first run asks for a passw
 | `pnpm start`                          | Run the built server                                                |
 | `pnpm typecheck`                      | TypeScript across all workspace packages                            |
 | `pnpm test`                           | Vitest across packages                                              |
-| `pnpm lint` / `pnpm lint:fix`         | Biome check / safe fixes                                            |
+| `pnpm lint` / `pnpm lint:fix`         | Biome, the NUL check and the i18n ratchet / Biome fixes             |
 | `pnpm format`                         | Biome formatter                                                     |
 | `pnpm --filter @catcup/server test`   | Server tests only                                                   |
+| `pnpm --filter @catcup/web test`      | Message-deck tests only (no DOM)                                    |
 | `pnpm --filter @catcup/web build`     | Web build only                                                      |
 | `pnpm --filter @catcup/desktop build` | Windows installer; build the server and SPA first                   |
 | `pnpm site`                           | Build the landing page into `site/dist`                             |
@@ -156,6 +157,30 @@ Use this checklist for a typical vertical slice:
 5. **Docs**: update the relevant `docs/` page, `CHANGELOG.md` and, if scope changed, `MILESTONES.md`.
 6. **Quality gates**: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`.
 7. **PR**: branch from `main`, keep it short-lived, target `main`, squash-merge; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Interface strings
+
+The interface ships in English and 简体中文, and every user-facing string comes from a deck rather than a component.
+
+| Path                            | Holds                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `apps/web/src/i18n/en.ts`       | The source deck, plus `enPlurals`                                       |
+| `apps/web/src/i18n/zh-CN.ts`    | The mirror, typed against `en`                                          |
+| `apps/web/src/i18n/core.ts`     | Lookup, interpolation, plural selection, `t` / `tp` / `number` / `time` |
+| `apps/web/src/i18n/locales.ts`  | The languages offered — code, endonym, direction, CJK display stack     |
+| `apps/web/src/i18n/registry.ts` | Decks keyed by `ui.language`                                            |
+| `scripts/check-i18n.mjs`        | The ratchet described below                                             |
+
+- **Use it.** `const { t } = useI18n()` then `t('sidebar.settings')`. A mistyped path is a type error, because `t` takes the deck's own key union. In a hook that also needs plurals, destructure `{ t, tp }`; for a number or a time, `i18n.number(...)` / `i18n.time(...)`.
+- **Group by surface, not by component.** `auth`, `sidebar`, `settings`. A key is named for what it says and where it is, so someone translating a screen reads one namespace.
+- **A slice is done in both decks.** `zhCNMessages` is `DeepMirror<Messages>`, so a missing key fails `tsc`; the test in `i18n.test.ts` additionally asserts that both decks ask for the same `{placeholders}`. Never add a key to `en` alone unless the surface is deliberately mid-extraction, and never ship that.
+- **Plurals go in `enPlurals`, not the deck**, because the two have different mirrors. `tp('groupMembers', n)` picks `one` / `other` / … by `Intl.PluralRules`, falls back to `other`, and fills `{count}`. A translation declares only the categories its language has — Chinese has `other` alone.
+- **Interpolate with names, never positions**: `{name}`, not `%s`, so a translation can move it.
+- **Do not add a framework.** The runtime is a few dozen lines over `Intl` and the decks are typed; a message-parsing library would be larger than the problem and would not give the compile-time parity.
+- **The ratchet.** `node scripts/check-i18n.mjs` scans `.tsx` files for JSX text, `placeholder`/`title`/`aria-label`/`alt`/`label`-style props and literal `pushToast(` arguments, and fails on any that is in a file not listed in its `PENDING` set. i18n is being landed surface by surface; `PENDING` is the list of surfaces not yet extracted and is only ever shortened. Run `node scripts/check-i18n.mjs --list` to see what a file still holds.
+- **The language lives in `ui.language`**, per profile, saved by Settings → Appearance. `LocaleSync` applies it at the app root; `I18nProvider` sets `<html lang>` / `dir` and the locale's display font. Before sign-in there is no profile, so the sign-in screen uses the browser's own preference.
+- **A new language** is a deck file, an entry in `locales.ts`, and an entry in `registry.ts`. Adding a third language is when the static imports in `registry.ts` should become lazy.
+- **Server errors stay English.** They reach a toast through `useErrorToast()`, which shows the caller's translated sentence as the title and the server's line beneath it. Translating by error `code` is the remaining step.
 
 ## Adding a provider
 

@@ -3,6 +3,7 @@ import { Eye, EyeOff, KeyRound, LogIn, ShieldCheck } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { useLogin, useSetup } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { Logo } from './Logo';
 import { Spinner } from './Spinner';
@@ -19,6 +20,7 @@ interface PasswordFieldProps {
 
 function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, placeholder }: PasswordFieldProps) {
     const [visible, setVisible] = useState(false);
+    const { t } = useI18n();
 
     return (
         <div>
@@ -44,7 +46,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, pl
                     type="button"
                     className="icon-btn absolute right-1.5 top-1/2 size-8 -translate-y-1/2"
                     onClick={() => setVisible((current) => !current)}
-                    aria-label={visible ? 'Hide password' : 'Show password'}
+                    aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
                 >
                     {visible ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -68,15 +70,14 @@ function FormError({ message }: { message: string | null }) {
 }
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+    const { t } = useI18n();
     return (
         <div className="relative flex min-h-dvh items-center justify-center px-5 py-10">
             <div className="w-full max-w-md">
                 <div className="mb-8 flex flex-col items-center text-center">
                     <Logo size={58} className="logo-glow text-amber" />
                     <h1 className="mt-4 font-display text-3xl tracking-wide text-parchment">CatCup Tavern</h1>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-                        A quiet room for stories, characters, and long conversations.
-                    </p>
+                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">{t('auth.subtitle')}</p>
                 </div>
 
                 <div className="tavern-panel p-6 sm:p-7">
@@ -85,7 +86,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
                     {children}
                 </div>
 
-                <p className="mt-5 text-center text-xs text-muted">Local-first. API keys stay on the server.</p>
+                <p className="mt-5 text-center text-xs text-muted">{t('auth.localFirst')}</p>
             </div>
         </div>
     );
@@ -102,6 +103,7 @@ export function SplashScreen() {
 
 export function SetupScreen() {
     const setup = useSetup();
+    const { t } = useI18n();
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -111,55 +113,49 @@ export function SetupScreen() {
         setError(null);
 
         if (password.length < 8) {
-            setError('Use at least 8 characters.');
+            setError(t('auth.passwordTooShort'));
             return;
         }
         if (password !== confirm) {
-            setError('The passwords do not match.');
+            setError(t('auth.passwordMismatch'));
             return;
         }
 
         try {
             await setup.mutateAsync(password);
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : 'Setup failed.');
+            setError(caught instanceof Error ? caught.message : t('auth.setupFailed'));
         }
     };
 
     return (
-        <AuthShell
-            title="Welcome in"
-            subtitle="Set an access password for this tavern. You will use it here and on any device on your local network."
-        >
+        <AuthShell title={t('auth.setupTitle')} subtitle={t('auth.setupSubtitle')}>
             <form className="mt-5 space-y-4" onSubmit={submit}>
                 <PasswordField
                     id="new-password"
-                    label="Access password"
+                    label={t('auth.accessPassword')}
                     value={password}
                     onChange={setPassword}
                     autoComplete="new-password"
                     autoFocus
-                    placeholder="At least 8 characters"
+                    placeholder={t('auth.placeholderTooShort')}
                 />
                 <PasswordField
                     id="confirm-password"
-                    label="Confirm password"
+                    label={t('auth.confirmPassword')}
                     value={confirm}
                     onChange={setConfirm}
                     autoComplete="new-password"
-                    placeholder="Repeat the password"
+                    placeholder={t('auth.placeholderRepeat')}
                 />
                 <FormError message={error} />
                 <button type="submit" className="btn-primary w-full" disabled={setup.isPending}>
                     {setup.isPending ? <Spinner size={16} /> : <ShieldCheck size={17} />}
-                    {setup.isPending ? 'Creating…' : 'Create password'}
+                    {setup.isPending ? t('auth.creating') : t('auth.createPassword')}
                 </button>
             </form>
 
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-                First-time setup must be completed on the computer running the server. If you plan to use this over LAN,
-                set the password here first.
-            </p>
+            <p className="mt-4 text-xs leading-relaxed text-muted">{t('auth.setupNote')}</p>
         </AuthShell>
     );
 }
@@ -174,6 +170,7 @@ export function SetupScreen() {
  */
 export function LoginScreen({ openSession = false }: { openSession?: boolean }) {
     const login = useLogin();
+    const { t } = useI18n();
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
 
@@ -182,43 +179,37 @@ export function LoginScreen({ openSession = false }: { openSession?: boolean }) 
         setError(null);
 
         if (!password) {
-            setError('Enter the access password.');
+            setError(t('auth.passwordRequired'));
             return;
         }
 
         try {
             await login.mutateAsync(password);
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : 'Login failed.');
+            setError(caught instanceof Error ? caught.message : t('auth.loginFailed'));
         }
     };
 
     return (
-        <AuthShell
-            title="Welcome back"
-            subtitle="Enter the access password to continue. This device will stay signed in for 30 days."
-        >
+        <AuthShell title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')}>
             <form className="mt-5 space-y-4" onSubmit={submit}>
                 <PasswordField
                     id="password"
-                    label="Access password"
+                    label={t('auth.accessPassword')}
                     value={password}
                     onChange={setPassword}
                     autoComplete="current-password"
                     autoFocus
-                    placeholder="Password"
+                    placeholder={t('auth.placeholderPassword')}
                 />
                 <FormError message={error} />
                 <button type="submit" className={cn('btn-primary w-full')} disabled={login.isPending}>
                     {login.isPending ? <Spinner size={16} /> : <LogIn size={17} />}
-                    {login.isPending ? 'Opening…' : 'Enter the tavern'}
+                    {login.isPending ? t('auth.opening') : t('auth.enterTavern')}
                 </button>
             </form>
             {openSession ? (
-                <p className="mt-4 text-xs leading-relaxed text-muted">
-                    This desktop install normally opens without a password. Sign in here if one was set elsewhere, or
-                    restart the app to open directly.
-                </p>
+                <p className="mt-4 text-xs leading-relaxed text-muted">{t('auth.openSessionNote')}</p>
             ) : null}
         </AuthShell>
     );

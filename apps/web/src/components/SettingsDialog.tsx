@@ -36,6 +36,7 @@ import {
     useUpdateSettings,
     useWorlds,
 } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
 import type { SettingsDraftHandle } from '../lib/settingsDraft';
@@ -63,118 +64,50 @@ import { WorldInfoEditor } from './WorldInfoEditor';
 
 export type { SettingsSectionId };
 
-type SettingsGroup = 'Model' | 'Prompt' | 'Chat' | 'Media' | 'About';
+/**
+ * The five headings the navigation groups sections under.
+ *
+ * A stable key rather than the English word: the heading is looked up in the
+ * deck at render time, so the grouping stays a property of the code while what
+ * the group is called belongs to the language. `GROUPS` below is the order.
+ */
+type SettingsGroup = 'model' | 'prompt' | 'chat' | 'media' | 'about';
 
 interface SettingsSection {
     id: SettingsSectionId;
-    label: string;
     icon: typeof Server;
     group: SettingsGroup;
-    description: string;
 }
 
+/**
+ * Where a section's name and description live in the deck.
+ *
+ * The type is a template literal over the section id, so the key is derived
+ * from `id` rather than written beside it — a section cannot point at another
+ * section's words, and a new id has no key until the deck has one.
+ */
+const sectionLabel = (id: SettingsSectionId) => `settings.sections.${id}.label` as const;
+const sectionDescription = (id: SettingsSectionId) => `settings.sections.${id}.description` as const;
+const groupLabel = (group: SettingsGroup) => `settings.groups.${group}` as const;
+
 const SECTIONS: SettingsSection[] = [
-    {
-        id: 'profiles',
-        label: 'Profiles',
-        icon: Layers,
-        group: 'Model',
-        description: 'Each profile is its own cast, lorebooks, presets and settings; the provider list is shared.',
-    },
-    {
-        id: 'providers',
-        label: 'Providers',
-        icon: Server,
-        group: 'Model',
-        description: 'Choose the model service CatCup talks to, and test it before you rely on it.',
-    },
-    {
-        id: 'generation',
-        label: 'Generation',
-        icon: SlidersHorizontal,
-        group: 'Model',
-        description: 'Sampling defaults used by every chat unless a preset overrides them.',
-    },
-    {
-        id: 'prompts',
-        label: 'Prompts',
-        icon: ListOrdered,
-        group: 'Prompt',
-        description: 'The active prompt preset, its order and its assembly formats.',
-    },
-    {
-        id: 'worldinfo',
-        label: 'World Info',
-        icon: BookOpen,
-        group: 'Prompt',
-        description: 'Lorebooks scanned for every chat, and the books stored on this device.',
-    },
-    {
-        id: 'regex',
-        label: 'Regex',
-        icon: Regex,
-        group: 'Prompt',
-        description: 'Scripts that rewrite messages on display, for the prompt, or both.',
-    },
-    {
-        id: 'memory',
-        label: 'Memory',
-        icon: Brain,
-        group: 'Prompt',
-        description: 'A rolling summary injected into the prompt and stored with the chat.',
-    },
-    {
-        id: 'im',
-        label: 'Instant messaging',
-        icon: MessageCircle,
-        group: 'Chat',
-        description: 'Talk to a character from Telegram, and hear when a reply is ready.',
-    },
-    {
-        id: 'persona',
-        label: 'Persona',
-        icon: UserRound,
-        group: 'Chat',
-        description: 'The identity you speak as, and the personas you can switch between.',
-    },
-    {
-        id: 'quickreplies',
-        label: 'Quick Replies',
-        icon: Zap,
-        group: 'Chat',
-        description: 'Buttons and slash commands that insert text or trigger generation.',
-    },
-    {
-        id: 'tts',
-        label: 'TTS',
-        icon: Volume2,
-        group: 'Media',
-        description: 'Speak replies aloud with browser voices or a compatible service.',
-    },
-    {
-        id: 'images',
-        label: 'Images',
-        icon: ImagePlus,
-        group: 'Media',
-        description: 'Generate illustrations through a local or hosted image backend.',
-    },
-    {
-        id: 'appearance',
-        label: 'Appearance',
-        icon: Paintbrush,
-        group: 'About',
-        description: 'The skin this profile shows the interface in.',
-    },
-    {
-        id: 'about',
-        label: 'About',
-        icon: Info,
-        group: 'About',
-        description: 'Version, storage locations and the licenses behind CatCup.',
-    },
+    { id: 'profiles', icon: Layers, group: 'model' },
+    { id: 'providers', icon: Server, group: 'model' },
+    { id: 'generation', icon: SlidersHorizontal, group: 'model' },
+    { id: 'prompts', icon: ListOrdered, group: 'prompt' },
+    { id: 'worldinfo', icon: BookOpen, group: 'prompt' },
+    { id: 'regex', icon: Regex, group: 'prompt' },
+    { id: 'memory', icon: Brain, group: 'prompt' },
+    { id: 'im', icon: MessageCircle, group: 'chat' },
+    { id: 'persona', icon: UserRound, group: 'chat' },
+    { id: 'quickreplies', icon: Zap, group: 'chat' },
+    { id: 'tts', icon: Volume2, group: 'media' },
+    { id: 'images', icon: ImagePlus, group: 'media' },
+    { id: 'appearance', icon: Paintbrush, group: 'about' },
+    { id: 'about', icon: Info, group: 'about' },
 ];
 
-const GROUPS: SettingsGroup[] = ['Model', 'Prompt', 'Chat', 'Media', 'About'];
+const GROUPS: SettingsGroup[] = ['model', 'prompt', 'chat', 'media', 'about'];
 
 type PendingLeave = { type: 'section'; id: SettingsSectionId } | { type: 'close' } | null;
 
@@ -235,6 +168,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         };
     }, []);
 
+    const { t } = useI18n();
     const activeSection = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
     const ActiveSectionIcon = activeSection?.icon ?? Server;
     const generationDirty =
@@ -889,7 +823,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             <Modal
                 open={open}
                 onClose={requestClose}
-                title="Settings"
+                title={t('settings.title')}
                 widthClassName="max-w-5xl"
                 bodyClassName="overflow-hidden"
             >
@@ -897,12 +831,12 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     <div className="shrink-0 border-b border-line-soft p-3 md:hidden">
                         <Select<SettingsSectionId>
                             id="settings-section-select"
-                            label="Settings section"
+                            label={t('settings.sectionSelect')}
                             value={section}
                             options={SECTIONS.map((item) => ({
                                 value: item.id,
-                                label: item.label,
-                                description: item.group,
+                                label: t(sectionLabel(item.id)),
+                                description: t(groupLabel(item.group)),
                             }))}
                             onChange={requestSection}
                         />
@@ -910,7 +844,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
                     <nav
                         className="hidden w-52 shrink-0 overflow-y-auto border-r border-line-soft px-3 py-4 md:block"
-                        aria-label="Settings sections"
+                        aria-label={t('settings.sectionsNav')}
                     >
                         <div role="tablist" aria-orientation="vertical" onKeyDown={handleNavKeyDown}>
                             {GROUPS.map((group) => (
@@ -919,7 +853,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                         role="presentation"
                                         className="mb-1 px-2 text-footnote font-medium uppercase tracking-[0.14em] text-muted"
                                     >
-                                        {group}
+                                        {t(groupLabel(group))}
                                     </p>
                                     <div className="space-y-0.5">
                                         {SECTIONS.filter((item) => item.group === group).map((item) => {
@@ -949,7 +883,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                                         size={15}
                                                         className={active ? 'shrink-0 text-amber' : 'shrink-0'}
                                                     />
-                                                    <span className="truncate">{item.label}</span>
+                                                    <span className="truncate">{t(sectionLabel(item.id))}</span>
                                                 </button>
                                             );
                                         })}
@@ -969,9 +903,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                     id={`settings-heading-${section}`}
                                     className="font-display text-lg leading-tight text-parchment"
                                 >
-                                    {activeSection?.label}
+                                    {activeSection ? t(sectionLabel(activeSection.id)) : null}
                                 </h3>
-                                <p className="mt-1 text-xs leading-relaxed text-muted">{activeSection?.description}</p>
+                                <p className="mt-1 text-xs leading-relaxed text-muted">
+                                    {activeSection ? t(sectionDescription(activeSection.id)) : null}
+                                </p>
                             </div>
                         </div>
                         {settingsQuery.isError && settings ? (
@@ -979,9 +915,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 className="flex shrink-0 flex-wrap items-center gap-2 border-b border-wine/40 bg-wine/10 px-4 py-2 text-xs text-parchment-dim"
                                 role="alert"
                             >
-                                <span className="min-w-0 flex-1">
-                                    Settings could not be refreshed. Your unsaved edits are still here.
-                                </span>
+                                <span className="min-w-0 flex-1">{t('settings.refreshFailed')}</span>
                                 <button
                                     type="button"
                                     className="btn-ghost px-2 py-1 text-xs"
@@ -989,7 +923,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                     disabled={settingsQuery.isFetching}
                                 >
                                     {settingsQuery.isFetching ? <Spinner size={12} /> : null}
-                                    Retry
+                                    {t('common.retry')}
                                 </button>
                             </div>
                         ) : null}
@@ -1012,11 +946,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
             <ConfirmDialog
                 open={pendingLeave !== null}
-                title="Save changes before leaving?"
-                description="Your settings changes have not been saved. Save them before continuing, or discard the edits."
-                confirmLabel="Save and continue"
-                alternateLabel="Discard changes"
-                cancelLabel="Keep editing"
+                title={t('settings.leaveTitle')}
+                description={t('settings.leaveDescription')}
+                confirmLabel={t('settings.leaveSave')}
+                alternateLabel={t('settings.leaveDiscard')}
+                cancelLabel={t('settings.leaveKeepEditing')}
                 onConfirm={() => void saveAndLeave()}
                 onAlternate={() => finishLeave(true)}
                 onCancel={() => setPendingLeave(null)}

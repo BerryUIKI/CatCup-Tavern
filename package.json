@@ -15,7 +15,7 @@
         "start": "node apps/server/dist/index.js",
         "typecheck": "pnpm -r --if-present typecheck",
         "test": "pnpm -r --if-present test",
-        "lint": "biome check . && node scripts/check-nul.mjs",
+        "lint": "biome check . && node scripts/check-nul.mjs && node scripts/check-i18n.mjs",
         "lint:fix": "biome check --write .",
         "lint:nul": "node scripts/check-nul.mjs",
         "format": "biome format --write .",

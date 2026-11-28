@@ -457,7 +457,14 @@ The MVP takes the shell, the sidecar, the first-run path and the installer. Sign
 - **Book distillation** ([RFC 0002](RFC/0002-book-distillation.md), accepted 2026-11-14): an uploaded `.txt`, `.md` or `.epub` becomes a world info book, and — with a model — a set of character-card drafts. Chapters are section boundaries, so the world info editor and the review sheet group the same way. The uploaded file is kept in the profile that uploaded it and re-parsed on demand, so a run can be repeated with a better model. Nothing reaches `worlds/` or `characters/` until the review sheet is accepted. Acceptance: (a) a `.txt`, `.md` or `.epub` becomes a world info book that opens in SillyTavern — **done**; (b) **sections only** needs no model call and produces one entry per chapter — **done**; (c) the model mode chunks a book larger than the context window and reports which sections it could not read — **done**; (d) nothing is written to `worlds/` or `characters/` before the sheet is accepted — **done**; (e) a run can be cancelled at any point and writes nothing — **done**; (f) the accepted output can be written to the profile or to the shared scope — **done**.
 - **Using a distilled result** (issues [#100](https://github.com/BerryUIKI/CatCup-Tavern/issues/100), [#101](https://github.com/BerryUIKI/CatCup-Tavern/issues/101), [#102](https://github.com/BerryUIKI/CatCup-Tavern/issues/102), landed 2026-11-15): distillation produced a world and a cast; these three make them usable. Acceptance: (a) the pipeline can be exported as a prompt-only Claude Skill, generated from the same constants the runtime sends, with no script and no secret, and a test fails if the two ever differ — **done**; (b) a card can become a persona carrying its voice, and a two-field persona still produces the prompt it always did — **done**; (c) a portrait prompt can be drafted from a card with no chat and no image backend, and a generated PNG can become the card's picture — **done**.
 - Full-app UX overhaul: grouped settings navigation, provider management, chat chrome, message actions and editor forms, following [DESIGN.md](DESIGN.md). **Phase A (foundations, Settings and Providers) done 2026-11-12**; **stage B (app shell and chat chrome) done 2026-11-13**; stages C–E remain.
-- i18n with English and zh-CN first, then community locales.
+- i18n with English and zh-CN first, then community locales. **In progress** — the mechanism and the first
+  surfaces landed: message decks typed against the English source, `Intl`-based plurals and formatting with no
+  dependency, `ui.language` per profile chosen in Settings → Appearance, `<html lang>`/`dir` and the locale's
+  display stack applied at the root, and `scripts/check-i18n.mjs` ratcheting the rest. Translated so far:
+  sign-in and setup, the library rail, the profile switcher, the Settings navigation, the Appearance panel and
+  message timestamps. Remaining: the library and its dialogs, the two conversation views, the other Settings
+  panels, the editors, the About prose, server error codes, and the desktop tray menu. See
+  [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
 - Accessibility pass: focus management, labels, keyboard navigation, contrast.
 - Performance: route/feature code splitting, smaller initial bundle, streaming render efficiency.
 - CI workflow: typecheck, lint, test and build on every pull request. **Done 2026-11-11** — see [DEVELOPMENT.md](DEVELOPMENT.md). The desktop shell is compiled on `windows-latest` too, added 2026-11-13.
@@ -469,7 +476,7 @@ The MVP takes the shell, the sidecar, the first-run path and the installer. Sign
 ### Acceptance criteria
 
 - [ ] The app is usable on a phone-sized viewport without horizontal scrolling.
-- [ ] English and zh-CN UI can be selected at runtime.
+- [ ] English and zh-CN UI can be selected at runtime. **Partly done** — the setting works end to end and the surfaces listed above switch with it; the criterion stays open until every surface is translated.
 - [x] CI runs all quality gates on every PR into the trunk.
 - [ ] The v1.0 release checklist and upgrade notes are published.
 

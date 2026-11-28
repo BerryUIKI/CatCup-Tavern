@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { type ToastTone, useAppStore } from '../store/app';
 
@@ -20,6 +20,7 @@ const TONE_ICONS: Record<ToastTone, typeof Info> = {
 export function ToastViewport() {
     const toasts = useAppStore((state) => state.toasts);
     const dismiss = useAppStore((state) => state.dismissToast);
+    const { t } = useI18n();
 
     if (toasts.length === 0) {
         return null;
@@ -61,7 +62,7 @@ export function ToastViewport() {
                             type="button"
                             className="shrink-0 rounded p-0.5 text-muted transition hover:text-parchment"
                             onClick={() => dismiss(toast.id)}
-                            aria-label="Dismiss notification"
+                            aria-label={t('common.dismissNotification')}
                         >
                             <X size={14} />
                         </button>
