@@ -180,7 +180,7 @@ The library's creation sort reads `data.creation_date` (Unix seconds), then a ro
 
 - `.png`, `.json`, `.charx` and `.catcup`; other extensions are reported per file.
 - 20 MB per uploaded file, 50 files per request.
-- A `.charx` or `.catcup` archive is capped at 200 entries, 25 MB per entry and 60 MB in total after extraction; `card.json` is capped at 10 MB. Entries outside `assets/**` are ignored.
+- A `.charx` or `.catcup` archive is capped at 512 entries, 25 MB per entry and 256 MB in total after extraction; `card.json` is capped at 10 MB. Entries outside `assets/**` are ignored.
 - The saved file name is the sanitized card name. Name collisions get ` (2)`, ` (3)`, and so on.
 
 ### CharX and CatCup packages
@@ -211,8 +211,8 @@ Every CatCup-owned file is a `.catcup`, and `manifest.json` at the archive root 
 | `catcup.world`, `catcup.preset`, `catcup.collection`, … | reserved                                    | no                                          |
 
 - **Shared header**, validated before anything else is read: `format`, `formatVersion`, `id`, `name`, `version`, `namespace`, `engine.min`, `author`, `license`, `preview`. `formatVersion` is the compatibility contract — a version this build has never published is refused rather than half-read, and the message names the formats it does read.
-- **Only `manifest.json` is read first**, capped at 10 MB, and the rest of the archive is not interpreted until the header validates. A 60 MB package with a broken manifest costs one entry rather than sixty.
-- **The archive limits are shared** with `.charx`: 200 entries, 25 MB per entry, 60 MB total, 400-character paths, no absolute paths and no `..`. An archive past a limit is refused outright rather than returned missing files it will later be accused of not having.
+- **Only `manifest.json` is read first**, capped at 10 MB, and the rest of the archive is not interpreted until the header validates. A package at the size cap with a broken manifest therefore costs one entry rather than the whole archive.
+- **The archive limits are shared** with `.charx`: 512 entries, 25 MB per entry, 256 MB total, 400-character paths, no absolute paths and no `..`. An archive past a limit is refused outright rather than returned missing files it will later be accused of not having.
 - **An entry whose path tries to escape is dropped, not fatal.** A package may legitimately carry a file for another tool; a reader that needs a dropped file says it is missing, which is a message an author can act on.
 - **Unknown manifest fields are preserved**, so a newer format survives an older host.
 - **A file before this format** — a `.catcup` from an earlier release, with no `manifest.json` — is still imported as a character card by the library's import button. The skin installer recognises it and says so rather than reporting an unknown format.
@@ -234,7 +234,9 @@ media/index.json and the files it names (optional)
 
 The manifest's `namespace` is required and is `[a-z][a-z0-9_-]*`. It prefixes every state key a save stores: `state.json` declares `credits`, and a save holds `ex.credits`. An effect may write the key bare or prefixed with the pack's own namespace; a key belonging to another namespace is refused, which is what stops one pack reaching another's data.
 
-**Installing verifies every reference before it writes anything.** Each file the manifest names has to exist, every media id has to resolve, and `tools.json` may not name a state key `state.json` does not declare — the last of those is checked by `game/resolve.ts`, because it needs the whole pack in hand rather than one file at a time. A package that fails any check is refused with the file, the field and the reason, and nothing is written. Installing is atomic: the archive is unpacked into a sibling staging folder and renamed into place once it has all been read.
+**Installing verifies every reference before it writes anything.** Each file the manifest names has to exist, every media id has to resolve, and `tools.json` may not name a state key `state.json` does not declare — the last of those is checked by `game/resolve.ts`, because it needs the whole pack in hand rather than one file at a time.
+
+**Media is named by id, never by path.** `entity.media`, each entry of a view's `media` array, and a `directive` effect's `asset` are keys into `media/index.json` — `"beauty-1"`, not `"media/images/beauty-1.jpg"`. The index is the pack's declaration of what it carries; the path inside it is how the host stores it, and a client never sees it as an id. `game/resolve.ts` refuses a pack that names an id the index does not declare, because that pack installs, renders, and then asks the media route for a file that answers 404 for the life of the save. The save bundle carries the id→path map so a view can build a URL from an id without knowing the folder layout. A package that fails any check is refused with the file, the field and the reason, and nothing is written. Installing is atomic: the archive is unpacked into a sibling staging folder and renamed into place once it has all been read.
 
 A pack that is already installed at another version is refused and names the version that is there unless the request asks to replace it: a save whose rules changed underneath it is worse than an install that asks.
 

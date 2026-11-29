@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { badRequest, notFound } from '../http/errors.js';
+import { MAX_ARCHIVE_UPLOAD_BYTES } from '../packs/archive.js';
 import { looksLikeArchive, parsePack } from '../packs/catcup.js';
 import { type ArchiveBuildEntry, buildArchive } from '../packs/zip.js';
 import { declaredAssetPaths, declaredAssets, declaredFontFamilies, readSkinAsset } from '../storage/skinAssets.js';
@@ -202,11 +203,11 @@ export async function registerSkinRoutes(app: FastifyInstance): Promise<void> {
     app.post(
         '/api/skins/import',
         {
-            // The global multipart limit is 20 MB, sized for a card upload. A
-            // package may legitimately be larger — the archive reader caps it at
-            // 60 MB in total — so without this a valid skin would be refused by the
-            // upload layer before the reader ever saw it.
-            bodyLimit: 64 * 1024 * 1024,
+            // The global multipart limit is sized for a card upload. A package may
+            // legitimately be larger — the archive reader's total cap governs it —
+            // so without this a valid skin would be refused by the upload layer
+            // before the reader ever saw it. Derived rather than repeated.
+            bodyLimit: MAX_ARCHIVE_UPLOAD_BYTES,
         },
         async (request) => {
             for await (const part of request.parts()) {

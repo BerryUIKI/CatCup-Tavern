@@ -509,6 +509,8 @@ export interface GameSaveBundle {
     pack: { id: string; name: string; version: string; namespace: string; description?: string };
     views: { main: string; views: Record<string, GameView> };
     declarations: Record<string, GameStateDeclaration>;
+    /** A media id to the archive path it resolves to, so a view can build a URL. */
+    media: Record<string, string>;
     entities: GameEntityView[];
 }
 

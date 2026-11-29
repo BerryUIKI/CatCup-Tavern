@@ -314,6 +314,81 @@ describe('refusing a package, and writing nothing', () => {
         expect(response.body).toContain('0.5.1');
     });
 
+    it('refuses an entity whose media is a path instead of a declared id', async () => {
+        // The mistake an author makes when they copy `media/index.json`'s
+        // `path` rather than its key. Before this check it installed and then
+        // asked the media route for a file that answers 404 for ever.
+        const response = await upload(
+            pack({
+                files: {
+                    'content/classes.json': JSON.stringify({
+                        entities: [
+                            {
+                                id: 'c1',
+                                name: 'Course one',
+                                media: 'media/icon.png',
+                                tasks: [{ id: 't1', kind: 'instant', label: 'Read it' }],
+                            },
+                        ],
+                    }),
+                },
+            }),
+        );
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('entities[0].media');
+        expect(response.body).toContain('media/icon.png');
+    });
+
+    it('refuses an entity that names media the pack does not declare', async () => {
+        const response = await upload(
+            pack({
+                files: {
+                    'content/classes.json': JSON.stringify({
+                        entities: [{ id: 'c1', name: 'Course one', media: 'portrait', tasks: [] }],
+                    }),
+                },
+            }),
+        );
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('portrait');
+    });
+
+    it('refuses a view whose media list names an id the index does not carry', async () => {
+        const response = await upload(
+            pack({
+                files: {
+                    'views.json': JSON.stringify({
+                        mainView: 'classes',
+                        views: {
+                            classes: { view: 'gallery', media: ['icon', 'ghost'] },
+                        },
+                    }),
+                },
+            }),
+        );
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('ghost');
+    });
+
+    it('refuses a directive that shows a media id the index does not carry', async () => {
+        const response = await upload(
+            pack({
+                files: {
+                    'tools.json': JSON.stringify({
+                        tools: {
+                            show: {
+                                params: {},
+                                effect: { kind: 'directive', directive: 'picture', asset: 'poster' },
+                            },
+                        },
+                    }),
+                },
+            }),
+        );
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('poster');
+    });
+
     it('says a skin belongs in Appearance rather than here', async () => {
         const response = await upload(
             archive({

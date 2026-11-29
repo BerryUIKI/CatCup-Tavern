@@ -199,7 +199,7 @@ Returns `image/png` for PNG cards. JSON-only cards have no avatar and return `40
 `multipart/form-data` with one or more file parts. Field names are ignored; every file part is processed.
 
 - Accepted: `.png` (character card with `tEXt` metadata), `.json`, `.charx` (a RisuAI ZIP package) and `.catcup` (the same container under CatCup's own extension).
-- Limits: 20 MB per uploaded file, 50 files per request. A `.charx` archive is capped at 200 entries, 25 MB per entry and 60 MB after extraction; only `assets/**` entries are kept.
+- Limits: 20 MB per uploaded file, 50 files per request. A `.charx` archive is capped at 512 entries, 25 MB per entry and 256 MB after extraction; only `assets/**` entries are kept.
 - A CharX card with a PNG icon is stored as a PNG card; without one it is stored as JSON. Every safe `assets/**` file is written under `data/character-assets/<character id>/`.
 - The saved file is named after the character card name, with a numeric suffix on collision.
 

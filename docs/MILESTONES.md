@@ -485,7 +485,7 @@ The MVP takes the shell, the sidecar, the first-run path and the installer. Sign
 
 **Goal:** a conversation can be a story or a game, and a game can be installed as a package.
 
-**Status 2026-11-29: slices 1–6 landed; 7 (media) landed with slice 2. What is playable:** a `.catcup.game` pack installs through a review that verifies every reference, its views render in a new Games tab, its tasks complete and checkpoint a save, and a model's `<<<ACTION>>>` block changes state through the pack's own declarations. **What is not:** rollback (slice 8), writing (9), authoring and the developer panel (10). The rest of this section is the design as approved; the acceptance criteria below are ticked where they are met.
+**Status 2026-11-30: slices 1–6 landed; media (7) completed 2026-11-30 — media is referenced by the id its index declares, and the install refuses an id it cannot resolve. What is playable:** a `.catcup.game` pack installs through a review that verifies every reference, its views render in a new Games tab, its tasks complete and checkpoint a save, and a model's `<<<ACTION>>>` block changes state through the pack's own declarations. **What is not:** rollback (slice 8), writing (9), authoring and the developer panel (10). The rest of this section is the design as approved; the acceptance criteria below are ticked where they are met.
 
 Design is [RFC 0005](RFC/0005-game-mode.md) and [RFC 0006](RFC/0006-workspaces.md). Proposed 2026-11-24 against issues [#169](https://github.com/BerryUIKI/CatCup-Tavern/issues/169), [#170](https://github.com/BerryUIKI/CatCup-Tavern/issues/170) and [#168](https://github.com/BerryUIKI/CatCup-Tavern/issues/168).
 

@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { ArchiveTooLargeError } from './archive.js';
+import { ArchiveTooLargeError, MAX_ENTRIES } from './archive.js';
 import { looksLikeArchive, parsePack, UnknownFormatError } from './catcup.js';
 
 /**
@@ -182,8 +182,10 @@ describe('parsePack', () => {
     });
 
     it('refuses an archive past the entry cap', () => {
+        // One over the cap rather than a round number: the cap is a game pack's
+        // number now, and this test should follow it rather than count to 210.
         const files: Record<string, string> = { 'manifest.json': JSON.stringify(SKIN) };
-        for (let index = 0; index < 210; index += 1) {
+        for (let index = 0; index < MAX_ENTRIES + 1; index += 1) {
             files[`assets/${index}.txt`] = 'x';
         }
         expect(() => parsePack(archive(files))).toThrow(ArchiveTooLargeError);

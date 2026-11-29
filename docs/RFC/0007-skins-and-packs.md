@@ -57,7 +57,7 @@ A skin is content a person installs to look at the app differently; a game is co
 
 ## The container
 
-Everything is a ZIP read by the hardened reader that already opens `.charx` (`apps/server/src/cards/charx.ts`): **200 entries, 25 MB per entry, 60 MB total, 400-character path, no absolute paths, no `..`**. Those limits are not tuned — a ZIP header is the only thing that can be trusted before extraction, and they are already tested.
+Everything is a ZIP read by the hardened reader that already opens `.charx` (`apps/server/src/cards/charx.ts`): **512 entries, 25 MB per entry, 256 MB total, 400-character path, no absolute paths, no `..`**. The per-entry and total caps are what bound an archive and they are not tuned — a ZIP header is the only thing that can be trusted before extraction, and they are already tested. The entry count was 200 until 0.6.0 and is 512 now: a game pack carries a picture per entity, and 200 refused a legitimate one. It is the cheapest of the three to check (the central directory is already in memory) and the most expensive to author around.
 
 ```
 manifest.json          required, at the archive root, the only entry read before validation
@@ -67,7 +67,7 @@ media/
   images/  audio/  fonts/
 ```
 
-`manifest.json` is read first and alone. It is capped at 10 MB, must be valid JSON, and must declare `format`. Nothing else in the archive is read until that succeeds, so a 60 MB archive with a broken manifest costs one entry rather than sixty.
+`manifest.json` is read first and alone. It is capped at 10 MB, must be valid JSON, and must declare `format`. Nothing else in the archive is read until that succeeds, so a package at the size cap with a broken manifest costs one entry rather than the whole archive.
 
 ### The shared header
 
@@ -392,7 +392,7 @@ Nothing on disk needs converting.
 - [ ] A `.catcup` whose manifest says `catcup.skin` installs as a skin; the same bytes with `catcup.game` are read as a game; an unknown `format` is refused naming it and the formats the host knows.
 - [ ] A `.catcup` with **no** manifest imports as a character card, and the review sheet says it is a legacy card rather than a malformed pack.
 - [ ] A `.charx`, `.png` and `.json` still import as they do today.
-- [ ] An archive over 200 entries, 25 MB per entry or 60 MB total is refused before extraction, and so is a manifest over 10 MB.
+- [ ] An archive over 512 entries, 25 MB per entry or 256 MB total is refused before extraction, and so is a manifest over 10 MB.
 - [ ] A `formatVersion` this host does not read, or an `engine.min` above it, is refused with both versions named.
 
 ### Skin

@@ -9,7 +9,7 @@
             "description": "How to hold yourself still. Three short tasks, none longer than a minute, that teach the attention a longer one needs.",
             "tier": 1,
             "requires": [],
-            "media": "media/posture.png",
+            "media": "posture",
             "tags": ["foundation"],
             "tasks": [
                 {
@@ -47,7 +47,7 @@
             "description": "Waiting is a skill, and the only way to practise it is to wait. Unlocks once Posture's first task is done.",
             "tier": 2,
             "requires": ["posture-still-30"],
-            "media": "media/patience.png",
+            "media": "patience",
             "tags": ["practice"],
             "tasks": [
                 {

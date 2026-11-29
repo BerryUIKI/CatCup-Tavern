@@ -129,6 +129,7 @@ export async function previewPack(buffer: Buffer): Promise<PackPreview> {
         })),
         viewsFile: pack.viewsFile,
         views: pack.views,
+        mediaIds: pack.assets.map((asset) => asset.id),
     });
 
     return {
@@ -186,6 +187,7 @@ export async function installPack(pack: ParsedGamePack, options: { replace?: boo
         })),
         viewsFile: pack.viewsFile,
         views: pack.views,
+        mediaIds: pack.assets.map((asset) => asset.id),
     });
     if (!resolved) {
         throw new PackRejectedError(
@@ -317,6 +319,15 @@ export async function readPackMedia(
     relativePath: string,
 ): Promise<{ data: Buffer; contentType: string } | null> {
     return readDeclaredAsset(packMediaDirectory(id), await packMediaPaths(id), relativePath);
+}
+
+/**
+ * A pack's media index as id → path, which is what a client needs to turn an
+ * `entity.media` id into a URL. Empty when the pack ships no media.
+ */
+export async function gamePackMedia(id: string): Promise<Record<string, string>> {
+    const assets = await declaredMediaAssets(packMediaDirectory(id));
+    return Object.fromEntries(assets.map((asset) => [asset.id, asset.path]));
 }
 
 /** Whether a pack ships media at all, for a route that has nothing to serve. */

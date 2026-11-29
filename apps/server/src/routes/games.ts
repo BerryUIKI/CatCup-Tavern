@@ -13,7 +13,7 @@ import {
 import { readTrace } from '../game/trace.js';
 import { badRequest, notFound } from '../http/errors.js';
 import { patchChatMetadata, readChat } from '../storage/chats.js';
-import { getPack } from '../storage/gamePacks.js';
+import { gamePackMedia, getPack } from '../storage/gamePacks.js';
 import {
     commitState,
     createSave,
@@ -165,6 +165,9 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             },
             views: pack.views,
             declarations: pack.state,
+            // `entity.media` is a media id; the URL needs the path the index
+            // gave it. Sending the map keeps the client from knowing both.
+            media: await gamePackMedia(pack.id),
             entities: pack.content.flatMap((file) =>
                 file.body.entities.map((entity: GameEntity) => ({
                     ...entity,

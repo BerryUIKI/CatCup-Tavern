@@ -1,10 +1,18 @@
 import type { GameEntityView, GameSaveBundle, GameView } from '@catcup/shared';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useI18n } from '../../i18n/I18nProvider';
-import { api } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { entityProgress, entityTasks, groupedEntities, mediaOf, meterFraction, stateValue } from '../../lib/game';
+import {
+    entityProgress,
+    entityTasks,
+    gradedEntities,
+    groupedEntities,
+    mediaOf,
+    mediaUrl,
+    meterFraction,
+    stateValue,
+} from '../../lib/game';
 import { DoneBadge, EntityArt, EntityRow, LockBadge, requiredTaskNames, useGate } from './shared';
 
 /**
@@ -60,7 +68,7 @@ export function EntityListView({ bundle, view, viewId, onNavigate }: ViewProps) 
                         {group.entities.map((entity) => (
                             <EntityRow
                                 key={entity.id}
-                                packId={bundle.pack.id}
+                                bundle={bundle}
                                 entity={entity}
                                 completed={completed}
                                 gated={gated}
@@ -98,7 +106,7 @@ export function EntityDetailView({
         <div className="space-y-5 p-4">
             <header className="flex items-start gap-4">
                 {view.media !== 'none' ? (
-                    <EntityArt packId={bundle.pack.id} path={mediaOf(entity.media)} name={entity.name} size={72} />
+                    <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={entity.name} size={72} />
                 ) : null}
                 <div className="min-w-0 flex-1">
                     <h2 className="font-display text-xl text-parchment">{entity.name}</h2>
@@ -167,10 +175,13 @@ export function EntityDetailView({
 export function ProgressView({ bundle, view }: ViewProps) {
     const { t } = useI18n();
     const { completed } = useGate(bundle);
+    // `grades` names the content kinds that get a row, so a pack with hundreds
+    // of entities does not put all of them on one page.
+    const entities = gradedEntities(bundle.entities, view.grades);
 
     return (
         <div className="space-y-3 p-4">
-            {bundle.entities.map((entity) => {
+            {entities.map((entity) => {
                 const progress = entityProgress(entity, completed);
                 const fraction = progress.total > 0 ? progress.done / progress.total : 0;
                 return (
@@ -190,9 +201,7 @@ export function ProgressView({ bundle, view }: ViewProps) {
                     </div>
                 );
             })}
-            {view.grades && view.grades.length > 0 ? (
-                <p className="text-caption text-muted">{view.grades.join(' · ')}</p>
-            ) : null}
+            {entities.length === 0 ? <EmptyView /> : null}
         </div>
     );
 }
@@ -247,6 +256,18 @@ function mediaIds(view: GameView): string[] {
     return Array.isArray(view.media) ? view.media : [];
 }
 
+/**
+ * One picture from a media id.
+ *
+ * The id is what the pack declares; `mediaUrl` is the only place that turns one
+ * into a path, so an id the index does not carry draws nothing and an id that
+ * does cannot be mistaken for a path.
+ */
+function Picture({ bundle, id, className }: { bundle: GameSaveBundle; id: string; className?: string }) {
+    const url = mediaUrl(bundle, id);
+    return url ? <img src={url} alt="" className={className} /> : null;
+}
+
 export function GalleryView({ bundle, view }: ViewProps) {
     const { t } = useI18n();
     const ids = mediaIds(view);
@@ -257,7 +278,7 @@ export function GalleryView({ bundle, view }: ViewProps) {
         <ul className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
             {ids.map((id) => (
                 <li key={id} className="overflow-hidden rounded-xl border border-line-soft bg-surface/40">
-                    <img src={api.gamePacks.mediaUrl(bundle.pack.id, id)} alt="" className="h-32 w-full object-cover" />
+                    <Picture bundle={bundle} id={id} className="h-32 w-full object-cover" />
                 </li>
             ))}
             <li className="sr-only">{t('game.views.gallery')}</li>
@@ -265,20 +286,63 @@ export function GalleryView({ bundle, view }: ViewProps) {
     );
 }
 
-/** A feed paces its items; `seconds` is how long one stays, when the pack says. */
+/**
+ * A feed shows one item at a time and moves on.
+ *
+ * `seconds` is how long an item stays; without it every item is listed, which
+ * is what a pack that names no pace means. The clock is the person's browser,
+ * like the task runner's — a feed is a reading pace, not something the server
+ * needs to know about.
+ */
 export function FeedView({ bundle, view }: ViewProps) {
     const ids = mediaIds(view);
+    const seconds = view.seconds;
+    const [index, setIndex] = useState(0);
+
+    useEffect(() => {
+        if (!seconds || ids.length < 2) {
+            return;
+        }
+        const timer = window.setInterval(() => setIndex((current) => (current + 1) % ids.length), seconds * 1000);
+        return () => window.clearInterval(timer);
+    }, [seconds, ids.length]);
+
     if (ids.length === 0) {
         return <EmptyView />;
     }
+
+    if (!seconds) {
+        return (
+            <ol className="space-y-2 p-4">
+                {ids.map((id) => (
+                    <li key={id} className="overflow-hidden rounded-xl border border-line-soft bg-surface/40">
+                        <Picture bundle={bundle} id={id} className="h-40 w-full object-cover" />
+                    </li>
+                ))}
+            </ol>
+        );
+    }
+
+    const id = ids[Math.min(index, ids.length - 1)] ?? ids[0] ?? '';
     return (
-        <ol className="space-y-2 p-4">
-            {ids.map((id) => (
-                <li key={id} className="overflow-hidden rounded-xl border border-line-soft bg-surface/40">
-                    <img src={api.gamePacks.mediaUrl(bundle.pack.id, id)} alt="" className="h-40 w-full object-cover" />
-                </li>
-            ))}
-        </ol>
+        <div className="space-y-2 p-4">
+            <div className="overflow-hidden rounded-xl border border-line-soft bg-surface/40" aria-live="polite">
+                <Picture bundle={bundle} id={id} className="h-40 w-full object-cover" />
+            </div>
+            {ids.length > 1 ? (
+                <div className="flex justify-center gap-1.5" aria-hidden="true">
+                    {ids.map((entry, position) => (
+                        <span
+                            key={entry}
+                            className={cn(
+                                'h-1.5 w-1.5 rounded-full transition-colors',
+                                position === index ? 'bg-amber' : 'bg-surface-2',
+                            )}
+                        />
+                    ))}
+                </div>
+            ) : null}
+        </div>
     );
 }
 
@@ -292,12 +356,11 @@ export function WardrobeView({ bundle, view }: ViewProps) {
         <div className="mx-auto aspect-[3/4] w-full max-w-xs p-4">
             <div className="relative h-full w-full">
                 {ids.map((id, index) => (
-                    <img
+                    <Picture
                         key={id}
-                        src={api.gamePacks.mediaUrl(bundle.pack.id, id)}
-                        alt=""
+                        bundle={bundle}
+                        id={id}
                         className="absolute inset-0 h-full w-full object-contain"
-                        style={{ zIndex: index + 1 }}
                     />
                 ))}
             </div>

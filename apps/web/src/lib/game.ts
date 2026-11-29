@@ -95,7 +95,42 @@ export function groupedEntities(
             groups.set(key, [entity]);
         }
     }
-    return [...groups.entries()].map(([key, list]) => ({ key, entities: list }));
+    return [...groups.entries()]
+        .sort(([left], [right]) => compareGroupKeys(left, right))
+        .map(([key, list]) => ({ key, entities: list }));
+}
+
+/**
+ * Group order for a list: numbers first and ascending, then labels, then the
+ * ungrouped bucket last.
+ *
+ * A map's insertion order is the order the content files happened to list
+ * entities in, which at a few hundred entities reads as no order at all. A
+ * numeric tier is compared as a number so tier 10 comes after tier 9; a string
+ * tier is compared as text, and a bucket with no key is the pack's "everything
+ * else" and belongs at the end rather than at the top.
+ */
+function compareGroupKeys(left: string, right: string): number {
+    if (left === right) {
+        return 0;
+    }
+    if (left === '') {
+        return 1;
+    }
+    if (right === '') {
+        return -1;
+    }
+    const leftNumber = Number(left);
+    const rightNumber = Number(right);
+    const leftIsNumber = left.trim() !== '' && Number.isFinite(leftNumber);
+    const rightIsNumber = right.trim() !== '' && Number.isFinite(rightNumber);
+    if (leftIsNumber && rightIsNumber) {
+        return leftNumber - rightNumber;
+    }
+    if (leftIsNumber !== rightIsNumber) {
+        return leftIsNumber ? -1 : 1;
+    }
+    return left.localeCompare(right);
 }
 
 /** The views a game offers, in declaration order, with their ids. */
@@ -109,6 +144,24 @@ export function taskRunnerOf(views: Record<string, GameView>, view: GameView): G
         return null;
     }
     return views[view.taskRunner] ?? null;
+}
+
+/**
+ * The entities a `progress` view covers.
+ *
+ * `grades` names the content `kind`s that get a row — a degree, a course, a
+ * class — rather than every entity the pack declares, which is what a pack with
+ * a few hundred entities would otherwise put on one page. Omitted means every
+ * entity, which is what a small pack wants.
+ */
+export function gradedEntities(
+    entities: readonly GameEntityView[],
+    grades: readonly string[] | undefined,
+): GameEntityView[] {
+    if (!grades || grades.length === 0) {
+        return [...entities];
+    }
+    return entities.filter((entity) => entity.kind !== null && grades.includes(entity.kind));
 }
 
 /**
@@ -131,7 +184,27 @@ export function meterFraction(value: unknown, declaration: GameStateDeclaration 
     return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
-/** A media path an entity or directive names, or `null` when it names none. */
+/**
+ * A media id an entity or directive names, or `null` when it names none.
+ *
+ * The value is an **id** from `media/index.json`, not a path. `mediaUrl` below
+ * is what turns one into a URL, and a pack the installer accepted always has a
+ * mapping for every id it names.
+ */
 export function mediaOf(value: unknown): string | null {
     return typeof value === 'string' && value.trim() ? value : null;
+}
+
+/** The URL for a media id, or `null` when the pack's index does not declare it. */
+export function mediaUrl(bundle: GameSaveBundle, id: string): string | null {
+    const path = bundle.media[id];
+    return path ? apiGamePackMediaUrl(bundle.pack.id, path) : null;
+}
+
+/**
+ * A media file's URL. Kept here rather than in `lib/api` so a view has one way
+ * to go from an id to an image and cannot accidentally treat the id as a path.
+ */
+function apiGamePackMediaUrl(packId: string, path: string): string {
+    return `/api/game-packs/${encodeURIComponent(packId)}/media/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
