@@ -33,6 +33,7 @@ import type {
     GamePackSummary,
     GameSaveBundle,
     GameSaveSummary,
+    GameTurnTrace,
     GameWriteResult,
     GeneratedImage,
     GenerateImageRequest,
@@ -684,6 +685,28 @@ export const api = {
             );
             return data.chat;
         },
+        /**
+         * The game run a conversation is bound to, and the binding itself.
+         *
+         * `gameId: null` on the way in removes the key, which is what makes a
+         * game chat an ordinary chat again — the chat keeps its history and
+         * loses only the pointer.
+         */
+        game: {
+            get: (characterId: string, chatId: string) =>
+                request<{ game: { gameId: string } | null }>(
+                    `/chats/${encodeURIComponent(characterId)}/${encodeURIComponent(chatId)}/game`,
+                ),
+            set: (characterId: string, chatId: string, gameId: string | null) =>
+                request<{ game: { gameId: string } | null }>(
+                    `/chats/${encodeURIComponent(characterId)}/${encodeURIComponent(chatId)}/game`,
+                    { method: 'PUT', body: JSON.stringify({ gameId }) },
+                ),
+            trace: (characterId: string, chatId: string) =>
+                request<{ trace: GameTurnTrace | null }>(
+                    `/chats/${encodeURIComponent(characterId)}/${encodeURIComponent(chatId)}/game/trace`,
+                ),
+        },
         director: {
             get: (characterId: string, chatId: string) =>
                 request<DirectorView>(
@@ -778,6 +801,21 @@ export const api = {
                     `/groups/${encodeURIComponent(groupId)}/chats/${encodeURIComponent(chatId)}`,
                     { method: 'DELETE' },
                 ),
+            game: {
+                get: (groupId: string, chatId: string) =>
+                    request<{ game: { gameId: string } | null }>(
+                        `/groups/${encodeURIComponent(groupId)}/chats/${encodeURIComponent(chatId)}/game`,
+                    ),
+                set: (groupId: string, chatId: string, gameId: string | null) =>
+                    request<{ game: { gameId: string } | null }>(
+                        `/groups/${encodeURIComponent(groupId)}/chats/${encodeURIComponent(chatId)}/game`,
+                        { method: 'PUT', body: JSON.stringify({ gameId }) },
+                    ),
+                trace: (groupId: string, chatId: string) =>
+                    request<{ trace: GameTurnTrace | null }>(
+                        `/groups/${encodeURIComponent(groupId)}/chats/${encodeURIComponent(chatId)}/game/trace`,
+                    ),
+            },
             director: {
                 get: (groupId: string, chatId: string) =>
                     request<DirectorView>(

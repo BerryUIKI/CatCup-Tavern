@@ -1,4 +1,4 @@
-import { type GameEffect, type GameEntity, gameEffectSchema, gameViewsOf } from '@catcup/shared';
+import { type GameEffect, type GameEntity, gameEffectSchema, gameOf, gameViewsOf } from '@catcup/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { applyEffects, EffectRejectedError } from '../game/state.js';
@@ -28,6 +28,7 @@ import {
     setAutoSaveLimit,
     writeSaveState,
 } from '../storage/gameSaves.js';
+import { getGroup, patchGroupChatMetadata, readGroupChat } from '../storage/groups.js';
 import { requireCharacter } from './helpers.js';
 
 const idParams = z.object({ id: z.string().min(1).max(160) });
@@ -36,10 +37,47 @@ const traceParams = z.object({
     characterId: z.string().trim().min(1).max(200),
     chatId: z.string().trim().min(1).max(300),
 });
+const groupTraceParams = z.object({
+    groupId: z.string().trim().min(1).max(200),
+    chatId: z.string().trim().min(1).max(300),
+});
 const taskParams = z.object({
     id: z.string().min(1).max(160),
     taskId: z.string().min(1).max(160),
 });
+
+/** A binding request: a save's id, or `null` to unbind. */
+const bindingBody = z.object({ gameId: z.string().max(200).nullable() });
+
+/** The binding as the header holds it, or `null` when the chat is not a game. */
+function chatGameKey(metadata: Record<string, unknown>): { gameId: string } | null {
+    const binding = gameOf(metadata);
+    return binding ? { gameId: binding.gameId } : null;
+}
+
+/**
+ * Refuse a binding a turn could not act on.
+ *
+ * A save that does not exist is a 404. A save whose pack is gone is a 400: the
+ * chat would bind and then silently stop changing anything on every reply,
+ * which is a failure nobody can see. Refusing it here says what to install.
+ */
+async function requireBindableSave(gameId: string | null): Promise<void> {
+    if (gameId === null) {
+        return;
+    }
+    const record = await readSaveRecord(gameId);
+    if (!record) {
+        throw notFound('Save not found');
+    }
+    const pack = await getPack(record.packId);
+    if (!pack) {
+        throw badRequest(
+            `"${record.name}" was started from "${record.packId}", which is not installed. Reinstall the pack to bind this chat to the run.`,
+            'GAME_PACK_MISSING',
+        );
+    }
+}
 
 /**
  * The task a request names, checked against the save it names.
@@ -164,6 +202,23 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
     });
 
     /**
+     * The run a chat is bound to, or `null`.
+     *
+     * Read from the chat header rather than from the save, because the binding
+     * is the chat's: a save does not know which conversations point at it, and
+     * a chat that lost its save still has a binding to show and to clear.
+     */
+    app.get('/api/chats/:characterId/:chatId/game', async (request) => {
+        const { characterId, chatId } = traceParams.parse(request.params);
+        const character = await requireCharacter(characterId);
+        const chat = await readChat(character, chatId);
+        if (!chat) {
+            throw notFound('Chat not found');
+        }
+        return { game: chatGameKey(chat.header.chat_metadata) };
+    });
+
+    /**
      * Bind a chat to a run, or unbind it.
      *
      * One key in `chat_metadata`, written through the same merge
@@ -174,24 +229,52 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
     app.put('/api/chats/:characterId/:chatId/game', async (request) => {
         const { characterId, chatId } = traceParams.parse(request.params);
         const character = await requireCharacter(characterId);
-        const body = z.object({ gameId: z.string().max(200).nullable() }).parse(request.body ?? {});
+        const body = bindingBody.parse(request.body ?? {});
 
         const chat = await readChat(character, chatId);
         if (!chat) {
             throw notFound('Chat not found');
         }
-        if (body.gameId !== null) {
-            const record = await readSaveRecord(body.gameId);
-            if (!record) {
-                throw notFound('Save not found');
-            }
-        }
+        await requireBindableSave(body.gameId);
 
         // `null` removes the key rather than storing a null, because a chat with
         // no `game` has to be byte-identical to one that never had one. The
         // header is written as JSON, which drops an `undefined` value — so the
         // merge removes the key it was given rather than setting it to nothing.
         await patchChatMetadata(character, chatId, {
+            game: body.gameId === null ? undefined : { gameId: body.gameId },
+        });
+        return { game: body.gameId === null ? null : { gameId: body.gameId } };
+    });
+
+    /** A group chat's binding, and the same rules the single-chat pair follows. */
+    app.get('/api/groups/:groupId/chats/:chatId/game', async (request) => {
+        const { groupId, chatId } = groupTraceParams.parse(request.params);
+        const found = await getGroup(groupId);
+        if (!found) {
+            throw notFound('Group not found');
+        }
+        const chat = await readGroupChat(found.group, chatId);
+        if (!chat) {
+            throw notFound('Chat not found');
+        }
+        return { game: chatGameKey(chat.header.chat_metadata) };
+    });
+
+    app.put('/api/groups/:groupId/chats/:chatId/game', async (request) => {
+        const { groupId, chatId } = groupTraceParams.parse(request.params);
+        const found = await getGroup(groupId);
+        if (!found) {
+            throw notFound('Group not found');
+        }
+        const chat = await readGroupChat(found.group, chatId);
+        if (!chat) {
+            throw notFound('Chat not found');
+        }
+        const body = bindingBody.parse(request.body ?? {});
+        await requireBindableSave(body.gameId);
+
+        await patchGroupChatMetadata(found.group, chatId, {
             game: body.gameId === null ? undefined : { gameId: body.gameId },
         });
         return { game: body.gameId === null ? null : { gameId: body.gameId } };
@@ -356,6 +439,21 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
     app.get('/api/chats/:characterId/:chatId/game/trace', async (request) => {
         const { characterId, chatId } = traceParams.parse(request.params);
         await requireCharacter(characterId);
+        return { trace: readTrace(chatId) };
+    });
+
+    /**
+     * The same trace for a group chat.
+     *
+     * A trace is keyed by the chat id alone, so one lookup serves both: a group
+     * chat and a single chat cannot share an id, and the turn that wrote it did
+     * not need to know which kind it was.
+     */
+    app.get('/api/groups/:groupId/chats/:chatId/game/trace', async (request) => {
+        const { groupId, chatId } = groupTraceParams.parse(request.params);
+        if (!(await getGroup(groupId))) {
+            throw notFound('Group not found');
+        }
         return { trace: readTrace(chatId) };
     });
 

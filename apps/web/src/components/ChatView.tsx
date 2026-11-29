@@ -21,6 +21,7 @@ import {
     ChevronDown,
     Clapperboard,
     Eye,
+    Gamepad2,
     ImagePlus,
     Images,
     Menu,
@@ -28,6 +29,7 @@ import {
     Pencil,
     Play,
     Plus,
+    ScrollText,
     Sparkles,
     Trash2,
     TriangleAlert,
@@ -37,8 +39,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
     useBranchChat,
     useChat,
+    useChatGame,
     useDeleteChat,
     useDeleteMessage,
+    useGameSaves,
+    useGameTrace,
     useRegexScripts,
     useRenameChat,
     useSetChatPersona,
@@ -51,6 +56,7 @@ import type { ImageChatTarget } from '../hooks/useImages';
 import { useImpersonation } from '../hooks/useImpersonation';
 import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
 import { useTts } from '../hooks/useTts';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -59,6 +65,8 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { ContextInspector } from './ContextInspector';
 import { DirectorPanel } from './DirectorPanel';
 import { EmptyState } from './EmptyState';
+import { GameBindingDialog } from './GameBindingDialog';
+import { GameTracePanel } from './game/Trace';
 import { ImageGalleryDialog } from './ImageGalleryDialog';
 import { ImageGenerationDialog } from './ImageGenerationDialog';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
@@ -139,6 +147,7 @@ export function ChatView({
     onOpenLibrary,
     titleBarHeight,
 }: ChatViewProps) {
+    const { t } = useI18n();
     const pushToast = useAppStore((state) => state.pushToast);
     const chatQuery = useChat(character?.id ?? null, selectedChatId);
     const updateMessageMutation = useUpdateMessage(character?.id ?? null, selectedChatId);
@@ -195,6 +204,17 @@ export function ChatView({
     const [inspectorOpen, setInspectorOpen] = useState(false);
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [directorOpen, setDirectorOpen] = useState(false);
+    const [gameOpen, setGameOpen] = useState(false);
+    const [traceOpen, setTraceOpen] = useState(false);
+    // The header shows which run this chat belongs to, so the binding is
+    // visible without opening a menu — but it is only fetched for a chat that
+    // exists, and a chat with no game costs one small request.
+    const chatGame = useChatGame(character ? { kind: 'character', characterId: character.id } : null, selectedChatId);
+    // The run list is only needed to put a name on the header pill; the query is
+    // shared with the Games tab, so this costs one request across both.
+    const gameSaves = useGameSaves();
+    const trace = useGameTrace({ kind: 'character', characterId: character?.id ?? '' }, selectedChatId, traceOpen);
+    const boundGameId = chatGame.data?.game?.gameId ?? null;
     const [imageDialog, setImageDialog] = useState<{ messageIndex?: number } | null>(null);
     const [galleryOpen, setGalleryOpen] = useState(false);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
@@ -501,6 +521,22 @@ export function ChatView({
                   hint: !selectedChatId ? disabledReason : undefined,
               },
               {
+                  id: 'game',
+                  label: t('game.binding.title'),
+                  icon: Gamepad2,
+                  onSelect: () => setGameOpen(true),
+                  disabled: !selectedChatId,
+                  ...(disabledReason ? { hint: disabledReason } : {}),
+              },
+              {
+                  id: 'game-trace',
+                  label: t('game.trace.show'),
+                  icon: ScrollText,
+                  onSelect: () => setTraceOpen(true),
+                  disabled: !selectedChatId,
+                  ...(disabledReason ? { hint: disabledReason } : {}),
+              },
+              {
                   id: 'memory',
                   label: 'Memory',
                   icon: Brain,
@@ -647,6 +683,24 @@ export function ChatView({
                                 {providerReady ? 'Active provider is ready' : 'Active provider may need a key'}
                                 {modelFallback ? ` ${modelFallback}` : ''}
                             </span>
+                        </button>
+                    ) : null}
+                    {/* A bound chat says so in the header: the binding is a
+                        low-frequency action but a constant fact, and a person
+                        should not have to open a menu to know which run their
+                        replies are changing. */}
+                    {boundGameId ? (
+                        <button
+                            type="button"
+                            className="hidden items-center gap-1 rounded-full border border-amber/30 bg-amber/10 px-2 py-1 text-caption text-amber transition hover:bg-amber/15 sm:flex"
+                            onClick={() => setGameOpen(true)}
+                            title={t('game.binding.current', {
+                                name: gameSaves.data?.saves.find((run) => run.id === boundGameId)?.name ?? boundGameId,
+                            })}
+                        >
+                            <Gamepad2 size={12} aria-hidden="true" />
+                            {gameSaves.data?.saves.find((run) => run.id === boundGameId)?.name ??
+                                t('game.binding.title')}
                         </button>
                     ) : null}
                     <ToolsMenu items={tools} />
@@ -874,6 +928,20 @@ export function ChatView({
                 open={inspectorOpen}
                 onClose={() => setInspectorOpen(false)}
                 characterId={character?.id ?? null}
+                chatId={selectedChatId}
+            />
+
+            <GameTracePanel
+                open={traceOpen}
+                onClose={() => setTraceOpen(false)}
+                trace={trace.data?.trace ?? null}
+                loading={trace.isFetching}
+            />
+
+            <GameBindingDialog
+                open={gameOpen}
+                onClose={() => setGameOpen(false)}
+                target={character ? { kind: 'character', characterId: character.id } : null}
                 chatId={selectedChatId}
             />
 

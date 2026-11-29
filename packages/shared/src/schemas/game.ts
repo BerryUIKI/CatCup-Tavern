@@ -547,3 +547,28 @@ export function gameOf(metadata: Record<string, unknown> | null | undefined): Ch
     const parsed = chatGameSchema.safeParse(raw);
     return parsed.success ? parsed.data : null;
 }
+
+/** What a conversation is bound to, as both chat kinds report it. */
+export interface ChatGameView {
+    gameId: string | null;
+}
+
+/** One turn's record, as the debugger shows it. */
+export interface GameTurnTrace {
+    at: string;
+    chatId: string;
+    gameId: string | null;
+    /** Every line the block proposed, accepted or not. */
+    proposed: string[];
+    /** Lines the parser could not read. */
+    unreadable: Array<{ line: string; reason: string }>;
+    /** Lines the pack's declarations refused. */
+    rejected: Array<{ line: string; reason: string }>;
+    /** The tools that were applied, in order. */
+    applied: string[];
+    changes: Array<{ key: string; before?: GameStateValue; after?: GameStateValue }>;
+    picks: string[];
+    truncated: boolean;
+    /** A whole-block refusal that was not a line's fault. */
+    refusal?: string;
+}

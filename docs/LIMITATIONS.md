@@ -80,6 +80,8 @@ This page describes the repository as it stands, which is what `0.5.1` ships. Ea
 - **The sample game ships with the app.** **Add the sample game** installs a small two-subject pack that shows the format working: six tasks of four kinds, one currency, two pictures, and a pack that runs with no provider configured at all.
 - **Start a run**, and the main pane becomes the pack's own views: entity lists and details, a task runner, progress bars, gauges. The pack chooses which view to draw; it cannot supply code.
 - **Complete a task** — instant, a countdown, a typed counter, a step-by-step sequence, or a composite that runs its children. A locked subject says what unlocks it. Dismissing a task applies its cost and leaves it available later.
+- **Bind a conversation to a run** from the chat's **Tools → Game**, for a single chat and for a group chat alike. **Start a new run** there creates it and binds at once, and **Unbind** puts the conversation back to an ordinary chat without losing its history.
+- **See what the model did last turn**: **Tools → Trace** shows the block it wrote, the tools that applied, every rejection with its reason, the state diff and any random pick. It is kept in memory, so it is gone after a restart.
 - **Checkpoints** are taken automatically when a task completes or a turn changes the state, and by hand from the checkpoints drawer. The newest ten automatic ones are kept; a manual one is never evicted.
 - **A model can change the game.** A chat bound to a run gets the pack's tools in its prompt and is asked for a sentinel block; the actions are validated against the pack and applied in one write, the block is stripped before the reply is stored, and a turn with one bad line changes nothing.
 

@@ -1917,28 +1917,32 @@ A `PUT` carries no stylesheet and no assets, so it **leaves the stored ones alon
 
 A game pack is a `catcup.game` archive; [DATA-FORMATS.md](DATA-FORMATS.md#games) lists its files and [RFC 0005](RFC/0005-game-mode.md) its semantics. A **save** is one run of an installed pack.
 
-| Method   | Path                                         | Body                         | Returns                                 |
-| -------- | -------------------------------------------- | ---------------------------- | --------------------------------------- |
-| `GET`    | `/api/game-packs`                            | —                            | `{ packs: GamePackSummary[] }`          |
-| `GET`    | `/api/game-packs/:id`                        | —                            | `{ pack: InstalledGamePack }`           |
-| `POST`   | `/api/game-packs/import[?replace=1]`         | multipart `file`             | `{ pack, fileName }`                    |
-| `POST`   | `/api/game-packs/sample`                     | —                            | `{ pack, created }`                     |
-| `DELETE` | `/api/game-packs/:id`                        | —                            | `{ removed: boolean }`                  |
-| `GET`    | `/api/game-packs/:id/media/*`                | —                            | the declared file, or 404               |
-| `GET`    | `/api/games`                                 | —                            | `{ saves: GameSaveSummary[] }`          |
-| `POST`   | `/api/games`                                 | `{ packId, name? }`          | `{ save }`, 201                         |
-| `GET`    | `/api/games/:id`                             | —                            | the save, its state and its pack        |
-| `PATCH`  | `/api/games/:id`                             | `{ autoSaveLimit }`          | `{ save }`                              |
-| `DELETE` | `/api/games/:id`                             | —                            | `{ removed: boolean }`                  |
-| `GET`    | `/api/games/:id/views`                       | —                            | `{ views, content, fallback }`          |
-| `POST`   | `/api/games/:id/state`                       | `{ effects: GameEffect[] }`  | `{ state, changes, directives, picks }` |
-| `POST`   | `/api/games/:id/tasks/:taskId/complete`      | `{ elapsedSeconds? }`        | the write result, plus `checkpoint`     |
-| `POST`   | `/api/games/:id/tasks/:taskId/dismiss`       | —                            | the write result, plus `checkpoint`     |
-| `GET`    | `/api/games/:id/saves`                       | —                            | `{ checkpoints }`                       |
-| `POST`   | `/api/games/:id/saves`                       | `{ label?, anchor? }`        | `{ checkpoint }`, 201                   |
-| `DELETE` | `/api/games/:id/saves/:checkpointId`         | —                            | `{ removed: boolean }`                  |
-| `PUT`    | `/api/chats/:characterId/:chatId/game`       | `{ gameId: string \| null }` | `{ game }`                              |
-| `GET`    | `/api/chats/:characterId/:chatId/game/trace` | —                            | `{ trace: TurnTrace \| null }`          |
+| Method   | Path                                            | Body                         | Returns                                 |
+| -------- | ----------------------------------------------- | ---------------------------- | --------------------------------------- |
+| `GET`    | `/api/game-packs`                               | —                            | `{ packs: GamePackSummary[] }`          |
+| `GET`    | `/api/game-packs/:id`                           | —                            | `{ pack: InstalledGamePack }`           |
+| `POST`   | `/api/game-packs/import[?replace=1]`            | multipart `file`             | `{ pack, fileName }`                    |
+| `POST`   | `/api/game-packs/sample`                        | —                            | `{ pack, created }`                     |
+| `DELETE` | `/api/game-packs/:id`                           | —                            | `{ removed: boolean }`                  |
+| `GET`    | `/api/game-packs/:id/media/*`                   | —                            | the declared file, or 404               |
+| `GET`    | `/api/games`                                    | —                            | `{ saves: GameSaveSummary[] }`          |
+| `POST`   | `/api/games`                                    | `{ packId, name? }`          | `{ save }`, 201                         |
+| `GET`    | `/api/games/:id`                                | —                            | the save, its state and its pack        |
+| `PATCH`  | `/api/games/:id`                                | `{ autoSaveLimit }`          | `{ save }`                              |
+| `DELETE` | `/api/games/:id`                                | —                            | `{ removed: boolean }`                  |
+| `GET`    | `/api/games/:id/views`                          | —                            | `{ views, content, fallback }`          |
+| `POST`   | `/api/games/:id/state`                          | `{ effects: GameEffect[] }`  | `{ state, changes, directives, picks }` |
+| `POST`   | `/api/games/:id/tasks/:taskId/complete`         | `{ elapsedSeconds? }`        | the write result, plus `checkpoint`     |
+| `POST`   | `/api/games/:id/tasks/:taskId/dismiss`          | —                            | the write result, plus `checkpoint`     |
+| `GET`    | `/api/games/:id/saves`                          | —                            | `{ checkpoints }`                       |
+| `POST`   | `/api/games/:id/saves`                          | `{ label?, anchor? }`        | `{ checkpoint }`, 201                   |
+| `DELETE` | `/api/games/:id/saves/:checkpointId`            | —                            | `{ removed: boolean }`                  |
+| `GET`    | `/api/chats/:characterId/:chatId/game`          | —                            | `{ game: { gameId } \| null }`          |
+| `PUT`    | `/api/chats/:characterId/:chatId/game`          | `{ gameId: string \| null }` | `{ game }`                              |
+| `GET`    | `/api/chats/:characterId/:chatId/game/trace`    | —                            | `{ trace: TurnTrace \| null }`          |
+| `GET`    | `/api/groups/:groupId/chats/:chatId/game`       | —                            | `{ game: { gameId } \| null }`          |
+| `PUT`    | `/api/groups/:groupId/chats/:chatId/game`       | `{ gameId: string \| null }` | `{ game }`                              |
+| `GET`    | `/api/groups/:groupId/chats/:chatId/game/trace` | —                            | `{ trace: TurnTrace \| null }`          |
 
 `POST /api/game-packs/import` has to be told to take a newer version: without `?replace=1`, a second package for an installed id answers **409** and names the version that is there. An unresolvable reference answers **400** with the file, the field and the reason — `POST /api/game-packs/sample` assembles the pack that ships in `assets/samples/sample-game` and installs it through the same reader, so the writer and the reader prove each other.
 
@@ -1948,6 +1952,6 @@ A write takes **effects**, not a whole state, so it goes through the same valida
 
 `POST /api/games/:id/tasks/:taskId/complete` records the task and applies its `onComplete` in one state write and checkpoints the result. A task that is already done, whose entity is locked, or whose parent is unfinished answers **400** with the reason; a `duration` or `timed` task that claims less time than it declares answers **400** with `GAME_TASK_TOO_SOON`. `dismiss` applies the cost and records nothing as completed — it is "not now", not "never".
 
-`PUT /api/chats/:characterId/:chatId/game` writes the one key that makes a chat part of a game. `gameId: null` removes it, and a chat with no `game` key is byte-identical to one that never had one.
+`PUT /api/chats/:characterId/:chatId/game` and its group counterpart write the one key that makes a conversation part of a game. `gameId: null` removes it, and a chat with no `game` key is byte-identical to one that never had one. Binding refuses a save that does not exist (**404**) and one whose pack is not installed (**400**): the second would otherwise be a chat that binds and then silently changes nothing, because a turn reads the pack's tools.
 
-`GET /api/chats/:characterId/:chatId/game/trace` is the debugger's view of the last turn: what the model proposed, what was refused and why, and what the state did. It is kept **in memory only** — a trace holds the model's reading of the player's state, and storing it would be a second, unmanaged copy of the conversation. A chat that has never had a turn answers `{ "trace": null }`.
+`GET /api/chats/:characterId/:chatId/game/trace` — and the group route beside it — is the debugger's view of the last turn: what the model proposed, what was refused and why, and what the state did. It is kept **in memory only** — a trace holds the model's reading of the player's state, and storing it would be a second, unmanaged copy of the conversation. A chat that has never had a turn answers `{ "trace": null }`.
