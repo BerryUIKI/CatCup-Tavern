@@ -15,7 +15,7 @@ This page describes the repository as it stands, which is what `0.5.1` ships. Ea
 
 **Chatting**
 
-- Streaming replies with reasoning shown separately when the model sends it.
+- Streaming replies with reasoning shown separately when the model sends it, folded away by default so it never buries the reply.
 - Macros such as `{{char}}` and `{{user}}` expand in greetings, chat history and what you type, both in the prompt and in the chat view; sent and edited messages are stored expanded, as SillyTavern does.
 - Swipes on a regenerated reply, continue, inline editing, deleting messages, copying.
 - Branch a conversation from any message, rename or delete a chat, start from any of a card's alternate greetings, and switch a chat's opening to another greeting from the chat header or by swiping the first message.

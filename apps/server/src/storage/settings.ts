@@ -15,6 +15,7 @@ import {
     DEFAULT_UI_SETTINGS,
     DEFAULT_WORLD_INFO_CONFIG,
     isRecord,
+    LEGACY_DEFAULT_PERSONA_NAME,
     LEGACY_PERSONA_ID,
     type PersonaView,
     type ProviderConfig,
@@ -148,6 +149,21 @@ function normalizeSettings(raw: unknown): NormalizedSettings {
     } else if (settings.activePersonaId && !settings.personas.some((item) => item.id === settings.activePersonaId)) {
         settings.activePersonaId = settings.personas[0]?.id ?? null;
         changed = true;
+    }
+
+    // A persona that still has a name was still given one, so it is left alone;
+    // the one name that is corrected is the literal `You`, which this build
+    // wrote by default until it learned that a second-person word in `{{user}}`
+    // reads as the reader rather than as the person typing. A list the person
+    // has edited is their own — a `You` among several may be deliberate — so
+    // only a profile with the single built-in persona is corrected, and every
+    // other name is left as written.
+    if (settings.personas.length === 1) {
+        const only = settings.personas[0];
+        if (only && only.id === LEGACY_PERSONA_ID && only.name === LEGACY_DEFAULT_PERSONA_NAME) {
+            only.name = DEFAULT_PERSONA.name;
+            changed = true;
+        }
     }
 
     return { settings, changed, corrupt: false, ...(providersFromProfile ? { providersFromProfile } : {}) };

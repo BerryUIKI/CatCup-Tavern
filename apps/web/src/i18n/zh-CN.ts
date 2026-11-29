@@ -176,6 +176,11 @@ export const zhCNMessages: DeepMirror<Messages> = {
         languageChanged: '界面语言已切换为{language}。',
         languageFailed: '无法切换界面语言。',
     },
+    chatActions: {
+        reasoning: '深度思考',
+        you: '你',
+        narrator: '系统',
+    },
 };
 
 export const zhCNPlurals: PluralMirror<Plurals> = {

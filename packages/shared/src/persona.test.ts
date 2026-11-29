@@ -26,7 +26,7 @@ describe('resolvePersona', () => {
     });
 
     it('returns the built-in default when there are no personas', () => {
-        expect(resolvePersona({ personas: [], activePersonaId: null })).toEqual({ name: 'You', description: '' });
+        expect(resolvePersona({ personas: [], activePersonaId: null })).toEqual({ name: 'User', description: '' });
     });
 
     it('never returns the internal id', () => {

@@ -76,17 +76,22 @@ function personaTexts(result: ReturnType<typeof assemble>): string[] {
         character.card.scenario,
         character.card.first_mes,
     ]);
+    return (
+        result.messages
+            .map((message) => message.content)
+            .filter((content) => content.trim() !== '' && !cardTexts.has(content))
+            .filter((content) => content.startsWith("The user's name is"))
+            // The slot opens with the person's name; what follows it is the part
+            // these cases are about.
+            .map((content) => content.slice(content.indexOf('\n\n') + 2))
+    );
+}
+
+/** The persona slot as the model receives it: the name line and nothing else. */
+function personaSlot(result: ReturnType<typeof assemble>): string | undefined {
     return result.messages
         .map((message) => message.content)
-        .filter((content) => content.trim() !== '' && !cardTexts.has(content))
-        .filter(
-            (content) =>
-                content.includes('Personality:') ||
-                content.includes('Scenario:') ||
-                content.startsWith('Runs') ||
-                content.startsWith('A '),
-        )
-        .filter((content) => !content.includes('Write '));
+        .find((content) => content.startsWith("The user's name is") || content === 'A quiet one.');
 }
 
 describe('personaPromptText', () => {
@@ -115,7 +120,7 @@ describe('personaPromptText', () => {
 });
 
 describe('assembling a persona', () => {
-    it('produces the same prompt for a two-field persona as before the fields existed', () => {
+    it('keeps a two-field persona to its description after the name line', () => {
         const result = assemble({ name: 'Alex', description: 'A curious traveler.' });
         expect(personaTexts(result)).toEqual(['A curious traveler.']);
     });
@@ -130,9 +135,22 @@ describe('assembling a persona', () => {
         expect(personaTexts(result)).toEqual(['Runs the inn.\n\nPersonality: Dry.\n\nScenario: A rainy evening.']);
     });
 
-    it('inserts no persona slot at all when the persona has no text', () => {
+    it('names the person by default, even for a persona with no description', () => {
+        // The reason this slot exists: a persona read `{ name: 'You', description: '' }`
+        // used to send nothing at all, so the model only ever saw `{{user}}`
+        // inside the main prompt and could not tell who was typing.
         const result = assemble({ name: 'You', description: '' });
-        expect(personaTexts(result)).toEqual([]);
+        expect(personaSlot(result)).toBe("The user's name is You.");
+    });
+
+    it('puts the name in front of the description rather than beside it', () => {
+        const result = assemble({ name: 'Alex', description: 'A curious traveler.' });
+        expect(personaSlot(result)).toBe("The user's name is Alex.\n\nA curious traveler.");
+    });
+
+    it('leaves a blank name out of the slot rather than writing an empty sentence', () => {
+        const result = assemble({ name: '   ', description: 'A quiet one.' });
+        expect(personaSlot(result)).toBe('A quiet one.');
     });
 
     it('sends the persona examples as the user side, never as the assistant', () => {
