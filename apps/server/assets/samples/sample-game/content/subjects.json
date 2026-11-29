@@ -1,0 +1,92 @@
+{
+    "format": "catcup.gameContent",
+    "formatVersion": 1,
+    "kind": "subject",
+    "entities": [
+        {
+            "id": "posture",
+            "name": "Posture",
+            "description": "How to hold yourself still. Three short tasks, none longer than a minute, that teach the attention a longer one needs.",
+            "tier": 1,
+            "requires": [],
+            "media": "media/posture.png",
+            "tags": ["foundation"],
+            "tasks": [
+                {
+                    "id": "posture-still-30",
+                    "kind": "duration",
+                    "label": "Stay still for 30 seconds",
+                    "prompt": "Sit up straight, hands where they can be seen, and hold it. The timer runs while you do.",
+                    "seconds": 30,
+                    "onComplete": [
+                        { "kind": "state", "key": "credits", "op": "add", "by": 3 },
+                        { "kind": "state", "key": "streak", "op": "add", "by": 1 }
+                    ],
+                    "dismissCost": [{ "kind": "state", "key": "streak", "op": "set", "value": 0 }]
+                },
+                {
+                    "id": "posture-read",
+                    "kind": "instant",
+                    "label": "Read the posture note",
+                    "prompt": "A silent body says more than a raised voice. Read it once, aloud or not.",
+                    "onComplete": [{ "kind": "list", "key": "notes", "op": "append", "value": "posture" }]
+                },
+                {
+                    "id": "posture-sequence",
+                    "kind": "sequence",
+                    "label": "Three breaths, counted",
+                    "prompt": "Confirm each step when it is done.",
+                    "steps": ["Breathe in for four.", "Hold for four.", "Breathe out for six."],
+                    "onComplete": [{ "kind": "state", "key": "credits", "op": "add", "by": 2 }]
+                }
+            ]
+        },
+        {
+            "id": "patience",
+            "name": "Patience",
+            "description": "Waiting is a skill, and the only way to practise it is to wait. Unlocks once Posture's first task is done.",
+            "tier": 2,
+            "requires": ["posture-still-30"],
+            "media": "media/patience.png",
+            "tags": ["practice"],
+            "tasks": [
+                {
+                    "id": "patience-minute",
+                    "kind": "timed",
+                    "label": "One minute, hands folded",
+                    "prompt": "Fold your hands and stay until the minute is up. Do not fill it with words.",
+                    "seconds": 60,
+                    "onComplete": [
+                        { "kind": "state", "key": "credits", "op": "add", "by": 5 },
+                        { "kind": "state", "key": "streak", "op": "add", "by": 1 },
+                        { "kind": "state", "key": "mood", "op": "set", "value": "steady" }
+                    ],
+                    "dismissCost": [
+                        { "kind": "state", "key": "credits", "op": "add", "by": -2 },
+                        { "kind": "state", "key": "streak", "op": "set", "value": 0 }
+                    ]
+                },
+                {
+                    "id": "patience-repeat",
+                    "kind": "counter",
+                    "label": "Repeat the line ten times",
+                    "prompt": "Say it quietly, ten times over. The count is kept for you.",
+                    "count": 10,
+                    "onComplete": [{ "kind": "state", "key": "credits", "op": "add", "by": 4 }]
+                },
+                {
+                    "id": "patience-rhythm",
+                    "kind": "rhythm",
+                    "label": "Keep time for sixteen beats",
+                    "prompt": "A metronome at 60 beats per minute, for sixteen beats. Do not stop early.",
+                    "bpm": 60,
+                    "beats": 16,
+                    "onComplete": [
+                        { "kind": "state", "key": "credits", "op": "add", "by": 6 },
+                        { "kind": "state", "key": "mood", "op": "set", "value": "warm" }
+                    ]
+                }
+            ]
+        }
+    ]
+}

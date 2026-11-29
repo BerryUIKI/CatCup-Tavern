@@ -1,0 +1,17 @@
+{
+    "format": "catcup.gameState",
+    "formatVersion": 1,
+    "keys": {
+        "credits": { "type": "integer", "default": 0, "min": 0, "max": 9999, "label": "Credits" },
+        "streak": { "type": "integer", "default": 0, "min": 0, "max": 30, "label": "Streak" },
+        "mood": {
+            "type": "enum",
+            "values": ["quiet", "steady", "warm"],
+            "default": "quiet",
+            "label": "Mood"
+        },
+        "completed": { "type": "set", "of": "string", "default": [] },
+        "dismissed": { "type": "set", "of": "string", "default": [] },
+        "notes": { "type": "set", "of": "string", "default": [] }
+    }
+}

@@ -2,7 +2,14 @@ import { create } from 'zustand';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
-export type LibraryTab = 'characters' | 'groups';
+/**
+ * The three things the library rail lists.
+ *
+ * They are mutually exclusive because each owns the main pane: a character or a
+ * group opens a conversation, and a game opens its own view. The store enforces
+ * that rather than leaving it to three components to remember.
+ */
+export type LibraryTab = 'characters' | 'groups' | 'games';
 
 /** Sections of the Settings dialog. Kept in the store so any surface can deep-link into one. */
 export type SettingsSectionId =
@@ -33,6 +40,8 @@ interface AppState {
     selectedCharacterId: string | null;
     selectedGroupId: string | null;
     selectedChatId: string | null;
+    /** The save the Games view is showing; a save is one run of an installed pack. */
+    selectedGameId: string | null;
     libraryTab: LibraryTab;
     settingsOpen: boolean;
     /** The section the Settings dialog opens on; `null` keeps its default. */
@@ -41,6 +50,7 @@ interface AppState {
     toasts: ToastItem[];
     selectCharacter: (id: string | null) => void;
     selectGroup: (id: string | null) => void;
+    selectGame: (id: string | null) => void;
     selectChat: (id: string | null) => void;
     /** Return to an empty view — used when a profile switch replaces every id. */
     resetSelection: () => void;
@@ -56,18 +66,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     selectedCharacterId: null,
     selectedGroupId: null,
     selectedChatId: null,
+    selectedGameId: null,
     libraryTab: 'characters',
     settingsOpen: false,
     settingsSection: null,
     sidebarOpen: false,
     toasts: [],
 
-    // A character and a group are never selected at the same time; whichever
-    // one is chosen owns the main pane.
+    // One of a character, a group and a game is selected at most; whichever it
+    // is owns the main pane.
     selectCharacter: (id) =>
         set({
             selectedCharacterId: id,
             selectedGroupId: null,
+            selectedGameId: null,
             selectedChatId: null,
             libraryTab: 'characters',
             sidebarOpen: false,
@@ -76,8 +88,18 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({
             selectedGroupId: id,
             selectedCharacterId: null,
+            selectedGameId: null,
             selectedChatId: null,
             libraryTab: 'groups',
+            sidebarOpen: false,
+        }),
+    selectGame: (id) =>
+        set({
+            selectedGameId: id,
+            selectedCharacterId: null,
+            selectedGroupId: null,
+            selectedChatId: null,
+            libraryTab: 'games',
             sidebarOpen: false,
         }),
     selectChat: (id) => set({ selectedChatId: id, sidebarOpen: false }),
@@ -85,6 +107,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({
             selectedCharacterId: null,
             selectedGroupId: null,
+            selectedGameId: null,
             selectedChatId: null,
             libraryTab: 'characters',
         }),

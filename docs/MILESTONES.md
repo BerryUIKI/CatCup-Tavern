@@ -481,9 +481,11 @@ The MVP takes the shell, the sidecar, the first-run path and the installer. Sign
 - [x] CI runs all quality gates on every PR into the trunk.
 - [ ] The v1.0 release checklist and upgrade notes are published.
 
-## M6 — Game mode (Planned)
+## M6 — Game mode (In progress)
 
 **Goal:** a conversation can be a story or a game, and a game can be installed as a package.
+
+**Status 2026-11-29: slices 1–6 landed; 7 (media) landed with slice 2. What is playable:** a `.catcup.game` pack installs through a review that verifies every reference, its views render in a new Games tab, its tasks complete and checkpoint a save, and a model's `<<<ACTION>>>` block changes state through the pack's own declarations. **What is not:** rollback (slice 8), writing (9), authoring and the developer panel (10). The rest of this section is the design as approved; the acceptance criteria below are ticked where they are met.
 
 Design is [RFC 0005](RFC/0005-game-mode.md) and [RFC 0006](RFC/0006-workspaces.md). Proposed 2026-11-24 against issues [#169](https://github.com/BerryUIKI/CatCup-Tavern/issues/169), [#170](https://github.com/BerryUIKI/CatCup-Tavern/issues/170) and [#168](https://github.com/BerryUIKI/CatCup-Tavern/issues/168).
 
@@ -507,14 +509,14 @@ Three modes on the front — **Chat / Story / Game** — and two independent swi
 
 The full list lives in RFC 0005 and RFC 0006. The exit criteria for the milestone:
 
-- [ ] A chat with no `director` and no `game` key produces the same prompt and the same file as today.
-- [ ] A `catcup.game` pack installs, runs its views, and uninstalls; an incompatible `formatVersion` or `engine.min` is refused with both versions named.
-- [ ] Two plugins declaring the same id or state key both work, because both are namespaced.
-- [ ] A profile holds several saves; automatic checkpoints evict oldest-first; manual saves are never evicted.
-- [ ] "State only" rollback leaves the chat byte-identical; "state and chat" branches from the anchor and leaves the original intact.
-- [ ] An action block is stripped from stored text, and one bad line changes no state.
-- [ ] A game with no chat in it runs its curriculum with no provider configured.
-- [ ] A chat exports to a reviewed manuscript as Markdown and EPUB.
+- [x] A chat with no `director` and no `game` key produces the same prompt and the same file as today. **Done 2026-11-29** — `routes/gameTurn.test.ts` asserts the stored message and its `extra` for a chat that never had a game.
+- [x] A `catcup.game` pack installs, runs its views, and uninstalls; an incompatible `formatVersion` or `engine.min` is refused with both versions named. **Done 2026-11-29** — `game/engine.ts` compares three dotted numbers and refuses a version it would have to guess at.
+- [x] Two plugins declaring the same id or state key both work, because both are namespaced. **State keys are, and a cross-namespace write is refused; two packs with one `id` cannot both install, which is RFC 0007's answer.**
+- [x] A profile holds several saves; automatic checkpoints evict oldest-first; manual saves are never evicted.
+- [ ] "State only" rollback leaves the chat byte-identical; "state and chat" branches from the anchor and leaves the original intact. **Not built (slice 8).**
+- [x] An action block is stripped from stored text, and one bad line changes no state.
+- [x] A game with no chat in it runs its curriculum with no provider configured.
+- [ ] A chat exports to a reviewed manuscript as Markdown and EPUB. **Not built (slice 9).**
 - [ ] A character card can be created from nothing in the app (#168). **Done 2026-11-28** — created, opened in the editor, exported to PNG and re-imported with every field intact; a duplicate name gets a suffix rather than overwriting.
 - [ ] `docs/API.md`, `docs/DATA-FORMATS.md`, `docs/LIMITATIONS.md`, `docs/SECURITY.md` and `CHANGELOG.md` are updated.
 
@@ -607,6 +609,7 @@ Every user-facing change updates `README.md`, the relevant `docs/` page and `CHA
 - 2026-11-14: M2 remainder closed — group card modes, card depth prompts and auto mode. UX stage B (app shell and chat chrome) delivered. RFC 0001 (profiles) accepted and added to M5. RFC 0002 (book distillation) accepted and added to M5; its first slice, book parsing and storage, landed on `dev`.
 - 2026-11-15: Book distillation's second slice landed — sections mode runs end to end, from the upload through the review sheet to a written world info book and linked cards. The run registry is separate from generations because a distill run deliberately survives a closed tab. The third slice closed the same day: the model draft reads the book per chunk, merges the entities in plain code with one batched request for near-identical names, and spends an outline request only where a character or place recurs. All six acceptance criteria are met.
 - 2026-11-27: **RFC 0007 proposed — one container for everything CatCup owns.** `.catcup` becomes the extension for every CatCup file and `manifest.json`'s `format` says which: `catcup.card` (the existing package, with a legacy path for archives that have no manifest), `catcup.skin` (a new kind: JSON tokens against a whitelist plus one validated stylesheet) and `catcup.game` (RFC 0005's pack). This retires the state where `.catcup` was only a renamed `.charx`, and collapses five extension touchpoints — the format enum, the package regex, its message, the drag filter, the picker's `accept` and the OS association — into one list that every future kind reuses. RFC 0005's plugin format section now points at 0007 for the container and keeps what a game does. Nothing is built.
+- 2026-11-29: **M6 slices 2–6 landed.** A `.catcup` whose manifest says `catcup.game` installs into `packs/<id>/` after every file and media id it names has been verified, and a reference that cannot resolve — a tool naming an undeclared state key, an entity requiring a task that is not there — refuses the install with the file and the field rather than loading cleanly and doing nothing. A save is a folder under the profile holding a namespaced state and full-copy checkpoints; a completion records the task, applies its effects and checkpoints in one write. The Games tab draws the pack's own views — host components, no plugin code — and the task runner completes the six kinds. A chat bound to a save gets the pack's tools in its prompt and a `<<<ACTION>>>` block back; one bad line rejects the block and changes nothing, and the stripped prose is what gets stored. **Still to come: rollback (8), writing (9), the developer panel (10).**
 - 2026-11-24: M6 scoped but not started. RFC 0005 ([#169](https://github.com/BerryUIKI/CatCup-Tavern/issues/169)) and RFC 0006 ([#170](https://github.com/BerryUIKI/CatCup-Tavern/issues/170)) define game mode as three front-end modes over two independent switches — a per-chat director and a per-save game — with a declarative plugin host that carries no code. Blank character card creation ([#168](https://github.com/BerryUIKI/CatCup-Tavern/issues/168)) is the first slice and is not a plugin feature: the app still cannot create a card from nothing — `routes/characters.ts` has no create endpoint and `CharacterEditor` renders only once a card exists. Re-verified against `dev` on 2026-11-24. Native tool calling is deliberately not a dependency; actions ride a sentinel block, whose truncation-tolerance rule is already proven by the shipped director (`apps/server/src/director/choices.ts`, #151).
 - 2026-11-15: The distilled result became usable. The pipeline exports as a prompt-only Claude Skill generated from the runtime's own prompt constants, with a drift test between the two. A card turns into a persona carrying its description, personality, scenario and examples — but not its opening line — and a persona's new optional fields leave every existing one producing the same prompt. A portrait can be drafted from a card with no chat involved, and made the character's picture, including for a JSON card that becomes a PNG one.
 - 2026-11-26: **M2.5 recorded and released as `0.4.0`.** Three accepted designs that had shipped on `main` without a milestone of their own — the director (RFC 0003 layer 1), the Telegram channel (RFC 0004) and the retrieval work behind #127/#128/#129 — plus the two extra request protocols, the self-drawn desktop title bar and the landing page, are now a complete milestone rather than released scope with no home here. Story mode remains the one accepted RFC whose scope is unfinished, and its blocker (a plot distillation with no contract) is written down in M2.5's gaps instead of being left implicit. Phase 3 of `docs/REUSE-ISOLATION.md` also completed in this batch: no file in the tree carries a `Derived from` header.

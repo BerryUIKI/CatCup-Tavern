@@ -1912,3 +1912,42 @@ A skin is a manifest in the `catcup.skin` format; [DATA-FORMATS.md](DATA-FORMATS
 `PUT` validates the manifest with the same schema the client uses, so the review sheet shows exactly what the route will accept, and refuses a manifest whose `id` differs from the one in the path — otherwise a request could write one skin's values under another's name and the selection would point at the wrong file. An unknown manifest field is preserved rather than stripped: [RFC 0007](RFC/0007-skins-and-packs.md) promises that a newer format survives an older host.
 
 A `PUT` carries no stylesheet and no assets, so it **leaves the stored ones alone**. An edit changes what a skin says, not what it ships — a packaged skin keeps its sheet and its fonts when its tokens are edited. `installSkin` takes `undefined` to mean keep and `null` / `[]` to mean remove, which is how the pack reader clears a skin whose package carries none.
+
+## Games
+
+A game pack is a `catcup.game` archive; [DATA-FORMATS.md](DATA-FORMATS.md#games) lists its files and [RFC 0005](RFC/0005-game-mode.md) its semantics. A **save** is one run of an installed pack.
+
+| Method   | Path                                         | Body                         | Returns                                 |
+| -------- | -------------------------------------------- | ---------------------------- | --------------------------------------- |
+| `GET`    | `/api/game-packs`                            | —                            | `{ packs: GamePackSummary[] }`          |
+| `GET`    | `/api/game-packs/:id`                        | —                            | `{ pack: InstalledGamePack }`           |
+| `POST`   | `/api/game-packs/import[?replace=1]`         | multipart `file`             | `{ pack, fileName }`                    |
+| `POST`   | `/api/game-packs/sample`                     | —                            | `{ pack, created }`                     |
+| `DELETE` | `/api/game-packs/:id`                        | —                            | `{ removed: boolean }`                  |
+| `GET`    | `/api/game-packs/:id/media/*`                | —                            | the declared file, or 404               |
+| `GET`    | `/api/games`                                 | —                            | `{ saves: GameSaveSummary[] }`          |
+| `POST`   | `/api/games`                                 | `{ packId, name? }`          | `{ save }`, 201                         |
+| `GET`    | `/api/games/:id`                             | —                            | the save, its state and its pack        |
+| `PATCH`  | `/api/games/:id`                             | `{ autoSaveLimit }`          | `{ save }`                              |
+| `DELETE` | `/api/games/:id`                             | —                            | `{ removed: boolean }`                  |
+| `GET`    | `/api/games/:id/views`                       | —                            | `{ views, content, fallback }`          |
+| `POST`   | `/api/games/:id/state`                       | `{ effects: GameEffect[] }`  | `{ state, changes, directives, picks }` |
+| `POST`   | `/api/games/:id/tasks/:taskId/complete`      | `{ elapsedSeconds? }`        | the write result, plus `checkpoint`     |
+| `POST`   | `/api/games/:id/tasks/:taskId/dismiss`       | —                            | the write result, plus `checkpoint`     |
+| `GET`    | `/api/games/:id/saves`                       | —                            | `{ checkpoints }`                       |
+| `POST`   | `/api/games/:id/saves`                       | `{ label?, anchor? }`        | `{ checkpoint }`, 201                   |
+| `DELETE` | `/api/games/:id/saves/:checkpointId`         | —                            | `{ removed: boolean }`                  |
+| `PUT`    | `/api/chats/:characterId/:chatId/game`       | `{ gameId: string \| null }` | `{ game }`                              |
+| `GET`    | `/api/chats/:characterId/:chatId/game/trace` | —                            | `{ trace: TurnTrace \| null }`          |
+
+`POST /api/game-packs/import` has to be told to take a newer version: without `?replace=1`, a second package for an installed id answers **409** and names the version that is there. An unresolvable reference answers **400** with the file, the field and the reason — `POST /api/game-packs/sample` assembles the pack that ships in `assets/samples/sample-game` and installs it through the same reader, so the writer and the reader prove each other.
+
+`GET /api/games/:id` sends the state, the pack's declarations, its views and every entity together, because a view is meaningless without the state it reads and a first paint would otherwise be three round trips. `problems` carries anything wrong with the save's state file rather than failing the request: a save a person edited into an invalid value still opens, with the complaint visible.
+
+A write takes **effects**, not a whole state, so it goes through the same validation a task or an action block does — a caller cannot write a value the pack would refuse to produce. The reply is the new state, the per-key diff, any directives, and what a `random` effect picked.
+
+`POST /api/games/:id/tasks/:taskId/complete` records the task and applies its `onComplete` in one state write and checkpoints the result. A task that is already done, whose entity is locked, or whose parent is unfinished answers **400** with the reason; a `duration` or `timed` task that claims less time than it declares answers **400** with `GAME_TASK_TOO_SOON`. `dismiss` applies the cost and records nothing as completed — it is "not now", not "never".
+
+`PUT /api/chats/:characterId/:chatId/game` writes the one key that makes a chat part of a game. `gameId: null` removes it, and a chat with no `game` key is byte-identical to one that never had one.
+
+`GET /api/chats/:characterId/:chatId/game/trace` is the debugger's view of the last turn: what the model proposed, what was refused and why, and what the state did. It is kept **in memory only** — a trace holds the model's reading of the player's state, and storing it would be a second, unmanaged copy of the conversation. A chat that has never had a turn answers `{ "trace": null }`.

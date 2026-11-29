@@ -1,0 +1,22 @@
+{
+    "format": "catcup.gameViews",
+    "formatVersion": 1,
+    "mainView": "subjects",
+    "views": {
+        "subjects": {
+            "view": "entity_list",
+            "title": "Subjects",
+            "source": "content/subjects.json",
+            "groupBy": "tier",
+            "detail": "subject"
+        },
+        "subject": {
+            "view": "entity_detail",
+            "media": "image",
+            "taskRunner": "runner"
+        },
+        "runner": { "view": "task_runner", "title": "Practice" },
+        "progress": { "view": "progress", "title": "Progress", "grades": ["subject"] },
+        "mood": { "view": "meter", "title": "How it is going", "keys": ["credits", "streak", "mood"] }
+    }
+}

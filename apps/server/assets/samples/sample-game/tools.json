@@ -1,0 +1,37 @@
+{
+    "format": "catcup.gameTools",
+    "formatVersion": 1,
+    "tools": {
+        "award_credits": {
+            "description": "Award or deduct credits for something the player did that a task does not cover.",
+            "params": { "amount": { "type": "integer", "min": -100, "max": 100, "description": "How many credits." } },
+            "required": ["amount"],
+            "effect": { "kind": "state", "key": "credits", "op": "add", "by": "$amount" }
+        },
+        "set_mood": {
+            "description": "Change the player's mood, when the conversation has moved them.",
+            "params": { "mood": { "type": "string", "values": ["quiet", "steady", "warm"] } },
+            "required": ["mood"],
+            "effect": { "kind": "state", "key": "mood", "op": "set", "value": "$mood" }
+        },
+        "start_timer": {
+            "description": "Put a countdown on screen for something the player must do for a set time.",
+            "params": {
+                "seconds": { "type": "integer", "min": 10, "max": 3600 },
+                "reason": { "type": "string", "maxLength": 200 }
+            },
+            "required": ["seconds"],
+            "effect": { "kind": "directive", "directive": "timer", "seconds": "$seconds" }
+        },
+        "pick_praise": {
+            "description": "Choose one encouraging line at random to say to the player.",
+            "params": {},
+            "required": [],
+            "effect": {
+                "kind": "random",
+                "from": "That was steady work.; You held it exactly as asked.; Better than last time.; You did not waver.",
+                "separator": ";"
+            }
+        }
+    }
+}

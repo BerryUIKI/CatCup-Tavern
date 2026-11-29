@@ -2,6 +2,8 @@ import path from 'node:path';
 
 import dotenv from 'dotenv';
 
+import { APP_VERSION } from './version.js';
+
 /**
  * Repository root. Works from both `apps/server/src` (dev) and
  * `apps/server/dist` (build), because both are three levels below the root.
@@ -41,7 +43,8 @@ const dataDirValue = process.env.CATCUP_DATA_DIR?.trim();
 
 export const config = {
     repoRoot,
-    version: '0.4.0',
+    /** The build's own version, read from the package rather than repeated here. */
+    version: APP_VERSION,
     host: process.env.CATCUP_HOST?.trim() || '127.0.0.1',
     port: parsePort(process.env.CATCUP_PORT),
     /**

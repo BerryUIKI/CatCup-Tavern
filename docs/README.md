@@ -15,6 +15,7 @@ This directory is the project handbook. Start with the path that matches your ro
 - **0.5.1 released** (2026-11-29): the interface speaks Chinese — `ui.language` is per profile and chosen in Settings → Appearance. The sign-in
   screen, the library rail, the profile switcher, the Settings navigation and the appearance panel are translated, and
   `scripts/check-i18n.mjs` tracks the rest so it cannot grow. See [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **M6 in progress** (2026-11-29): game mode's engine landed — a `catcup.game` pack installs and runs, a save holds a namespaced state and checkpoints, the Games tab draws the pack's own views and runs its tasks, and a model's action block changes state with no tool calling. Rollback, writing and the developer panel are still ahead.
 - **UX overhaul in progress** (2026-11-12 — 2026-11-13): the design system, the settings shell and the Providers panel were rebuilt, then the chat headers were reduced to identity, chat switching, provider state and one Tools menu; the message experience, editors and the accessibility audit follow.
 - See [MILESTONES.md](MILESTONES.md) for the authoritative scope and acceptance criteria.
 

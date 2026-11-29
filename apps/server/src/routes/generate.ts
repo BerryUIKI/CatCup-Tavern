@@ -5,6 +5,8 @@ import {
     applyRegexScripts,
     type CharacterDetail,
     type ChatMessage,
+    type GameStateDeclaration,
+    type GameTool,
     type GenerateAction,
     type GroupDepthPrompt,
     getLatestSummary,
@@ -20,6 +22,10 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { choiceInstruction, parseChoices } from '../director/choices.js';
 import { choiceLanguage, directorBlock, readDirector } from '../director/config.js';
+import { actionInstruction } from '../game/actions.js';
+import { readGameTurn } from '../game/bind.js';
+import type { StoredState } from '../game/state.js';
+import { applyTurn } from '../game/turn.js';
 import { activeGenerations } from '../generation/registry.js';
 import { runGenerationStream } from '../generation/stream.js';
 import { badRequest, notFound } from '../http/errors.js';
@@ -31,6 +37,7 @@ import { substituteMacros } from '../prompt/macros.js';
 import { resolvePreset } from '../prompt/preset.js';
 import { createMacroContext, scanWorldInfoForTurn } from '../prompt/worldInfoTurn.js';
 import { appendMessage, chatPersonaId, patchChatMetadata, readChat, updateMessage } from '../storage/chats.js';
+import { commitState } from '../storage/gameSaves.js';
 import { readPresetBody } from '../storage/presets.js';
 import { listRegexScripts } from '../storage/regex.js';
 import { getActiveProvider, getProviderSecret, getSettings } from '../storage/settings.js';
@@ -56,6 +63,22 @@ const stopParamsSchema = z.object({
     id: z.string().min(1).max(100),
 });
 
+/**
+ * A chat's game, read once per request: the save it is bound to and the tools
+ * the save's pack declares.
+ *
+ * `null` when the chat is not part of a game, which is every chat that existed
+ * before M6 and the case that has to keep producing the file it always did.
+ */
+interface GameTurn {
+    gameId: string;
+    tools: Record<string, GameTool>;
+    declarations: Record<string, GameStateDeclaration>;
+    namespace: string;
+    /** The state as it was when the request started, for the apply. */
+    state: StoredState;
+}
+
 interface PersistContext {
     character: CharacterDetail;
     chatId: string;
@@ -70,6 +93,8 @@ interface PersistContext {
     regexScripts: readonly RegexScript[];
     /** How many options to pull out of the reply; `0` or absent leaves it alone. */
     directorChoices?: number;
+    /** The game this chat plays, when it plays one. */
+    game?: GameTurn;
     substitute: (text: string, escapeValues: boolean) => string;
 }
 
@@ -128,8 +153,31 @@ async function persistMessage(
     // stored prose is what the model wrote minus that block; the options travel
     // in `extra.director`.
     const parsed = context.directorChoices ? parseChoices(text, context.directorChoices) : null;
-    const replyText = parsed ? parsed.prose : text;
+    const withChoicesRemoved = parsed ? parsed.prose : text;
     const choices = parsed && parsed.options.length > 0 ? parsed.options : null;
+
+    // The game's action block comes out the same way and for the same reason:
+    // a regex script must see the reply a person sees. What it changes is the
+    // save's state, not this message, so the write happens here — once, before
+    // the message is stored — and `extra.game` records what it did.
+    const applied = context.game
+        ? applyTurn({
+              reply: withChoicesRemoved,
+              tools: context.game.tools,
+              state: context.game.state,
+              declarations: context.game.declarations,
+              namespace: context.game.namespace,
+              gameId: context.game.gameId,
+              chatId: context.chatId,
+          })
+        : null;
+    if (applied && context.game && applied.applied) {
+        // Fire-and-forget would race the next turn's read of the state, so the
+        // write is awaited: a reply whose effects land after the next prompt was
+        // built is a reply the model did not see.
+        await commitState(context.game.gameId, applied.state, { reason: 'state-changed' });
+    }
+    const replyText = applied ? applied.prose : withChoicesRemoved;
 
     // Scripts without a markdown/prompt flag run here, once, so the stored
     // message — and therefore the prompt and the view — all read the result.
@@ -148,6 +196,7 @@ async function persistMessage(
         ...(storedReasoning ? { reasoning: storedReasoning } : {}),
         ...(stopped ? { stopped: true } : {}),
         ...(choices ? { director: { choices: { options: choices } } } : {}),
+        ...(applied?.extra ? { game: applied.extra } : {}),
     };
 
     if (context.action === 'regenerate' && context.regenerateIndex !== null) {
@@ -299,6 +348,7 @@ export async function registerGenerateRoutes(app: FastifyInstance): Promise<void
         // the prompt, its choice count decides whether a reply is parsed, and its
         // played members decide who may speak.
         const director = readDirector(chat.header.chat_metadata);
+        const game = await readGameTurn(chat.header.chat_metadata);
         const directorBlockText = director
             ? directorBlock({
                   character,
@@ -398,6 +448,19 @@ export async function registerGenerateRoutes(app: FastifyInstance): Promise<void
             });
         }
 
+        if (game && Object.keys(game.tools).length > 0) {
+            // Only a chat whose save declares tools gets the block, and only on
+            // a send: a regenerate rewrites a reply the state already recorded
+            // and a continue finishes one, so an action block on either would
+            // apply the same effects twice.
+            if (body.action === 'send') {
+                prompt.push({
+                    role: 'system',
+                    content: actionInstruction(game.tools, choiceLanguage(character.card)),
+                });
+            }
+        }
+
         if (prompt.length === 0) {
             throw badRequest('The assembled prompt is empty. Check the enabled prompt entries.');
         }
@@ -417,6 +480,7 @@ export async function registerGenerateRoutes(app: FastifyInstance): Promise<void
             regexScripts,
             substitute,
             ...(director?.choices && body.action === 'send' ? { directorChoices: director.choiceCount } : {}),
+            ...(game ? { game } : {}),
         };
 
         // Impersonation produces a draft for the composer, not a message: the

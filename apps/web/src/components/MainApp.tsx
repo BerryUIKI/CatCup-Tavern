@@ -1,35 +1,54 @@
-import { type CharacterSummary, type ChatSummary, expectsKey, resolvePersona, substituteMacros } from '@catcup/shared';
+import {
+    type CharacterSummary,
+    type ChatSummary,
+    expectsKey,
+    type GameSaveBundle,
+    resolvePersona,
+    substituteMacros,
+} from '@catcup/shared';
 import { useEffect, useRef, useState } from 'react';
 
 import {
     useActivateProfile,
     useAddSampleCharacter,
+    useAddSampleGamePack,
     useAuthStatus,
     useBulkCharacters,
     useCharacter,
     useCharacters,
     useChats,
+    useCompleteGameTask,
     useCreateChat,
+    useCreateGameSave,
     useCreateGroupChat,
+    useDismissGameTask,
+    useGamePacks,
+    useGameSave,
+    useGameSaves,
     useGroupChats,
     useGroups,
     useImportCharacters,
+    useImportGamePack,
     useLogout,
     usePersonaFromCard,
     useProfiles,
+    useRemoveGamePack,
     useSetCharacterFavorite,
     useSetChatGreeting,
     useSettings,
     useShareItem,
     useUpdateSettings,
 } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { ApiError } from '../lib/api';
 import { pluralize } from '../lib/format';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { BookDistillDialog } from './BookDistillDialog';
 import { CharacterEditor } from './CharacterEditor';
 import { ChatView } from './ChatView';
 import { ConfirmHost } from './ConfirmHost';
+import { GameView } from './GameView';
 import { GroupChatView } from './GroupChatView';
 import { GroupEditor } from './GroupEditor';
 import { ImportFromInstall } from './ImportFromInstall';
@@ -39,6 +58,7 @@ import { NewCharacterDialog } from './NewCharacterDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { Sidebar } from './Sidebar';
 import { SkinApplier } from './SkinApplier';
+import { Spinner } from './Spinner';
 import { TitleBar } from './TitleBar';
 import { ToastViewport } from './Toast';
 
@@ -54,6 +74,8 @@ export function MainApp() {
     const selectedCharacterId = useAppStore((state) => state.selectedCharacterId);
     const selectedGroupId = useAppStore((state) => state.selectedGroupId);
     const selectedChatId = useAppStore((state) => state.selectedChatId);
+    const selectedGameId = useAppStore((state) => state.selectedGameId);
+    const selectGame = useAppStore((state) => state.selectGame);
     const libraryTab = useAppStore((state) => state.libraryTab);
     const selectCharacter = useAppStore((state) => state.selectCharacter);
     const selectGroup = useAppStore((state) => state.selectGroup);
@@ -66,6 +88,8 @@ export function MainApp() {
     const sidebarOpen = useAppStore((state) => state.sidebarOpen);
     const setSidebarOpen = useAppStore((state) => state.setSidebarOpen);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     const authStatus = useAuthStatus();
     // An open desktop session has no password, so there is nothing to sign out
@@ -90,6 +114,17 @@ export function MainApp() {
     const updateSettingsMutation = useUpdateSettings();
     const profilesQuery = useProfiles();
     const activateProfile = useActivateProfile();
+
+    // Games. The pack list and the run list are separate queries because a pack
+    // is installed once and a save changes on every task.
+    const gamePacksQuery = useGamePacks();
+    const gameSavesQuery = useGameSaves();
+    const gameQuery = useGameSave(selectedGameId);
+    const createGameSave = useCreateGameSave();
+    const removeGamePack = useRemoveGamePack();
+    const importGamePack = useImportGamePack();
+    const addSampleGame = useAddSampleGamePack();
+    const [startingPackId, setStartingPackId] = useState<string | null>(null);
 
     // A character and a group are mutually exclusive; the store enforces it.
     const [groupEditor, setGroupEditor] = useState<GroupEditorState>(null);
@@ -196,6 +231,58 @@ export function MainApp() {
             selectGroup(null);
         }
     }, [groups, groupsQuery.isSuccess, groupsQuery.isFetching, selectedGroupId, selectGroup]);
+
+    /**
+     * Start a run, and open it.
+     *
+     * A pack with a run already is opened rather than started again when the
+     * person asks for it, because "start" on a pack they are in the middle of
+     * is almost always "continue" — the second run is the explicit action.
+     */
+    const handleStartGame = async (packId: string) => {
+        setStartingPackId(packId);
+        try {
+            const { save } = await createGameSave.mutateAsync({ packId });
+            selectGame(save.id);
+            pushToast(t('game.start'), 'success');
+        } catch (error) {
+            pushErrorToast('game.createFailed', error);
+        } finally {
+            setStartingPackId(null);
+        }
+    };
+
+    const handleRemoveGamePack = async (pack: { id: string; name: string }) => {
+        try {
+            await removeGamePack.mutateAsync(pack.id);
+            pushToast(t('game.packRemoved', { name: pack.name }), 'success');
+        } catch (error) {
+            pushErrorToast('game.removeFailed', error);
+        }
+    };
+
+    const handleInstallGamePacks = async (files: File[]) => {
+        for (const file of files) {
+            try {
+                const { pack } = await importGamePack.mutateAsync({ file });
+                pushToast(t('game.packInstalled', { name: pack.name }), 'success');
+            } catch (error) {
+                pushErrorToast('game.installFailed', error);
+            }
+        }
+    };
+
+    const handleAddSampleGame = async () => {
+        try {
+            const result = await addSampleGame.mutateAsync();
+            pushToast(
+                result.created ? t('game.packInstalled', { name: result.pack.name }) : t('game.sampleAlready'),
+                'success',
+            );
+        } catch (error) {
+            pushErrorToast('game.installFailed', error);
+        }
+    };
 
     const handleAddSample = async () => {
         try {
@@ -590,6 +677,18 @@ export function MainApp() {
                 selectedGroupId={selectedGroupId}
                 libraryTab={libraryTab}
                 onSelectLibraryTab={setLibraryTab}
+                gamePacks={gamePacksQuery.data?.packs ?? []}
+                gameSaves={gameSavesQuery.data?.saves ?? []}
+                gamesLoading={gamePacksQuery.isLoading || gameSavesQuery.isLoading}
+                selectedGameId={selectedGameId}
+                onSelectGame={selectGame}
+                onStartGame={(packId) => void handleStartGame(packId)}
+                onRemoveGamePack={(pack) => void handleRemoveGamePack(pack)}
+                onInstallGamePacks={(files) => void handleInstallGamePacks(files)}
+                onAddSampleGame={() => void handleAddSampleGame()}
+                installingGamePack={importGamePack.isPending}
+                addingSampleGame={addSampleGame.isPending}
+                startingGamePackId={startingPackId}
                 onSelectGroup={selectGroup}
                 onNewGroup={() => setGroupEditor({ mode: 'create' })}
                 onEditGroup={(id) => setGroupEditor({ mode: 'edit', id })}
@@ -620,7 +719,16 @@ export function MainApp() {
             />
 
             <main className="flex min-w-0 flex-1 flex-col">
-                {selectedGroup ? (
+                {selectedGameId ? (
+                    <GamePane
+                        bundle={gameQuery.data ?? null}
+                        loading={gameQuery.isLoading}
+                        saveId={selectedGameId}
+                        onOpenSidebar={() => setSidebarOpen(true)}
+                        titleBarHeight={titleBarHeight}
+                        pushErrorToast={pushErrorToast}
+                    />
+                ) : selectedGroup ? (
                     <GroupChatView
                         group={selectedGroup}
                         personas={settings?.personas ?? []}
@@ -736,5 +844,62 @@ export function MainApp() {
             <ConfirmHost />
             <ToastViewport />
         </div>
+    );
+}
+
+/**
+ * The game pane, with the two writes a run needs.
+ *
+ * Kept a component of its own so `MainApp` does not grow a third set of
+ * mutation handlers beside the character's and the group's; the write hooks
+ * live with the save id they belong to.
+ */
+function GamePane({
+    bundle,
+    loading,
+    saveId,
+    onOpenSidebar,
+    titleBarHeight,
+    pushErrorToast,
+}: {
+    bundle: GameSaveBundle | null;
+    loading: boolean;
+    saveId: string;
+    onOpenSidebar: () => void;
+    titleBarHeight: number;
+    pushErrorToast: ReturnType<typeof useErrorToast>;
+}) {
+    const { t } = useI18n();
+    const complete = useCompleteGameTask(saveId);
+    const dismiss = useDismissGameTask(saveId);
+
+    if (loading) {
+        return (
+            <div className="flex flex-1 items-center justify-center">
+                <Spinner size={20} />
+            </div>
+        );
+    }
+    if (!bundle) {
+        return <p className="p-6 text-sm text-muted">{t('game.gameMissing')}</p>;
+    }
+
+    return (
+        <GameView
+            bundle={bundle}
+            saveId={saveId}
+            onOpenSidebar={onOpenSidebar}
+            titleBarHeight={titleBarHeight}
+            writeBusy={complete.isPending || dismiss.isPending}
+            onCompleteTask={(taskId, elapsedSeconds) =>
+                complete.mutate(
+                    { taskId, ...(elapsedSeconds === undefined ? {} : { elapsedSeconds }) },
+                    { onError: (error: unknown) => pushErrorToast('game.taskFailed', error) },
+                )
+            }
+            onDismissTask={(taskId) =>
+                dismiss.mutate(taskId, { onError: (error) => pushErrorToast('game.taskFailed', error) })
+            }
+        />
     );
 }

@@ -74,12 +74,21 @@ This page describes the repository as it stands, which is what `0.5.1` ships. Ea
 - Five request protocols: OpenAI Chat Completions (which covers OpenAI, OpenRouter, DeepSeek, LM Studio, vLLM and most gateways), the OpenAI Responses API, Anthropic Messages, Google Gemini's own `generateContent`, and native Ollama. KoboldAI and the other SillyTavern-specific backends are not implemented.
 - **Tag, favorite, import and delete in bulk** from the library's selection mode, and **Import from another app** also reads a Telegram Desktop JSON export.
 
+**Playing a game**
+
+- **Install a game pack**: a `.catcup` whose manifest says `catcup.game`, from the **Games** tab. Every file it names is verified before anything is written, and a package with a reference that cannot resolve is refused with the file, the field and the reason. A pack already installed at another version asks before it is replaced.
+- **The sample game ships with the app.** **Add the sample game** installs a small two-subject pack that shows the format working: six tasks of four kinds, one currency, two pictures, and a pack that runs with no provider configured at all.
+- **Start a run**, and the main pane becomes the pack's own views: entity lists and details, a task runner, progress bars, gauges. The pack chooses which view to draw; it cannot supply code.
+- **Complete a task** — instant, a countdown, a typed counter, a step-by-step sequence, or a composite that runs its children. A locked subject says what unlocks it. Dismissing a task applies its cost and leaves it available later.
+- **Checkpoints** are taken automatically when a task completes or a turn changes the state, and by hand from the checkpoints drawer. The newest ten automatic ones are kept; a manual one is never evicted.
+- **A model can change the game.** A chat bound to a run gets the pack's tools in its prompt and is asked for a sentinel block; the actions are validated against the pack and applied in one write, the block is stripped before the reply is stored, and a turn with one bad line changes nothing.
+
 ## What does not work yet
 
 **Not there at all**
 
 - **Drag-and-drop layout in a skin.** A skin changes tokens and may carry a stylesheet, but it cannot rearrange the interface. Arbitrary layout would break keyboard reachability and the focus trap, and the gain is far smaller than that cost.
-- **A game pack's own views.** Skins and character cards are the two formats the app reads today; a `catcup.game` package is defined and refused by name. Game mode itself is not started.
+- **Rollback, writing and pack authoring.** Game mode is now playable: a `catcup.game` pack installs, its views render, its tasks complete and a model's action block changes the save's state with no tool calling. What is not there is [RFC 0005](RFC/0005-game-mode.md)'s slice 8 and [RFC 0006](RFC/0006-workspaces.md): there is no "return to this checkpoint" button (the checkpoints exist and are listed, but nothing restores from one yet), no manuscript writing or export, and no form for authoring a pack — a pack is JSON in a `.catcup` written by hand. The developer panel does not exist either; the turn's actions, rejections and state diff are on `GET /api/chats/:characterId/:chatId/game/trace` and nowhere on screen.
 - **STscript and typed slash commands.** A line such as `/send hello` typed into the message box is sent to the model as ordinary text. Only Quick Reply buttons run the supported commands.
 - **SillyTavern extensions.** None load.
 - **Attachments and images.** No file upload, no vision input, no character sprites or backgrounds.

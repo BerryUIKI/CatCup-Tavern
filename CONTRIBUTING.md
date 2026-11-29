@@ -78,7 +78,7 @@ Both are exceptions with a short life, not a second integration branch.
 
 Releases are cut from `main` and built by CI automatically:
 
-1. Bump the version everywhere it is written down — `package.json`, `packages/shared`, `apps/server`, `apps/web`, `apps/desktop`, `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` (and the `catcup-desktop` entry in `Cargo.lock`), and `apps/server/src/config.ts` — and turn the `Unreleased` changelog entries into a `## <version> — <date>` section.
+1. Bump the version everywhere it is written down — `package.json`, `packages/shared`, `apps/server`, `apps/web`, `apps/desktop`, `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` (and the `catcup-desktop` entry in `Cargo.lock`) — and turn the `Unreleased` changelog entries into a `## <version> — <date>` section. The server's own version is read from `apps/server/package.json` rather than repeated, so bumping that package is bumping what `/api/health` and a pack's `engine.min` see.
 2. Open that as a normal PR against `main` and squash-merge it, like any other change. There is no release branch: the trunk is already releasable, and the version bump is one commit on it.
 3. That push to `main` is the release. `.github/workflows/release.yml` reads the version from `package.json`, creates the `v<version>` tag on the merged commit, builds the Windows installer on `windows-latest`, and creates the GitHub release with the changelog section as the body and the installer as an asset.
 
