@@ -189,6 +189,31 @@ export function personaPromptText(persona: PersonaSettings): string {
     return parts.join('\n\n');
 }
 
+/**
+ * The slot's text: who the user is, and then the persona's own description.
+ *
+ * A name alone is not a description, so before this the default persona —
+ * `{ name: 'You', description: '' }` — put nothing into the prompt at all: the
+ * persona marker rendered empty, and the only thing that told the model who the
+ * user was sat inside the Main Prompt as `{{user}}`. A model reading
+ * "replying to You" has no way to tell whether that is a name or the person it
+ * is being addressed as, and in a chat whose first line was the character
+ * offering to configure a prompt it read the user's "我帮你配置" as help
+ * offered *to* the character rather than *by* the user. Naming the person in
+ * their own slot, beside the character's sheet, is the position SillyTavern
+ * gives a persona, and it is why that marker exists there.
+ *
+ * `about` is what the model should know about them, written by the user. It is
+ * empty by default, and an empty persona still gets the opening line, because
+ * the line is about the chat's seats rather than about any particular person.
+ */
+export function personaSlotText(persona: PersonaSettings): string {
+    const about = personaPromptText(persona);
+    const name = persona.name.trim();
+    const opening = name ? `The user's name is ${name}.` : '';
+    return [opening, about].filter((part) => part).join('\n\n');
+}
+
 /** Group injections at one depth into the order SillyTavern ends up emitting. */
 function buildDepthMessages(injections: readonly Injection[]): CompletionMessage[] {
     const orders = [...new Set(injections.map((injection) => injection.order))].sort((a, b) => a - b);
@@ -292,9 +317,9 @@ export function assemblePrompt(input: AssembleInput): AssembleResult {
     // one thing rather than gaining a slot per optional field.
     //
     // The extras are appended in a fixed order and only when they carry
-    // something, which keeps an older settings file — a persona with just a name
-    // and a description — producing exactly the text it always did.
-    const personaText = personaPromptText(input.persona);
+    // something. The slot always carries at least the person's name, because a
+    // model that is only ever told `{{user}}` cannot tell who is typing.
+    const personaText = personaSlotText(input.persona);
     if (personaText) {
         literals.push({
             identifier: IDENTIFIER.PERSONA_DESCRIPTION,

@@ -113,7 +113,7 @@ describe('prompt assembly', () => {
 
         expect(result.messages.map((message) => message.content)).toEqual([
             'Continue the scene as Seraphina, replying to Alex in a fictional chat. Stay in character and in the scene.',
-            'A curious traveler.',
+            "The user's name is Alex.\n\nA curious traveler.",
             'A guardian of Eldoria.',
             'Kind and watchful.',
             'A forest glade.',

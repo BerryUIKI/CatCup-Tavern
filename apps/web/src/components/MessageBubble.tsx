@@ -33,6 +33,30 @@ export function MarkdownText({ text }: { text: string }) {
     );
 }
 
+/**
+ * A model's reasoning, folded away by default.
+ *
+ * Reasoning is the model thinking out loud — often ten times the length of the
+ * reply it produces, and never part of the story. Open, it drowns the turn that
+ * matters: the stored chats that prompted this control were mostly commentary
+ * on how to answer. Folded, it is one line until someone asks for it.
+ *
+ * The body is capped and scrolls rather than growing without bound, so opening
+ * it never pushes the reply off the screen, and the chevron turns to show the
+ * state, which is what makes a folded block look openable at all.
+ */
+export function ReasoningBlock({ text, label }: { text: string; label: string }) {
+    return (
+        <details className="reasoning-block mb-2 w-full rounded-lg border border-line-soft bg-ink-soft/60 px-3 py-2 text-xs text-muted">
+            <summary className="flex cursor-pointer select-none items-center gap-1.5 text-footnote uppercase tracking-wider text-muted">
+                <ChevronRight size={12} className="shrink-0" aria-hidden="true" />
+                {label}
+            </summary>
+            <div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap leading-relaxed">{text}</div>
+        </details>
+    );
+}
+
 interface MessageBubbleProps {
     message: ChatMessage;
     index: number;
@@ -126,7 +150,7 @@ export function MessageBubble({
 }: MessageBubbleProps) {
     // Only the timestamp's format is taken from here; the rest of this bubble
     // is a surface of its own, extracted later.
-    const { locale } = useI18n();
+    const { t, locale } = useI18n();
     const isUser = Boolean(message.is_user);
     /** SillyTavern narrator messages carry this type but are not user messages. */
     const isNarrator = message.extra?.type === 'narrator';
@@ -179,7 +203,13 @@ export function MessageBubble({
             data-message-index={index}
         >
             <CharacterAvatar
-                name={isUser ? message.name || 'You' : isNarrator ? message.name || 'System' : characterName}
+                name={
+                    isUser
+                        ? message.name || t('chatActions.you')
+                        : isNarrator
+                          ? message.name || t('chatActions.narrator')
+                          : characterName
+                }
                 src={isUser || isNarrator ? null : avatarUrl}
                 size={38}
                 className="mt-1"
@@ -193,21 +223,15 @@ export function MessageBubble({
             >
                 <header className={cn('mb-1 flex items-center gap-2 px-1 text-xs', isUser && 'flex-row-reverse')}>
                     <span className="font-medium text-parchment-dim">
-                        {message.name || (isUser ? 'You' : isNarrator ? 'System' : characterName)}
+                        {message.name ||
+                            (isUser ? t('chatActions.you') : isNarrator ? t('chatActions.narrator') : characterName)}
                     </span>
                     {message.send_date ? (
                         <span className="text-caption text-muted">{formatMessageTime(message.send_date, locale)}</span>
                     ) : null}
                 </header>
 
-                {reasoning ? (
-                    <details className="mb-2 w-full rounded-lg border border-line-soft bg-ink-soft/60 px-3 py-2 text-xs text-muted">
-                        <summary className="cursor-pointer select-none text-footnote uppercase tracking-wider text-muted">
-                            Reasoning
-                        </summary>
-                        <div className="mt-2 whitespace-pre-wrap leading-relaxed">{reasoning}</div>
-                    </details>
-                ) : null}
+                {reasoning ? <ReasoningBlock text={reasoning} label={t('chatActions.reasoning')} /> : null}
 
                 {editing ? (
                     <div className="w-full rounded-2xl border border-amber/40 bg-ink-soft/80 px-3 py-2 shadow-card">
@@ -458,6 +482,7 @@ interface StreamingBubbleProps {
 }
 
 export function StreamingBubble({ name, avatarUrl, text, reasoning, streaming }: StreamingBubbleProps) {
+    const { t } = useI18n();
     return (
         <article className="animate-fade-up flex gap-3">
             <CharacterAvatar name={name} src={avatarUrl} size={38} className="mt-1" />
@@ -467,17 +492,7 @@ export function StreamingBubble({ name, avatarUrl, text, reasoning, streaming }:
                     <span className="text-caption text-muted">{streaming ? 'writing…' : 'just now'}</span>
                 </header>
 
-                {reasoning ? (
-                    <details
-                        open
-                        className="mb-2 w-full rounded-lg border border-line-soft bg-ink-soft/60 px-3 py-2 text-xs text-muted"
-                    >
-                        <summary className="cursor-pointer select-none text-footnote uppercase tracking-wider text-muted">
-                            Reasoning
-                        </summary>
-                        <div className="mt-2 whitespace-pre-wrap leading-relaxed">{reasoning}</div>
-                    </details>
-                ) : null}
+                {reasoning ? <ReasoningBlock text={reasoning} label={t('chatActions.reasoning')} /> : null}
 
                 <div className="w-full rounded-2xl border border-line/80 bg-surface/85 px-4 py-3 text-body text-parchment shadow-card">
                     {text ? <MarkdownText text={text} /> : <span className="text-muted">…</span>}

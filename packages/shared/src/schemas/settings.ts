@@ -45,7 +45,17 @@ export const DEFAULT_GENERATION_SETTINGS: GenerationSettings = {
  * existed reads back unchanged and produces the same prompt it always did.
  */
 export const personaSchema = z.object({
-    name: z.string().trim().min(1).max(80).default('You'),
+    /**
+     * What the model calls the person, and the word it sees in `{{user}}`.
+     *
+     * Not `You`: the Main Prompt reads "replying to {{user}}", and "You" next to
+     * a character's name is the one second-person word in the system block. The
+     * models this was tested against read it as the narrator addressing the
+     * reader rather than as a name, and answered as if they were the user.
+     * `User` is a neutral placeholder that reads as a seat, which is what the
+     * field is — a real name typed in here replaces it.
+     */
+    name: z.string().trim().min(1).max(80).default('User'),
     description: z.string().max(10000).default(''),
     /** How they behave and speak, injected after the description when present. */
     personality: z.string().max(10000).optional(),
@@ -81,9 +91,19 @@ export interface PersonaView extends Persona {
 }
 
 export const DEFAULT_PERSONA: PersonaSettings = {
-    name: 'You',
+    name: 'User',
     description: '',
 };
+
+/**
+ * The name every build before this one wrote for the built-in persona.
+ *
+ * It is kept only so the settings loader can recognise and correct it: a
+ * profile whose persona is still this name was never given one by the person,
+ * and the word is the confusion this release removes. A name that is anything
+ * else is a choice and is not touched.
+ */
+export const LEGACY_DEFAULT_PERSONA_NAME = 'You';
 
 /**
  * Id given to the persona derived from the single-persona field that files

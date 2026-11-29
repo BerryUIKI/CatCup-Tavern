@@ -41,7 +41,7 @@ CatCup Tavern aims to be a compatible **client** in a shared ecosystem, not a by
 | Context inspector                                | ✅ Yes             | Assembled prompt, world info trace and per-slot token estimates                                                                                                    |
 | ST OpenAI preset schema                          | ✅ Schema          | Field names and defaults match ST                                                                                                                                  |
 | Themes                                           | ❌ Not implemented | Dark tavern theme only                                                                                                                                             |
-| Personas                                         | ✅ Yes             | A list with a default and a per-chat pin; name, description, and an optional personality, scenario and example messages                                            |
+| Personas                                         | ✅ Yes             | A list with a default and a per-chat pin; name, description, and an optional personality, scenario and example messages. The slot always carries the person's name, since `{{user}}` alone does not say who is typing |
 | Multi-user directories                           | ❌ Not supported   | Single-user `data/`                                                                                                                                                |
 
 ## Semantic compatibility

@@ -181,6 +181,11 @@ export const en = {
         languageChanged: 'The interface language is now {language}.',
         languageFailed: 'Could not change the interface language.',
     },
+    chatActions: {
+        reasoning: 'Reasoning',
+        you: 'You',
+        narrator: 'System',
+    },
 } as const;
 
 export const enPlurals = {

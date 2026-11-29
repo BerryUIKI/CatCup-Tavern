@@ -309,11 +309,15 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                         <input
                             className="input-shell"
                             value={draft.name}
-                            placeholder="You"
+                            placeholder="What the model calls you"
                             onChange={(event) =>
                                 setDraft((current) => (current ? { ...current, name: event.target.value } : current))
                             }
                         />
+                        <p className="mt-1 text-footnote leading-relaxed text-muted">
+                            This is who the model thinks is talking to it, and the word it sees for {'{{user}}'}. Your
+                            own name works better than a pronoun.
+                        </p>
                     </div>
 
                     <div>
