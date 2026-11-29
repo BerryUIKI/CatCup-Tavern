@@ -38,6 +38,9 @@ function saveDirectory(id: string): string {
     return resolveInside(paths.games, id);
 }
 
+/** Whether a folder name is a save this build will read. */
+const SAVE_ID = /^[^\/]{1,120}$/;
+
 function saveRecordFile(id: string): string {
     return resolveInside(saveDirectory(id), 'game.json');
 }
@@ -110,7 +113,7 @@ export async function listSaves(): Promise<GameSaveSummary[]> {
     }
     const saves: GameSaveSummary[] = [];
     for (const name of names) {
-        if (name.startsWith('.')) {
+        if (name.startsWith('.') || !SAVE_ID.test(name)) {
             continue;
         }
         const save = await getSave(name).catch(() => null);

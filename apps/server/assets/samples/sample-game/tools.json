@@ -21,7 +21,7 @@
                 "reason": { "type": "string", "maxLength": 200 }
             },
             "required": ["seconds"],
-            "effect": { "kind": "directive", "directive": "timer" }
+            "effect": { "kind": "directive", "directive": "timer", "seconds": "$seconds" }
         },
         "pick_praise": {
             "description": "Choose one encouraging line at random to say to the player.",

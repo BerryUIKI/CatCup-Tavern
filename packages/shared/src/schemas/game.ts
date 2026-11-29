@@ -169,7 +169,8 @@ export interface GameEffect {
     op?: 'add' | 'set' | 'toggle' | 'append' | 'remove' | undefined;
     by?: number | string | undefined;
     value?: number | string | boolean | undefined;
-    seconds?: number | undefined;
+    /** A literal, or `$name` to take it from the tool's parameter. */
+    seconds?: number | string | undefined;
     /** `random`: a `;`-separated (or `separator`-separated) list to pick from. */
     from?: string | undefined;
     separator?: string | undefined;
@@ -188,7 +189,7 @@ export const gameEffectSchema: z.ZodType<GameEffect> = z.looseObject({
     op: z.enum(['add', 'set', 'toggle', 'append', 'remove']).optional(),
     by: z.union([z.number(), z.string()]).optional(),
     value: z.union([z.number(), z.string(), z.boolean()]).optional(),
-    seconds: z.number().int().min(0).max(86400).optional(),
+    seconds: z.union([z.number().int().min(0).max(86400), z.string().max(40)]).optional(),
     from: z.string().max(2000).optional(),
     separator: z.string().max(8).optional(),
     cost: z.array(z.lazy(() => gameEffectSchema)).optional(),
@@ -522,4 +523,27 @@ export interface GameWriteResult {
         asset?: string;
     }>;
     picks: string[];
+}
+
+/**
+ * The switch that makes a chat part of a game.
+ *
+ * One key in `chat_metadata`, beside the director's — the two compose, and a
+ * chat with neither produces the same prompt and the same file it always did.
+ * `gameId` is the **save's** id (`games/<gameId>/`), which is where the run's
+ * state lives; a chat only points at it.
+ */
+export const chatGameSchema = z.looseObject({
+    gameId: z.string().min(1).max(200),
+});
+export type ChatGame = z.infer<typeof chatGameSchema>;
+
+/** Read a chat's game binding, or `null` when it is not part of a game. */
+export function gameOf(metadata: Record<string, unknown> | null | undefined): ChatGame | null {
+    const raw = metadata?.game;
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
+    const parsed = chatGameSchema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
 }

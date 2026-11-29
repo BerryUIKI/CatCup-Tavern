@@ -205,3 +205,15 @@ Use GitHub's **private security advisory** feature for `BerryUIKI/CatCup-Tavern`
 - [Deployment](DEPLOYMENT.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [Development](DEVELOPMENT.md)
+
+## Game packs
+
+A `catcup.game` pack is untrusted third-party input, and the rules a skin follows apply to it unchanged — with one addition, because a game keeps state.
+
+- **No code, in any format.** No JavaScript, no WASM, no `eval`, no sandbox. A pack's tools are declarations the host executes through five effect kinds ([DATA-FORMATS.md](DATA-FORMATS.md#the-five-effect-kinds)); views are host components. A pack that wants behaviour the effects cannot express is missing an effect, not a reason to add an interpreter.
+- **Media is served from a declaration, not a folder.** `GET /api/game-packs/:id/media/*` resolves through `resolveInside` against the files the install wrote and answers **404** — not 403 — for anything else, including a path that escapes the pack's folder. A file dropped into the folder by hand is not reachable.
+- **State writes are namespaced and validated.** A save stores keys under the pack's own namespace, and an effect naming another namespace is refused, so one pack cannot read or write another's data. Every write is checked against the pack's `state.json` declarations before it lands.
+- **A model's actions are checked before they are applied.** The action block is validated line by line against the pack's `tools.json`; one bad line rejects the whole block and changes no state. A `$parameter` is coerced to the declared type and range before it reaches an effect.
+- **The install writes nothing until it has read everything.** A package is unpacked into a staging folder and renamed into place only after every referenced file and media id has resolved, so a failure leaves the pack that was already there untouched.
+- **`engine.min` is an install check.** A pack written against a host this build is not refuses by name with both versions, rather than failing later in a way that looks like a bug in the app.
+- **A turn's trace is memory only.** What the model proposed and what it changed is held for the current session and never written to disk: it contains the model's reading of the player's state, and storing it would be a second, unmanaged copy of the conversation.

@@ -371,11 +371,15 @@ function applyOne(effect: GameEffect, index: number, ctx: WriteContext): void {
         if (!effect.directive) {
             throw new EffectRejectedError(index, 'a directive effect needs to say what to show');
         }
+        // A directive's fields may name a parameter too: the tool that says
+        // how long a countdown is has nowhere else to put the number.
+        const seconds =
+            effect.seconds === undefined ? undefined : numeric('seconds', substitute(effect.seconds), 'seconds');
         ctx.directives.push({
             directive: effect.directive,
-            ...(effect.seconds !== undefined ? { seconds: effect.seconds } : {}),
-            ...(effect.text ? { text: effect.text } : {}),
-            ...(effect.asset ? { asset: effect.asset } : {}),
+            ...(seconds !== undefined ? { seconds: Math.round(seconds) } : {}),
+            ...(typeof effect.text === 'string' ? { text: String(substitute(effect.text)) } : {}),
+            ...(typeof effect.asset === 'string' ? { asset: String(substitute(effect.asset)) } : {}),
         });
         return;
     }

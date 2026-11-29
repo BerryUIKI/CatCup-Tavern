@@ -307,6 +307,13 @@ describe('refusing a package, and writing nothing', () => {
         expect(response.body).toContain('media/none.png');
     });
 
+    it('refuses a pack that needs a newer host, naming both versions', async () => {
+        const response = await upload(pack({ manifest: { engine: { min: '99.0.0' } } }));
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('99.0.0');
+        expect(response.body).toContain('0.5.1');
+    });
+
     it('says a skin belongs in Appearance rather than here', async () => {
         const response = await upload(
             archive({

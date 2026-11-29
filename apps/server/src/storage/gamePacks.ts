@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import type { GameContentFile, GameStateDeclaration, GameToolsFile, GameView } from '@catcup/shared';
 
+import { engineRefusal } from '../game/engine.js';
 import { formatProblem, type PackProblem, resolveGame } from '../game/resolve.js';
 import { looksLikeArchive, type ParsedGamePack, parsePack } from '../packs/catcup.js';
 import { readJsonFile, writeJsonFile } from './jsonFile.js';
@@ -109,6 +110,13 @@ export async function previewPack(buffer: Buffer): Promise<PackPreview> {
                 ? 'That package is a skin. Install it from Settings → Appearance.'
                 : 'That package is a character card. Open it from the library’s Import button.',
         );
+    }
+    // `engine.min` is an install check rather than a later surprise: a pack
+    // written against a newer host may use a field this build does not have,
+    // and both versions belong in the message either way.
+    const refusal = engineRefusal(pack.manifest.engine);
+    if (refusal) {
+        throw new PackRejectedError(refusal);
     }
 
     const { resolved, problems } = resolveGame({

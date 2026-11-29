@@ -495,6 +495,22 @@ reached nothing and the field had no accessible name — a copy-paste that no te
 Making the caller state the id once, in a prop the component cannot omit, is what keeps the pair
 together.
 
+## The Games tab
+
+The library rail has three tabs, and the third is **Games**. It holds installed packs and the runs started from them, because that is how a person thinks about them — the game, and where they are in it.
+
+| Where     | What                                                                    |
+| --------- | ----------------------------------------------------------------------- |
+| Sidebar   | **Characters**, **Groups**, **Games** — one of three owns the main pane |
+| Game pane | The pack's views in a strip, whichever is open, and the save's drawer   |
+| Run       | A pack with no run offers **Start a new run**; a run offers **Open**    |
+
+**A pack decides which view to draw and what it reads; it never supplies a component.** The nine view types are the host's, which is why a locked subject is a row a person can read rather than a disabled button, and why every pack's game looks like the app rather than like a page from somewhere else.
+
+**A locked thing is read, not pressed.** The lock badge says _Locked_ and its tooltip names the task that opens it; the row is not a disabled button. That is the "degrade, do not disable" rule applied to progression: the reason is always visible, and the control simply is not there yet.
+
+**A countdown is the one control that owns its own state.** The task runner's clock lives in the browser because the person is there; the server enforces the floor, so a reload cannot skip the waiting. A timer that cannot be cheated and cannot be lost to a re-render is the whole of what the runner has to get right.
+
 ## Interaction rules
 
 - **Explicit save for configuration.** Network and provider forms use a Save button and a dirty

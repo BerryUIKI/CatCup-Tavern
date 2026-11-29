@@ -10,7 +10,9 @@ import {
     indexTasks,
     taskRefusal,
 } from '../game/tasks.js';
+import { readTrace } from '../game/trace.js';
 import { badRequest, notFound } from '../http/errors.js';
+import { patchChatMetadata, readChat } from '../storage/chats.js';
 import { getPack } from '../storage/gamePacks.js';
 import {
     commitState,
@@ -26,9 +28,14 @@ import {
     setAutoSaveLimit,
     writeSaveState,
 } from '../storage/gameSaves.js';
+import { requireCharacter } from './helpers.js';
 
 const idParams = z.object({ id: z.string().min(1).max(160) });
 const checkpointParams = z.object({ id: z.string().min(1).max(160), saveId: z.string().min(1).max(160) });
+const traceParams = z.object({
+    characterId: z.string().trim().min(1).max(200),
+    chatId: z.string().trim().min(1).max(300),
+});
 const taskParams = z.object({
     id: z.string().min(1).max(160),
     taskId: z.string().min(1).max(160),
@@ -154,6 +161,40 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
                 pack.content.map((file) => file.path),
             ),
         };
+    });
+
+    /**
+     * Bind a chat to a run, or unbind it.
+     *
+     * One key in `chat_metadata`, written through the same merge
+     * `patchChatMetadata` gives every other chat-owned state. `gameId: null`
+     * removes it, which is what makes a game chat an ordinary chat again — the
+     * chat file keeps its history and loses only the pointer.
+     */
+    app.put('/api/chats/:characterId/:chatId/game', async (request) => {
+        const { characterId, chatId } = traceParams.parse(request.params);
+        const character = await requireCharacter(characterId);
+        const body = z.object({ gameId: z.string().max(200).nullable() }).parse(request.body ?? {});
+
+        const chat = await readChat(character, chatId);
+        if (!chat) {
+            throw notFound('Chat not found');
+        }
+        if (body.gameId !== null) {
+            const record = await readSaveRecord(body.gameId);
+            if (!record) {
+                throw notFound('Save not found');
+            }
+        }
+
+        // `null` removes the key rather than storing a null, because a chat with
+        // no `game` has to be byte-identical to one that never had one. The
+        // header is written as JSON, which drops an `undefined` value — so the
+        // merge removes the key it was given rather than setting it to nothing.
+        await patchChatMetadata(character, chatId, {
+            game: body.gameId === null ? undefined : { gameId: body.gameId },
+        });
+        return { game: body.gameId === null ? null : { gameId: body.gameId } };
     });
 
     /**
@@ -302,6 +343,20 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
     app.delete('/api/games/:id/saves/:saveId', async (request) => {
         const { id, saveId } = checkpointParams.parse(request.params);
         return { removed: await removeCheckpoint(id, saveId) };
+    });
+
+    /**
+     * The debugger's view of the last turn in a chat.
+     *
+     * In memory only (RFC 0006's retention rule): what the model proposed, what
+     * was refused and why, and what the state did. A chat that has never had a
+     * turn answers with `null` rather than 404, because "nothing yet" is the
+     * truth and a 404 would read as "wrong chat".
+     */
+    app.get('/api/chats/:characterId/:chatId/game/trace', async (request) => {
+        const { characterId, chatId } = traceParams.parse(request.params);
+        await requireCharacter(characterId);
+        return { trace: readTrace(chatId) };
     });
 
     /** How many automatic checkpoints a save keeps; manual ones are never evicted. */

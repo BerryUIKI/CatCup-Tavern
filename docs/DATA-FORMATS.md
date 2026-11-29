@@ -207,7 +207,7 @@ Every CatCup-owned file is a `.catcup`, and `manifest.json` at the archive root 
 | ------------------------------------------------------- | ------------------------------------------- | ------------------------------------------- |
 | `catcup.skin`                                           | appearance: tokens, one optional stylesheet | **yes**                                     |
 | `catcup.card`                                           | one character card and its assets           | recognised, and routed to the card importer |
-| `catcup.game`                                           | a game ([RFC 0005](RFC/0005-game-mode.md))  | no — refused by name                        |
+| `catcup.game`                                           | a game ([RFC 0005](RFC/0005-game-mode.md))  | **yes**                                     |
 | `catcup.world`, `catcup.preset`, `catcup.collection`, … | reserved                                    | no                                          |
 
 - **Shared header**, validated before anything else is read: `format`, `formatVersion`, `id`, `name`, `version`, `namespace`, `engine.min`, `author`, `license`, `preview`. `formatVersion` is the compatibility contract — a version this build has never published is refused rather than half-read, and the message names the formats it does read.
@@ -218,6 +218,80 @@ Every CatCup-owned file is a `.catcup`, and `manifest.json` at the archive root 
 - **A file before this format** — a `.catcup` from an earlier release, with no `manifest.json` — is still imported as a character card by the library's import button. The skin installer recognises it and says so rather than reporting an unknown format.
 
 `POST /api/skins/import` takes either a `.catcup` or a bare `manifest.json`. It decides by the **ZIP signature, not the extension**: an archive renamed to `.json` is read as an archive, and JSON renamed to `.catcup` is read as JSON.
+
+## Games
+
+`catcup.game` is a game pack: everything a run needs, with **no code in it**. RFC 0005 owns what a game does; [RFC 0007](RFC/0007-skins-and-packs.md) owns the container. What follows is the file, as this build reads it.
+
+```
+manifest.json   the shared header, plus state/tools/views/content/media
+state.json      the keys a save holds, their types and defaults
+tools.json      the effects a model may name (optional)
+views.json      which host views to draw and where their content comes from (optional)
+content/*.json  entities: subjects, items, achievements — and their tasks
+media/index.json and the files it names (optional)
+```
+
+The manifest's `namespace` is required and is `[a-z][a-z0-9_-]*`. It prefixes every state key a save stores: `state.json` declares `credits`, and a save holds `ex.credits`. An effect may write the key bare or prefixed with the pack's own namespace; a key belonging to another namespace is refused, which is what stops one pack reaching another's data.
+
+**Installing verifies every reference before it writes anything.** Each file the manifest names has to exist, every media id has to resolve, and `tools.json` may not name a state key `state.json` does not declare — the last of those is checked by `game/resolve.ts`, because it needs the whole pack in hand rather than one file at a time. A package that fails any check is refused with the file, the field and the reason, and nothing is written. Installing is atomic: the archive is unpacked into a sibling staging folder and renamed into place once it has all been read.
+
+A pack that is already installed at another version is refused and names the version that is there unless the request asks to replace it: a save whose rules changed underneath it is worse than an install that asks.
+
+### The five effect kinds
+
+A tool is a declaration, not code. The model names it and the host applies the effect.
+
+| Kind        | What it does                                                                |
+| ----------- | --------------------------------------------------------------------------- |
+| `state`     | `add`, `set` or `toggle` a declared key; `add` clamps to the declared range |
+| `list`      | `append` or `remove` a member of a declared set                             |
+| `directive` | Show a countdown, picture, audio clip or feed                               |
+| `random`    | Pick from a `;`-separated list server-side; the pick is final and recorded  |
+| `dismiss`   | End a task, applying a cost (itself a list of effects)                      |
+
+`$name` anywhere a value is expected takes the tool's parameter of that name, after it has been coerced to the type and range the tool declares. Effects are validated against `state.json` one more time when they are applied, so a tool that smuggles a value a key cannot hold is refused there.
+
+### Saves
+
+```
+data/profiles/<profile>/
+├─ packs/<packId>/            an installed pack, unpacked, plus pack.json (the host's record)
+├─ packs/<packId>.media/      the media this install declared; the only files the media route serves
+└─ games/<saveId>/
+   ├─ game.json               the pack it came from, its name, when it was created, its ring size
+   ├─ state.json              the current state, namespaced
+   └─ saves/<nnnn>-<kind>-<slug>.json   checkpoints, oldest first
+```
+
+**The save's id is the `gameId` in `chat_metadata.game`.** A chat belongs to a run by naming it; two runs of one pack are two ids, and a second run of the same name gets a free name (`Tavern Lessons (2)`).
+
+A checkpoint is a **full state copy**, not a diff. State is kilobytes, and a copy is simpler to write, simpler to read by hand, and immune to a corrupted chain. The ordinal in the file name is the checkpoint's identity and its write order. Automatic checkpoints keep the newest N (default 10, per save); a manual one is never evicted.
+
+Checkpoints are written by the request that changed something — a completed task, a dismissed one, a turn whose action block applied — with no scheduler involved.
+
+### A turn
+
+A chat bound to a save carries one key in `chat_metadata`:
+
+```jsonc
+{ "game": { "gameId": "Tavern Lessons" } }
+```
+
+When the save's pack declares tools, the prompt gets one instruction after the history asking for a line-oriented block:
+
+```
+She folds her hands. 「Ten times, five minutes. Now.」
+
+<<<ACTION>>>
+start_timer seconds=300 reason="hold still"
+add_credits amount=5
+<<<END>>>
+```
+
+The order is fixed. The block is stripped from the text that gets stored; each line is checked against the pack's declarations; only then are the effects applied, and **one bad line rejects the whole block** — the reply is stored as prose with no actions and nothing changes. A truncated stream is not a bad line: the complete lines before the cut still apply, which is why the format is line-oriented rather than JSON.
+
+What a turn did is recorded in `extra.game` on the message (`actions`, `changes`), and the full trace — proposed lines, rejections and the state diff — is kept in memory per chat for the debugger and served by `GET /api/chats/:characterId/:chatId/game/trace`. Nothing is written to disk for it.
 
 ## Skins
 
