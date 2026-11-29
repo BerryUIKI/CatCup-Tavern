@@ -47,7 +47,7 @@ export function personaFromCard(card: {
     mes_example?: string;
 }): PersonaSettings {
     return {
-        name: card.name.slice(0, 80) || 'You',
+        name: card.name.slice(0, 80) || DEFAULT_PERSONA.name,
         description: card.description ?? '',
         ...(card.personality?.trim() ? { personality: card.personality } : {}),
         ...(card.scenario?.trim() ? { scenario: card.scenario } : {}),

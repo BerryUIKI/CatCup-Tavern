@@ -900,7 +900,7 @@ Discards a run record. The book and anything already accepted are untouched.
             "contextSize": 32768,
             "stream": true
         },
-        "personas": [{ "id": "default", "name": "You", "description": "" }],
+        "personas": [{ "id": "default", "name": "User", "description": "" }],
         "activePersonaId": "default",
         "ui": { "language": "en", "theme": "tavern-dark" },
         "worldInfo": {

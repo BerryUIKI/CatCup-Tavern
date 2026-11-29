@@ -2,6 +2,7 @@ import {
     attachImageRequestSchema,
     type CharacterDetail,
     type ChatMessage,
+    DEFAULT_PERSONA,
     draftImagePromptRequestSchema,
     draftPortraitPromptRequestSchema,
     generateImageRequestSchema,
@@ -186,7 +187,7 @@ export async function registerImageRoutes(app: FastifyInstance): Promise<void> {
                 apiKey,
                 messages,
                 characterName: chat.name,
-                userName: persona?.name || 'You',
+                userName: persona?.name || DEFAULT_PERSONA.name,
                 signal: controller.signal,
             });
             return { prompt };

@@ -462,7 +462,7 @@ describe('quick reply routes', () => {
             qrId: 2,
         });
         expect(echo.statusCode).toBe(200);
-        expect(echo.json().actions).toEqual([{ type: 'toast', message: 'Done', title: 'You', severity: 'info' }]);
+        expect(echo.json().actions).toEqual([{ type: 'toast', message: 'Done', title: 'User', severity: 'info' }]);
 
         // Echo's other ST arguments are consumed, not shown in the toast.
         const timeout = await call('POST', `/api/chats/Aria/${encodeURIComponent(chatId)}/quick-replies/execute`, {

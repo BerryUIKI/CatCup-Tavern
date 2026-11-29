@@ -359,6 +359,42 @@
     overflow-wrap: anywhere;
 }
 
+/*
+ * The reasoning disclosure.
+ *
+ * A closed `<details>` draws only its summary, so the chevron is what says the
+ * line opens at all. It turns a quarter turn when the block is open, and the
+ * summary gets the same focus ring as every other control.
+ */
+.reasoning-block > summary {
+    list-style: none;
+}
+
+.reasoning-block > summary::-webkit-details-marker {
+    display: none;
+}
+
+.reasoning-block > summary:focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.reasoning-block summary svg {
+    transform: rotate(0deg);
+    transition: transform 160ms ease-out;
+}
+
+.reasoning-block[open] summary svg {
+    transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reasoning-block summary svg {
+        transition: none;
+    }
+}
+
 .message-markdown > *:first-child {
     margin-top: 0;
 }
