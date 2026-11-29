@@ -152,9 +152,10 @@ function readHeader(raw: unknown): PackHeader {
  * Read a `.catcup` and say what it is.
  *
  * Only `manifest.json` is read first; the rest of the archive is not interpreted
- * until the header validates. A 60 MB package with a broken manifest therefore
- * costs one entry rather than sixty — and, more importantly, a package cannot
- * influence what this build does before it is known to be a format we read.
+ * until the header validates. A package at the size cap with a broken manifest
+ * therefore costs one entry rather than the whole archive — and, more
+ * importantly, a package cannot influence what this build does before it is
+ * known to be a format we read.
  */
 export function parsePack(buffer: Buffer | Uint8Array): ParsedPack {
     // `readArchive` already throws a typed error for each failure it owns, so

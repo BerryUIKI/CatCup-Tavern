@@ -353,9 +353,13 @@ export const api = {
         addSample: () => request<{ pack: GamePackSummary; created: boolean }>('/game-packs/sample', { method: 'POST' }),
         remove: (id: string) =>
             request<{ removed: boolean }>(`/game-packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-        /** A media file's URL, or `null` when the pack did not declare that path. */
-        mediaUrl: (id: string, filePath: string) =>
-            `/api/game-packs/${encodeURIComponent(id)}/media/${filePath.split('/').map(encodeURIComponent).join('/')}`,
+        /**
+         * The media paths an install declared. A pack's `entity.media` and view
+         * media name an **id**; the save bundle carries the id→path map, so a
+         * view goes through `mediaUrl` in `lib/game` rather than building a URL
+         * from an id as if it were a path.
+         */
+        mediaPaths: (id: string) => request<{ paths: string[] }>(`/game-packs/${encodeURIComponent(id)}/media`),
     },
     games: {
         list: () => request<{ saves: GameSaveSummary[] }>('/games'),

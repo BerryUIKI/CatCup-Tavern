@@ -12,14 +12,34 @@ import { strFromU8, unzipSync } from 'fflate';
  * The limits are not tuning. A ZIP's header is the only thing that says how
  * big its contents claim to be, so the size checks run on the bytes that
  * actually arrived, and the path check runs before anything is written.
+ *
+ * An entry *count* is the one number that had to move. It was 200, which is
+ * generous for a card and far too tight for a game pack — a pack is hundreds of
+ * entities carrying one picture each, and that is a legitimate shape rather than
+ * an attempt to smuggle a website through. Counting entries is also the cheapest
+ * check here: the central directory is already in memory, so 512 of them cost
+ * nothing to look at, and the per-entry and total byte caps still bound what
+ * they can add up to. The total moved with it for the same reason one step
+ * further out: a pack that carries audio does not fit in 60 MB.
  */
 
 /** How many entries one archive may hold. */
-export const MAX_ENTRIES = 200;
+export const MAX_ENTRIES = 512;
 /** How large one extracted entry may be. */
 export const MAX_ENTRY_BYTES = 25 * 1024 * 1024;
 /** How large everything extracted from one archive may be together. */
-export const MAX_TOTAL_BYTES = 60 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+/**
+ * How large an upload carrying one archive may be.
+ *
+ * The reader caps the *extracted* bytes; the upload layer caps the *sent*
+ * bytes, and a compressed package is smaller than its contents. It is derived
+ * from `MAX_TOTAL_BYTES` rather than written twice so the two cannot drift into
+ * the state where the reader would accept a package the upload refuses — the
+ * allowance covers multipart framing and the case where a ZIP is stored rather
+ * than deflated, which makes the archive about as large as what is inside it.
+ */
+export const MAX_ARCHIVE_UPLOAD_BYTES = MAX_TOTAL_BYTES + 8 * 1024 * 1024;
 /** The longest archive-internal path CatCup will accept. */
 export const MAX_PATH_LENGTH = 400;
 /**

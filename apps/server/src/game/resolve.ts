@@ -24,6 +24,14 @@ import type {
  * Nothing here is fatal for an unknown *field* — RFC 0007 promises a newer
  * pack is readable by an older host. What is fatal is a reference that cannot
  * resolve, because that is a pack that cannot work.
+ *
+ * Media is one of those references. Every `entity.media`, every entry of a
+ * view's `media` array and every `directive` effect's `asset` names an **id in
+ * `media/index.json`**, not a path — the index is the pack's declaration of what
+ * it carries, and a path is an implementation detail the client must not have to
+ * know. A pack that names an id the index does not declare loads cleanly, installs,
+ * and then asks the server for a file that answers 404 for the life of the save,
+ * which is exactly the failure this module exists to refuse.
  */
 
 /** One problem, with the file and field that cause it. */
@@ -51,6 +59,8 @@ export interface ResolvedGame {
     /** The views to render, and which one the game opens on. */
     views: { main: string; views: Record<string, GameView> };
     viewsFile: GameViewsFile | null;
+    /** Every media id the pack declares, so a client can resolve one to a URL. */
+    mediaIds: string[];
 }
 
 /**
@@ -62,7 +72,7 @@ export interface ResolvedGame {
  */
 function checkEffect(
     effect: GameEffect,
-    where: { file: string; path: string; namespace: string; keys: ReadonlySet<string> },
+    where: { file: string; path: string; namespace: string; keys: ReadonlySet<string>; media: ReadonlySet<string> },
     problems: PackProblem[],
 ): void {
     const fail = (path: string, message: string) => problems.push({ file: where.file, path, message });
@@ -90,8 +100,15 @@ function checkEffect(
         }
     }
 
-    if (effect.kind === 'directive' && !effect.directive) {
-        fail(`${where.path}.directive`, 'a "directive" effect needs to say what to show');
+    if (effect.kind === 'directive') {
+        if (!effect.directive) {
+            fail(`${where.path}.directive`, 'a "directive" effect needs to say what to show');
+        }
+        // A picture or a clip names a media id. A timer needs no asset, so the
+        // check is on what the effect carries rather than on its kind.
+        if (effect.asset !== undefined && !where.media.has(effect.asset)) {
+            fail(`${where.path}.asset`, `"${effect.asset}" is not declared in the media index`);
+        }
     }
 
     if (effect.kind === 'random' && !effect.from) {
@@ -152,11 +169,14 @@ export function resolveGame(input: {
     content: Array<{ file: string; body: GameContentFile }>;
     viewsFile: GameViewsFile | null;
     views: { main: string; views: Record<string, GameView> };
+    /** The ids `media/index.json` declares. Empty when the pack carries no media. */
+    mediaIds?: readonly string[];
 }): { resolved: ResolvedGame | null; problems: PackProblem[] } {
     const { manifest } = input;
     const namespace = manifest.namespace;
     const problems: PackProblem[] = [];
     const keys = new Set(Object.keys(input.state));
+    const media = new Set(input.mediaIds ?? []);
 
     const tasks = new Map<string, GameTaskDefinition>();
     const taskFiles = new Map<string, string>();
@@ -176,10 +196,10 @@ export function resolveGame(input: {
         tasks.set(task.id, task);
         taskFiles.set(task.id, file);
         for (const [index, effect] of task.onComplete.entries()) {
-            checkEffect(effect, { file, path: `${path}.onComplete[${index}]`, namespace, keys }, problems);
+            checkEffect(effect, { file, path: `${path}.onComplete[${index}]`, namespace, keys, media }, problems);
         }
         for (const [index, effect] of task.dismissCost.entries()) {
-            checkEffect(effect, { file, path: `${path}.dismissCost[${index}]`, namespace, keys }, problems);
+            checkEffect(effect, { file, path: `${path}.dismissCost[${index}]`, namespace, keys, media }, problems);
         }
         for (const [index, child] of (task.children ?? []).entries()) {
             walkTask(child, file, `${path}.children[${index}]`);
@@ -210,11 +230,28 @@ export function resolveGame(input: {
         }
     }
 
+    // An entity's picture is a media id. A path here is the mistake an author
+    // makes when they copy `media/index.json`'s `path` instead of its key, and
+    // it is indistinguishable from a working pack until the picture is asked
+    // for, so it is refused here where the file and the field can be named.
+    // The media id set being empty is not itself a problem: `media` is optional,
+    // so a pack that carries no pictures declares nothing and names nothing, and
+    // then the loop below finds nothing to complain about.
+    for (const [index, { entity, file }] of entities.entries()) {
+        if (entity.media !== undefined && !media.has(entity.media)) {
+            problems.push({
+                file,
+                path: `entities[${index}].media`,
+                message: `"${entity.media}" is not an id the media index declares`,
+            });
+        }
+    }
+
     const tools = input.tools ?? {};
     for (const [name, tool] of Object.entries(tools)) {
         checkEffect(
             tool.effect,
-            { file: manifest.tools ?? 'tools.json', path: `tools.${name}.effect`, namespace, keys },
+            { file: manifest.tools ?? 'tools.json', path: `tools.${name}.effect`, namespace, keys, media },
             problems,
         );
         // A parameter a tool requires but its effect never reads is almost
@@ -248,6 +285,17 @@ export function resolveGame(input: {
                 message: `"${source}" is not one of the manifest's content files`,
             });
         }
+        if (Array.isArray(view.media)) {
+            for (const [index, mediaId] of view.media.entries()) {
+                if (!media.has(mediaId)) {
+                    problems.push({
+                        file: manifest.views ?? 'views.json',
+                        path: `views.${id}.media`,
+                        message: `entry ${index} ("${mediaId}") is not an id in the media index`,
+                    });
+                }
+            }
+        }
         const detail = view.detail;
         if (typeof detail === 'string' && !Object.hasOwn(input.views.views, detail)) {
             problems.push({
@@ -279,6 +327,7 @@ export function resolveGame(input: {
             tools,
             views: input.views,
             viewsFile: input.viewsFile,
+            mediaIds: [...media],
         },
         problems: [],
     };

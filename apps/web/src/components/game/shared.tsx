@@ -2,9 +2,16 @@ import type { GameEntityView, GameSaveBundle } from '@catcup/shared';
 import { Check, Lock } from 'lucide-react';
 
 import { useI18n } from '../../i18n/I18nProvider';
-import { api } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { completedSet, entityProgress, entityTasks, entityUnlocked, hasCompletionSet, mediaOf } from '../../lib/game';
+import {
+    completedSet,
+    entityProgress,
+    entityTasks,
+    entityUnlocked,
+    hasCompletionSet,
+    mediaOf,
+    mediaUrl,
+} from '../../lib/game';
 
 /**
  * The pieces every game view draws with.
@@ -16,22 +23,24 @@ import { completedSet, entityProgress, entityTasks, entityUnlocked, hasCompletio
 
 /** An entity's picture, falling back to its initial when the pack carries none. */
 export function EntityArt({
-    packId,
-    path,
+    bundle,
+    media,
     name,
     className,
     size = 44,
 }: {
-    packId: string;
-    path: string | null;
+    bundle: GameSaveBundle;
+    /** A media id from the pack's index, or `null` when the entity names none. */
+    media: string | null;
     name: string;
     className?: string;
     size?: number;
 }) {
-    if (path) {
+    const url = media ? mediaUrl(bundle, media) : null;
+    if (url) {
         return (
             <img
-                src={api.gamePacks.mediaUrl(packId, path)}
+                src={url}
                 alt=""
                 width={size}
                 height={size}
@@ -96,14 +105,14 @@ export function DoneBadge({ done, total, label }: { done: number; total: number;
  * read, not pressed (docs/DESIGN.md §Degrade, do not disable).
  */
 export function EntityRow({
-    packId,
+    bundle,
     entity,
     completed,
     gated,
     onOpen,
     requireNames,
 }: {
-    packId: string;
+    bundle: GameSaveBundle;
     entity: GameEntityView;
     completed: ReadonlySet<string>;
     gated: boolean;
@@ -115,7 +124,7 @@ export function EntityRow({
     const progress = entityProgress(entity, completed);
     const content = (
         <>
-            <EntityArt packId={packId} path={mediaOf(entity.media)} name={entity.name} />
+            <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={entity.name} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className="truncate text-sm text-parchment">{entity.name}</span>

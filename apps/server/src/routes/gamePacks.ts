@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { assetPath } from '../assets.js';
 import { badRequest, conflict, notFound } from '../http/errors.js';
+import { MAX_ARCHIVE_UPLOAD_BYTES } from '../packs/archive.js';
 import { type ArchiveBuildEntry, buildArchive } from '../packs/zip.js';
 import {
     getPack,
@@ -119,9 +120,9 @@ export async function registerGamePackRoutes(app: FastifyInstance): Promise<void
     app.post(
         '/api/game-packs/import',
         {
-            // The archive reader caps a package at 60 MB; the upload layer must
-            // not refuse a valid one before the reader sees it.
-            bodyLimit: 64 * 1024 * 1024,
+            // Derived from the archive reader's own cap, so a package the reader
+            // would accept is never refused here first.
+            bodyLimit: MAX_ARCHIVE_UPLOAD_BYTES,
         },
         async (request) => {
             const replace = (request.query as { replace?: string }).replace === '1';
