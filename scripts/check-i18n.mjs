@@ -45,7 +45,6 @@ export const PENDING = new Set([
     'apps/web/src/components/CharacterEditor.tsx',
     'apps/web/src/components/CharacterLibrary.tsx',
     'apps/web/src/components/ChatView.tsx',
-    'apps/web/src/components/ContextInspector.tsx',
     'apps/web/src/components/DirectorPanel.tsx',
     'apps/web/src/components/DistillReview.tsx',
     'apps/web/src/components/GroupChatView.tsx',
