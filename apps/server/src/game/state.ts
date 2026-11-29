@@ -265,8 +265,15 @@ interface WriteContext {
     directives: Directive[];
     picks: string[];
     rng: () => number;
-    /** Run a nested list, reporting positions relative to `base`. */
-    run: (effects: readonly GameEffect[], base: number) => void;
+    /**
+     * Run a nested list's effects.
+     *
+     * `parent` is the index of the effect that contains them, or `null` at the
+     * top level. Every failure inside reports at the parent's position: a
+     * person reading "effect 2" means the dismiss, not the second line of its
+     * cost, because the cost is not something they wrote on its own line.
+     */
+    run: (effects: readonly GameEffect[], parent: number | null) => void;
 }
 
 /**
@@ -336,22 +343,20 @@ export function applyEffects(
         rng,
         // The cost of a `dismiss` runs against the same collectors, which is
         // what makes it part of the same atomic write as the effects around it.
-        run: (effects, base) => runEffects(effects, base, ctx),
+        run: (effects, parent) => runEffects(effects, parent, ctx),
     };
 
-    runEffects(input.effects, 0, ctx);
+    runEffects(input.effects, null, ctx);
     return { state, changes, directives, picks };
 }
 
-function runEffects(effects: readonly GameEffect[], base: number, ctx: WriteContext): void {
+function runEffects(effects: readonly GameEffect[], parent: number | null, ctx: WriteContext): void {
     for (const [offset, effect] of effects.entries()) {
-        const index = base + offset;
+        const index = parent ?? offset;
         try {
             applyOne(effect, index, ctx);
         } catch (error) {
-            // Position 0 means "inside this effect, at some depth"; the caller
-            // is what knows where it sits in the outer list.
-            if (error instanceof EffectRejectedError && error.effectIndex === 0) {
+            if (error instanceof EffectRejectedError) {
                 throw new EffectRejectedError(index, error.reason);
             }
             throw error;
@@ -394,7 +399,7 @@ function applyOne(effect: GameEffect, index: number, ctx: WriteContext): void {
     if (effect.kind === 'dismiss') {
         // The cost is applied here; the *task* ending is the caller's business,
         // because only a task has one to end.
-        ctx.run(effect.cost ?? [], index + 1);
+        ctx.run(effect.cost ?? [], index);
         return;
     }
 
