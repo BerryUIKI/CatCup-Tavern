@@ -6,6 +6,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createProfileDataDir, TEST_PROFILE_ID } from '../testHelpers/profile.js';
+import { APP_VERSION } from '../version.js';
 
 /**
  * Installing a game pack.
@@ -311,7 +312,9 @@ describe('refusing a package, and writing nothing', () => {
         const response = await upload(pack({ manifest: { engine: { min: '99.0.0' } } }));
         expect(response.statusCode).toBe(400);
         expect(response.body).toContain('99.0.0');
-        expect(response.body).toContain('0.5.1');
+        // The host's own version, read rather than typed: a release bump must
+        // not make this test claim the build is older than it is.
+        expect(response.body).toContain(APP_VERSION);
     });
 
     it('refuses an entity whose media is a path instead of a declared id', async () => {
