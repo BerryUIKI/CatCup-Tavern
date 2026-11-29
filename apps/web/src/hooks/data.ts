@@ -50,6 +50,11 @@ export const queryKeys = {
     worldAliases: (id: string | null) => ['worldAliases', id] as const,
     aliasRuns: (id: string | null) => ['aliasRuns', id] as const,
     skins: ['skins'] as const,
+    gamePacks: ['gamePacks'] as const,
+    gamePack: (id: string) => ['gamePack', id] as const,
+    games: ['games'] as const,
+    game: (id: string | null) => ['game', id] as const,
+    gameCheckpoints: (id: string | null) => ['gameCheckpoints', id] as const,
     regex: ['regex'] as const,
     quickReplies: ['quickReplies'] as const,
     images: (folder: string) => ['images', folder] as const,
@@ -1460,6 +1465,160 @@ export function useAcceptDistill(id: string | null) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.settings });
             void queryClient.invalidateQueries({ queryKey: queryKeys.distillRuns });
             void queryClient.invalidateQueries({ queryKey: queryKeys.distillRun(id) });
+        },
+    });
+}
+
+// --- games -----------------------------------------------------------------
+
+/** Installed game packs, for the Games tab. */
+export function useGamePacks() {
+    return useQuery({ queryKey: queryKeys.gamePacks, queryFn: api.gamePacks.list });
+}
+
+export function useGamePack(id: string | null) {
+    return useQuery({
+        queryKey: queryKeys.gamePack(id ?? ''),
+        queryFn: () => api.gamePacks.get(id as string),
+        enabled: Boolean(id),
+    });
+}
+
+/** Saves of every installed pack. */
+export function useGameSaves() {
+    return useQuery({ queryKey: queryKeys.games, queryFn: api.games.list });
+}
+
+/** One save with everything a view renders from. */
+export function useGameSave(id: string | null) {
+    return useQuery({
+        queryKey: queryKeys.game(id),
+        queryFn: () => api.games.get(id as string),
+        enabled: Boolean(id),
+    });
+}
+
+export function useGameCheckpoints(id: string | null) {
+    return useQuery({
+        queryKey: queryKeys.gameCheckpoints(id),
+        queryFn: () => api.games.checkpoints(id as string),
+        enabled: Boolean(id),
+    });
+}
+
+/**
+ * Every game write lands on the same two cache entries.
+ *
+ * A completion, a dismissal and a state write all answer with the new state, so
+ * the save's bundle is updated in place rather than refetched: the pane moves
+ * while a timer is still counting, and a refetch would also re-render the list
+ * under the person's cursor.
+ */
+function useGameMutation<Input, Output>(
+    id: string | null,
+    mutationFn: (input: Input) => Promise<Output>,
+    onChange: (queryClient: ReturnType<typeof useQueryClient>) => void,
+) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.gameCheckpoints(id) });
+            onChange(queryClient);
+        },
+    });
+}
+
+export function useCompleteGameTask(id: string | null) {
+    return useGameMutation(
+        id,
+        (input: { taskId: string; elapsedSeconds?: number }) =>
+            api.games.completeTask(id as string, input.taskId, input.elapsedSeconds),
+        (queryClient) => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.game(id) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+        },
+    );
+}
+
+export function useDismissGameTask(id: string | null) {
+    return useGameMutation(
+        id,
+        (taskId: string) => api.games.dismissTask(id as string, taskId),
+        (queryClient) => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.game(id) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+        },
+    );
+}
+
+export function useCreateGameSave() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ packId, name }: { packId: string; name?: string }) => api.games.create(packId, name),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+        },
+    });
+}
+
+export function useDeleteGameSave() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id: string) => api.games.remove(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+        },
+    });
+}
+
+export function useSaveGameNow(id: string | null) {
+    return useGameMutation(
+        id,
+        (label: string | undefined) => api.games.saveNow(id as string, label),
+        (queryClient) => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.game(id) });
+        },
+    );
+}
+
+export function useSetGameAutoSaveLimit(id: string | null) {
+    return useGameMutation(
+        id,
+        (autoSaveLimit: number) => api.games.setAutoSaveLimit(id as string, autoSaveLimit),
+        (queryClient) => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+        },
+    );
+}
+
+export function useImportGamePack() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ file, replace }: { file: File; replace?: boolean }) => api.gamePacks.import(file, { replace }),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.gamePacks });
+        },
+    });
+}
+
+export function useAddSampleGamePack() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: () => api.gamePacks.addSample(),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.gamePacks });
+        },
+    });
+}
+
+export function useRemoveGamePack() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id: string) => api.gamePacks.remove(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.gamePacks });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
         },
     });
 }

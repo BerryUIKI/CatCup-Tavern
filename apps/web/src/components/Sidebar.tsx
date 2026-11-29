@@ -1,11 +1,31 @@
-import type { CharacterSummary, GroupView, ProfileSummary, ProviderPublic } from '@catcup/shared';
-import { BookOpen, FolderInput, LogOut, Pencil, Search, Settings2, Upload, UserPlus, Users, X } from 'lucide-react';
+import type {
+    CharacterSummary,
+    GamePackSummary,
+    GameSaveSummary,
+    GroupView,
+    ProfileSummary,
+    ProviderPublic,
+} from '@catcup/shared';
+import {
+    BookOpen,
+    FolderInput,
+    Gamepad2,
+    LogOut,
+    Pencil,
+    Search,
+    Settings2,
+    Upload,
+    UserPlus,
+    Users,
+    X,
+} from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import type { LibraryTab } from '../store/app';
 import { CharacterAvatar } from './CharacterAvatar';
 import { CharacterLibrary } from './CharacterLibrary';
+import { GameLibrary } from './GameLibrary';
 import { Logo } from './Logo';
 import { ProfileSwitcher } from './ProfileSwitcher';
 import { Select } from './Select';
@@ -29,6 +49,18 @@ interface SidebarProps {
     selectedGroupId: string | null;
     libraryTab: LibraryTab;
     onSelectLibraryTab: (tab: LibraryTab) => void;
+    gamePacks: GamePackSummary[];
+    gameSaves: GameSaveSummary[];
+    gamesLoading: boolean;
+    selectedGameId: string | null;
+    onSelectGame: (id: string) => void;
+    onStartGame: (packId: string) => void;
+    onRemoveGamePack: (pack: GamePackSummary) => void;
+    onInstallGamePacks: (files: File[]) => void;
+    onAddSampleGame: () => void;
+    installingGamePack: boolean;
+    addingSampleGame: boolean;
+    startingGamePackId: string | null;
     onSelectGroup: (id: string) => void;
     onNewGroup: () => void;
     onEditGroup: (id: string) => void;
@@ -92,6 +124,18 @@ export function Sidebar({
     selectedGroupId,
     libraryTab,
     onSelectLibraryTab,
+    gamePacks,
+    gameSaves,
+    gamesLoading,
+    selectedGameId,
+    onSelectGame,
+    onStartGame,
+    onRemoveGamePack,
+    onInstallGamePacks,
+    onAddSampleGame,
+    installingGamePack,
+    addingSampleGame,
+    startingGamePackId,
     onSelectGroup,
     onNewGroup,
     onEditGroup,
@@ -127,6 +171,14 @@ export function Sidebar({
     const dragRegion = titleBarHeight > 0 ? { paddingTop: titleBarHeight } : undefined;
 
     const [query, setQuery] = useState('');
+
+    /** The search box says what it searches, and the three tabs search three things. */
+    const searchLabel = () =>
+        libraryTab === 'games'
+            ? t('game.searchGames')
+            : libraryTab === 'groups'
+              ? t('sidebar.searchGroups')
+              : t('sidebar.searchCharacters');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const normalizedQuery = query.trim().toLowerCase();
@@ -192,9 +244,10 @@ export function Sidebar({
                 </button>
             </div>
 
-            <div className="mx-3 mb-2 grid grid-cols-2 gap-1 rounded-xl border border-line/70 bg-ink/50 p-1">
+            <div className="mx-3 mb-2 grid grid-cols-3 gap-1 rounded-xl border border-line/70 bg-ink/50 p-1">
                 {tabButton('characters', t('sidebar.charactersTab'), <BookOpen size={13} />)}
                 {tabButton('groups', t('sidebar.groupsTab'), <Users size={13} />)}
+                {tabButton('games', t('sidebar.gamesTab'), <Gamepad2 size={13} />)}
             </div>
 
             <div className="px-3 pb-2">
@@ -207,16 +260,14 @@ export function Sidebar({
                         type="search"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        placeholder={
-                            libraryTab === 'groups' ? t('sidebar.searchGroups') : t('sidebar.searchCharacters')
-                        }
+                        placeholder={searchLabel()}
                         className="input-shell py-2 pl-9 text-sm"
-                        aria-label={libraryTab === 'groups' ? t('sidebar.searchGroups') : t('sidebar.searchCharacters')}
+                        aria-label={searchLabel()}
                     />
                 </div>
             </div>
 
-            {libraryTab === 'characters' ? (
+            {libraryTab === 'games' ? null : libraryTab === 'characters' ? (
                 <div className="px-3 pb-3">
                     <div className="flex gap-1.5">
                         <button
@@ -276,7 +327,23 @@ export function Sidebar({
             )}
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-                {libraryTab === 'characters' ? (
+                {libraryTab === 'games' ? (
+                    <GameLibrary
+                        packs={gamePacks}
+                        saves={gameSaves}
+                        loading={gamesLoading}
+                        query={query}
+                        selectedSaveId={selectedGameId}
+                        onSelectSave={onSelectGame}
+                        onStart={onStartGame}
+                        onRemovePack={onRemoveGamePack}
+                        onInstall={onInstallGamePacks}
+                        onAddSample={onAddSampleGame}
+                        installing={installingGamePack}
+                        addingSample={addingSampleGame}
+                        startingPackId={startingGamePackId}
+                    />
+                ) : libraryTab === 'characters' ? (
                     <CharacterLibrary
                         characters={characters}
                         profileId={activeProfileId}

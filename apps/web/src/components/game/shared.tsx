@@ -1,0 +1,169 @@
+import type { GameEntityView, GameSaveBundle } from '@catcup/shared';
+import { Check, Lock } from 'lucide-react';
+
+import { useI18n } from '../../i18n/I18nProvider';
+import { api } from '../../lib/api';
+import { cn } from '../../lib/cn';
+import { completedSet, entityProgress, entityTasks, entityUnlocked, hasCompletionSet, mediaOf } from '../../lib/game';
+
+/**
+ * The pieces every game view draws with.
+ *
+ * Each is the host's own — a pack chooses a view type and supplies content, and
+ * nothing in the pack is code. Keeping the shared bits here is what makes the
+ * nine view types one system rather than nine small ones.
+ */
+
+/** An entity's picture, falling back to its initial when the pack carries none. */
+export function EntityArt({
+    packId,
+    path,
+    name,
+    className,
+    size = 44,
+}: {
+    packId: string;
+    path: string | null;
+    name: string;
+    className?: string;
+    size?: number;
+}) {
+    if (path) {
+        return (
+            <img
+                src={api.gamePacks.mediaUrl(packId, path)}
+                alt=""
+                width={size}
+                height={size}
+                className={cn('shrink-0 rounded-lg border border-line-soft object-cover', className)}
+                style={{ width: size, height: size }}
+            />
+        );
+    }
+    // The initial rather than a blank box: a pack with no art still has names,
+    // and a row of empty squares is harder to read than a row of letters.
+    return (
+        <span
+            className={cn(
+                'flex shrink-0 items-center justify-center rounded-lg border border-line-soft bg-surface-2 font-display text-parchment-dim',
+                className,
+            )}
+            style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
+            aria-hidden="true"
+        >
+            {name.slice(0, 1)}
+        </span>
+    );
+}
+
+/** The lock badge an entity row carries when it cannot be opened yet. */
+export function LockBadge({ requireNames }: { requireNames: string[] }) {
+    const { t } = useI18n();
+    return (
+        <span
+            className="inline-flex items-center gap-1 rounded-full border border-line-soft px-2 py-0.5 text-caption text-muted"
+            title={requireNames.length > 0 ? t('game.unlock', { tasks: requireNames.join(', ') }) : t('game.locked')}
+        >
+            <Lock size={11} aria-hidden="true" />
+            {t('game.locked')}
+        </span>
+    );
+}
+
+/** A task's or an entity's completion state as a small figure. */
+export function DoneBadge({ done, total, label }: { done: number; total: number; label?: string }) {
+    // A `<span>` carries no role, so a label on it is ignored by assistive
+    // technology; the figure is the label, and the tick is what needs the name.
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption',
+                done === total && total > 0 ? 'bg-sage/15 text-sage' : 'border border-line-soft text-muted',
+            )}
+            title={label}
+        >
+            {done === total && total > 0 ? <Check size={11} aria-hidden="true" /> : null}
+            {done}/{total}
+        </span>
+    );
+}
+
+/**
+ * An entity row, as every list-shaped view draws one.
+ *
+ * `onOpen` is absent for an entity that cannot be opened, so the row is a
+ * plain row rather than a disabled button: a locked thing in this interface is
+ * read, not pressed (docs/DESIGN.md §Degrade, do not disable).
+ */
+export function EntityRow({
+    packId,
+    entity,
+    completed,
+    gated,
+    onOpen,
+    requireNames,
+}: {
+    packId: string;
+    entity: GameEntityView;
+    completed: ReadonlySet<string>;
+    gated: boolean;
+    onOpen?: () => void;
+    requireNames: string[];
+}) {
+    const { t } = useI18n();
+    const unlocked = entityUnlocked(entity, completed, gated);
+    const progress = entityProgress(entity, completed);
+    const content = (
+        <>
+            <EntityArt packId={packId} path={mediaOf(entity.media)} name={entity.name} />
+            <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                    <span className="truncate text-sm text-parchment">{entity.name}</span>
+                    {!unlocked ? <LockBadge requireNames={requireNames} /> : null}
+                </span>
+                {entity.description ? (
+                    <span className="mt-0.5 block truncate text-caption text-muted">{entity.description}</span>
+                ) : null}
+            </span>
+            <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
+        </>
+    );
+
+    if (!onOpen || !unlocked) {
+        return <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 opacity-70">{content}</div>;
+    }
+    return (
+        <button
+            type="button"
+            onClick={onOpen}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-amber"
+        >
+            {content}
+        </button>
+    );
+}
+
+/** The names of the tasks an entity still needs, for a lock badge's tooltip. */
+export function requiredTaskNames(
+    bundle: GameSaveBundle,
+    entity: GameEntityView,
+    completed: ReadonlySet<string>,
+): string[] {
+    // Nested tasks count too: a composite's children are tasks a person sees,
+    // and a lock explanation naming only the top-level ones would be short.
+    const byId = new Map<string, string>();
+    for (const candidate of bundle.entities) {
+        for (const task of entityTasks(candidate)) {
+            byId.set(task.id, task.label);
+        }
+    }
+    return entity.requires.filter((id) => !completed.has(id)).map((id) => byId.get(id) ?? id);
+}
+
+/** A save's completion set and whether its pack gates anything, for a whole view. */
+export function useGate(bundle: GameSaveBundle): { completed: Set<string>; gated: boolean } {
+    return {
+        completed: completedSet(bundle),
+        gated: hasCompletionSet(bundle.declarations),
+    };
+}

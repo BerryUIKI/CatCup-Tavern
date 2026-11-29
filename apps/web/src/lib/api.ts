@@ -29,6 +29,11 @@ import type {
     DraftPortraitPromptRequest,
     ExistingInstallPlan,
     ExistingInstallResult,
+    GameCheckpoint,
+    GamePackSummary,
+    GameSaveBundle,
+    GameSaveSummary,
+    GameWriteResult,
     GeneratedImage,
     GenerateImageRequest,
     GroupChatDetail,
@@ -40,6 +45,7 @@ import type {
     ImportCharactersResponse,
     ImSettings as ImSettingsValue,
     ImStatusView,
+    InstalledGamePack,
     ItemScope,
     Persona,
     PersonaView,
@@ -322,6 +328,69 @@ export const api = {
          * the ZIP writer is a server dependency.
          */
         exportUrl: (id: string) => `/api/skins/${encodeURIComponent(id)}/export`,
+    },
+    /**
+     * Game packs and the saves of them.
+     *
+     * Split into two groups because they are two things: a pack is installed
+     * once and read many times, and a save is one run of it. The bundle a
+     * view renders is `games.get`, which sends the state, the declarations,
+     * the views and every entity together — a first paint would otherwise be
+     * three round trips and a view is meaningless without the state it reads.
+     */
+    gamePacks: {
+        list: () => request<{ packs: GamePackSummary[] }>('/game-packs'),
+        get: (id: string) => request<{ pack: InstalledGamePack }>(`/game-packs/${encodeURIComponent(id)}`),
+        import: (file: File, options: { replace?: boolean } = {}) => {
+            const form = new FormData();
+            form.append('file', file, file.name);
+            return request<{ pack: GamePackSummary; fileName: string }>(
+                `/game-packs/import${options.replace ? '?replace=1' : ''}`,
+                { method: 'POST', body: form },
+            );
+        },
+        addSample: () => request<{ pack: GamePackSummary; created: boolean }>('/game-packs/sample', { method: 'POST' }),
+        remove: (id: string) =>
+            request<{ removed: boolean }>(`/game-packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        /** A media file's URL, or `null` when the pack did not declare that path. */
+        mediaUrl: (id: string, filePath: string) =>
+            `/api/game-packs/${encodeURIComponent(id)}/media/${filePath.split('/').map(encodeURIComponent).join('/')}`,
+    },
+    games: {
+        list: () => request<{ saves: GameSaveSummary[] }>('/games'),
+        get: (id: string) => request<GameSaveBundle>(`/games/${encodeURIComponent(id)}`),
+        create: (packId: string, name?: string) =>
+            request<{ save: GameSaveSummary }>('/games', {
+                method: 'POST',
+                body: JSON.stringify({ packId, ...(name ? { name } : {}) }),
+            }),
+        remove: (id: string) => request<{ removed: boolean }>(`/games/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        completeTask: (id: string, taskId: string, elapsedSeconds?: number) =>
+            request<GameWriteResult>(`/games/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/complete`, {
+                method: 'POST',
+                body: JSON.stringify(elapsedSeconds === undefined ? {} : { elapsedSeconds }),
+            }),
+        dismissTask: (id: string, taskId: string) =>
+            request<GameWriteResult>(`/games/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/dismiss`, {
+                method: 'POST',
+            }),
+        setAutoSaveLimit: (id: string, autoSaveLimit: number) =>
+            request<{ save: GameSaveSummary }>(`/games/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ autoSaveLimit }),
+            }),
+        checkpoints: (id: string) =>
+            request<{ checkpoints: GameCheckpoint[] }>(`/games/${encodeURIComponent(id)}/saves`),
+        saveNow: (id: string, label?: string) =>
+            request<{ checkpoint: GameCheckpoint }>(`/games/${encodeURIComponent(id)}/saves`, {
+                method: 'POST',
+                body: JSON.stringify(label ? { label } : {}),
+            }),
+        removeCheckpoint: (id: string, checkpointId: string) =>
+            request<{ removed: boolean }>(
+                `/games/${encodeURIComponent(id)}/saves/${encodeURIComponent(checkpointId)}`,
+                { method: 'DELETE' },
+            ),
     },
     regex: {
         list: () => request<{ scripts: RegexScriptView[] }>('/regex'),

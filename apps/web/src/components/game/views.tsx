@@ -1,0 +1,337 @@
+import type { GameEntityView, GameSaveBundle, GameView } from '@catcup/shared';
+import { useMemo } from 'react';
+
+import { useI18n } from '../../i18n/I18nProvider';
+import { api } from '../../lib/api';
+import { cn } from '../../lib/cn';
+import { entityProgress, entityTasks, groupedEntities, mediaOf, meterFraction, stateValue } from '../../lib/game';
+import { DoneBadge, EntityArt, EntityRow, LockBadge, requiredTaskNames, useGate } from './shared';
+
+/**
+ * The host's views.
+ *
+ * A pack says which one to draw and what to read; every pixel here is the
+ * host's. That is the whole argument for a declarative plugin host — a pack
+ * cannot decide how a button is made, so the interface stays one interface.
+ *
+ * `onNavigate` is what makes a list a game rather than a catalogue: opening an
+ * entity leads to the view that runs its tasks.
+ */
+
+export interface ViewProps {
+    bundle: GameSaveBundle;
+    view: GameView;
+    /** The view this component is drawing, so a detail can fall back to itself. */
+    viewId: string;
+    /** Open another view by id, optionally focused on an entity or one of its tasks. */
+    onNavigate: (viewId: string, focus?: { entityId: string; taskId?: string }) => void;
+}
+
+/** The entities a view reads. No `source` means every entity the pack declares. */
+export function entitiesFor(bundle: GameSaveBundle, view: GameView): GameEntityView[] {
+    if (!view.source) {
+        return bundle.entities;
+    }
+    return bundle.entities.filter((entity) => entity.source === view.source);
+}
+
+/** The title a view shows, falling back to its type's name. */
+function titleOf(view: GameView, fallback: string): string {
+    return view.title ?? fallback;
+}
+
+export function EntityListView({ bundle, view, viewId, onNavigate }: ViewProps) {
+    const { t } = useI18n();
+    const { completed, gated } = useGate(bundle);
+    const entities = entitiesFor(bundle, view);
+    const groups = useMemo(() => groupedEntities(entities, view.groupBy), [entities, view.groupBy]);
+    const detail = view.detail ?? viewId;
+
+    return (
+        <div className="space-y-6 p-4">
+            {groups.map((group) => (
+                <section key={group.key || 'all'} aria-label={group.key || titleOf(view, t('game.entities'))}>
+                    {group.key ? (
+                        <h3 className="mb-2 px-1 text-caption font-medium uppercase tracking-wide text-muted">
+                            {view.groupBy === 'tier' ? t('game.tier', { tier: group.key }) : group.key}
+                        </h3>
+                    ) : null}
+                    <div className="divide-y divide-line-soft/60 overflow-hidden rounded-xl border border-line-soft bg-surface/40">
+                        {group.entities.map((entity) => (
+                            <EntityRow
+                                key={entity.id}
+                                packId={bundle.pack.id}
+                                entity={entity}
+                                completed={completed}
+                                gated={gated}
+                                requireNames={requiredTaskNames(bundle, entity, completed)}
+                                onOpen={() => onNavigate(detail, { entityId: entity.id })}
+                            />
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </div>
+    );
+}
+
+export function EntityDetailView({
+    bundle,
+    view,
+    viewId,
+    focus,
+    onNavigate,
+}: ViewProps & { focus: { entityId: string; taskId?: string } | null }) {
+    const { t } = useI18n();
+    const { completed, gated } = useGate(bundle);
+    const entity = focus ? (bundle.entities.find((candidate) => candidate.id === focus.entityId) ?? null) : null;
+    const tasks = entity ? entityTasks(entity) : [];
+
+    if (!entity) {
+        return <EmptyView />;
+    }
+
+    const progress = entityProgress(entity, completed);
+    const unlocked = !gated || entity.requires.every((id) => completed.has(id));
+
+    return (
+        <div className="space-y-5 p-4">
+            <header className="flex items-start gap-4">
+                {view.media !== 'none' ? (
+                    <EntityArt packId={bundle.pack.id} path={mediaOf(entity.media)} name={entity.name} size={72} />
+                ) : null}
+                <div className="min-w-0 flex-1">
+                    <h2 className="font-display text-xl text-parchment">{entity.name}</h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
+                        <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
+                        {!unlocked ? <LockBadge requireNames={requiredTaskNames(bundle, entity, completed)} /> : null}
+                    </div>
+                </div>
+            </header>
+
+            {entity.description ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{entity.description}</p>
+            ) : null}
+
+            {entity.tags.length > 0 ? (
+                <ul className="flex flex-wrap gap-1.5">
+                    {entity.tags.map((tag) => (
+                        <li
+                            key={tag}
+                            className="rounded-full border border-line-soft px-2 py-0.5 text-caption text-muted"
+                        >
+                            {tag}
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+
+            {tasks.length > 0 ? (
+                <div>
+                    <h3 className="mb-2 text-sm font-medium text-parchment">{t('game.views.task_runner')}</h3>
+                    <ul className="space-y-1.5">
+                        {tasks.map((task) => {
+                            const done = completed.has(task.id);
+                            return (
+                                <li key={task.id}>
+                                    <button
+                                        type="button"
+                                        disabled={!unlocked}
+                                        onClick={() =>
+                                            onNavigate(view.taskRunner ?? viewId, {
+                                                entityId: entity.id,
+                                                taskId: task.id,
+                                            })
+                                        }
+                                        className="flex w-full items-center gap-2 rounded-lg border border-line-soft bg-surface/40 px-3 py-2 text-left text-sm text-parchment-dim transition hover:border-amber/40 hover:text-parchment disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <span
+                                            className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}
+                                        >
+                                            {task.label}
+                                        </span>
+                                        <span className="shrink-0 text-caption text-muted">
+                                            {t(`game.views.task_runner`)}
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+export function ProgressView({ bundle, view }: ViewProps) {
+    const { t } = useI18n();
+    const { completed } = useGate(bundle);
+
+    return (
+        <div className="space-y-3 p-4">
+            {bundle.entities.map((entity) => {
+                const progress = entityProgress(entity, completed);
+                const fraction = progress.total > 0 ? progress.done / progress.total : 0;
+                return (
+                    <div key={entity.id} className="rounded-xl border border-line-soft bg-surface/40 p-3">
+                        <div className="flex items-center justify-between text-sm">
+                            <span className="truncate text-parchment">{entity.name}</span>
+                            <span className="text-caption text-muted">
+                                {t('game.progress', { done: progress.done, total: progress.total })}
+                            </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                            <div
+                                className="h-full rounded-full bg-amber transition-[width] duration-300"
+                                style={{ width: `${Math.round(fraction * 100)}%` }}
+                            />
+                        </div>
+                    </div>
+                );
+            })}
+            {view.grades && view.grades.length > 0 ? (
+                <p className="text-caption text-muted">{view.grades.join(' · ')}</p>
+            ) : null}
+        </div>
+    );
+}
+
+/** What a value looks like when it is shown as a figure rather than a gauge. */
+function meterText(value: unknown): string {
+    if (Array.isArray(value)) {
+        return String(value.length);
+    }
+    if (typeof value === 'boolean') {
+        return value ? '●' : '○';
+    }
+    return String(value ?? '');
+}
+
+export function MeterView({ bundle, view }: ViewProps) {
+    const keys = view.keys ?? Object.keys(bundle.declarations);
+    const namespace = bundle.pack.namespace;
+
+    return (
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+            {keys.map((bare) => {
+                const declaration = bundle.declarations[bare];
+                if (!declaration) {
+                    return null;
+                }
+                const value = stateValue(bundle.state, namespace, bare);
+                const fraction = meterFraction(value, declaration);
+                return (
+                    <div key={bare} className="rounded-xl border border-line-soft bg-surface/40 p-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-caption text-muted">{declaration.label ?? bare}</span>
+                            <span className="font-display text-lg text-parchment">{meterText(value)}</span>
+                        </div>
+                        {fraction !== null ? (
+                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                                <div
+                                    className="h-full rounded-full bg-sage transition-[width] duration-300"
+                                    style={{ width: `${Math.round(fraction * 100)}%` }}
+                                />
+                            </div>
+                        ) : null}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+/** A media list, which `gallery`, `feed` and `wardrobe` all read the same way. */
+function mediaIds(view: GameView): string[] {
+    return Array.isArray(view.media) ? view.media : [];
+}
+
+export function GalleryView({ bundle, view }: ViewProps) {
+    const { t } = useI18n();
+    const ids = mediaIds(view);
+    if (ids.length === 0) {
+        return <EmptyView />;
+    }
+    return (
+        <ul className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
+            {ids.map((id) => (
+                <li key={id} className="overflow-hidden rounded-xl border border-line-soft bg-surface/40">
+                    <img src={api.gamePacks.mediaUrl(bundle.pack.id, id)} alt="" className="h-32 w-full object-cover" />
+                </li>
+            ))}
+            <li className="sr-only">{t('game.views.gallery')}</li>
+        </ul>
+    );
+}
+
+/** A feed paces its items; `seconds` is how long one stays, when the pack says. */
+export function FeedView({ bundle, view }: ViewProps) {
+    const ids = mediaIds(view);
+    if (ids.length === 0) {
+        return <EmptyView />;
+    }
+    return (
+        <ol className="space-y-2 p-4">
+            {ids.map((id) => (
+                <li key={id} className="overflow-hidden rounded-xl border border-line-soft bg-surface/40">
+                    <img src={api.gamePacks.mediaUrl(bundle.pack.id, id)} alt="" className="h-40 w-full object-cover" />
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+/** Layered images, drawn in the order the pack lists them. */
+export function WardrobeView({ bundle, view }: ViewProps) {
+    const ids = mediaIds(view);
+    if (ids.length === 0) {
+        return <EmptyView />;
+    }
+    return (
+        <div className="mx-auto aspect-[3/4] w-full max-w-xs p-4">
+            <div className="relative h-full w-full">
+                {ids.map((id, index) => (
+                    <img
+                        key={id}
+                        src={api.gamePacks.mediaUrl(bundle.pack.id, id)}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-contain"
+                        style={{ zIndex: index + 1 }}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * A weekday grid is a schedule over completions that carry timestamps, which a
+ * game pack does not declare yet. Until it does, this shows what is unlocked
+ * and what is not — the same question a schedule answers, without inventing a
+ * data shape to answer it from.
+ */
+export function ScheduleView({ bundle }: ViewProps) {
+    const { completed, gated } = useGate(bundle);
+    return (
+        <div className="space-y-2 p-4">
+            {bundle.entities.map((entity) => {
+                const unlocked = !gated || entity.requires.every((id) => completed.has(id));
+                return (
+                    <div
+                        key={entity.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface/40 px-3 py-2 text-sm"
+                    >
+                        <span className="truncate text-parchment-dim">{entity.name}</span>
+                        {unlocked ? null : <LockBadge requireNames={requiredTaskNames(bundle, entity, completed)} />}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function EmptyView() {
+    const { t } = useI18n();
+    return <p className="p-4 text-sm text-muted">{t('game.unchanged')}</p>;
+}

@@ -446,3 +446,80 @@ export type GameCheckpointReason = (typeof GAME_CHECKPOINT_REASONS)[number];
 /** A state value as a save holds it. */
 export type GameStateValue = number | string | boolean | string[] | Record<string, boolean>;
 export type GameState = Record<string, GameStateValue>;
+
+// --- what the API sends -----------------------------------------------------
+
+/** A pack as a library row lists it. */
+export interface GamePackSummary {
+    id: string;
+    name: string;
+    version: string;
+    namespace: string;
+    description?: string;
+    installedAt: string;
+    entityCount: number;
+    assetCount: number;
+}
+
+/** An installed pack, with everything a render needs. */
+export interface InstalledGamePack {
+    id: string;
+    name: string;
+    version: string;
+    namespace: string;
+    description?: string;
+    installedAt: string;
+    state: Record<string, GameStateDeclaration>;
+    tools: Record<string, GameTool>;
+    views: { main: string; views: Record<string, GameView> };
+    content: Array<{ path: string; body: GameContentFile }>;
+    mediaIndex: string | null;
+    assetCount: number;
+    entityCount: number;
+}
+
+/** A save as a list row shows it. */
+export interface GameSaveSummary {
+    id: string;
+    name: string;
+    packId: string;
+    packVersion: string;
+    created: string;
+    autoSaveLimit: number;
+    checkpointCount: number;
+    /** `null` when the pack it was started from is no longer installed. */
+    pack: { id: string; name: string; version: string } | null;
+}
+
+/** An entity as a save sends it: the content, plus where it came from. */
+export interface GameEntityView extends GameEntity {
+    /** The content file it was declared in. */
+    source: string;
+    /** `content/*.json`'s `kind`, when it names one. */
+    kind: string | null;
+}
+
+/** Everything one paint of a game needs. */
+export interface GameSaveBundle {
+    save: GameSaveSummary;
+    state: Record<string, GameStateValue>;
+    /** Anything wrong with the save's state file, so a person can fix it. */
+    problems: string[];
+    pack: { id: string; name: string; version: string; namespace: string; description?: string };
+    views: { main: string; views: Record<string, GameView> };
+    declarations: Record<string, GameStateDeclaration>;
+    entities: GameEntityView[];
+}
+
+/** What a state-changing route answers with. */
+export interface GameWriteResult {
+    state: Record<string, GameStateValue>;
+    changes: Array<{ key: string; before?: GameStateValue; after?: GameStateValue }>;
+    directives: Array<{
+        directive: 'timer' | 'picture' | 'audio' | 'feed';
+        seconds?: number;
+        text?: string;
+        asset?: string;
+    }>;
+    picks: string[];
+}
