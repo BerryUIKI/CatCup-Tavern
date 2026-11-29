@@ -509,6 +509,10 @@ The library rail has three tabs, and the third is **Games**. It holds installed 
 
 **A locked thing is read, not pressed.** The lock badge says _Locked_ and its tooltip names the task that opens it; the row is not a disabled button. That is the "degrade, do not disable" rule applied to progression: the reason is always visible, and the control simply is not there yet.
 
+**A binding is one entry in the chat's Tools menu, and a pill in the header once it exists.** Binding is a low-frequency action; _which run this reply changes_ is a constant fact, and a person should not have to open a menu to learn it. The dialog can create a run as well as choose one, because making someone leave the conversation for the Games tab and come back is the friction that means a feature nobody uses.
+
+**A trace belongs to a conversation, not to the game pane.** It opens from the chat's Tools menu rather than beside the pack's views: the server keys it by chat id, and the store keeps one of a character, a group and a game selected, so the pane could never be open at the same time as the chat it would have to ask about.
+
 **A countdown is the one control that owns its own state.** The task runner's clock lives in the browser because the person is there; the server enforces the floor, so a reload cannot skip the waiting. A timer that cannot be cheated and cannot be lost to a re-render is the whole of what the runner has to get right.
 
 ## Interaction rules

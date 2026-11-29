@@ -55,6 +55,10 @@ export const queryKeys = {
     games: ['games'] as const,
     game: (id: string | null) => ['game', id] as const,
     gameCheckpoints: (id: string | null) => ['gameCheckpoints', id] as const,
+    chatGame: (characterId: string | null, chatId: string | null) => ['chatGame', characterId, chatId] as const,
+    groupGame: (groupId: string | null, chatId: string | null) => ['groupGame', groupId, chatId] as const,
+    gameTrace: (kind: 'chat' | 'group', id: string | null, chatId: string | null) =>
+        ['gameTrace', kind, id, chatId] as const,
     regex: ['regex'] as const,
     quickReplies: ['quickReplies'] as const,
     images: (folder: string) => ['images', folder] as const,
@@ -1620,5 +1624,82 @@ export function useRemoveGamePack() {
             void queryClient.invalidateQueries({ queryKey: queryKeys.gamePacks });
             void queryClient.invalidateQueries({ queryKey: queryKeys.games });
         },
+    });
+}
+
+// --- a conversation's binding ----------------------------------------------
+
+/** Where a conversation points: a character chat or a group chat. */
+export type ChatTarget = { kind: 'character'; characterId: string } | { kind: 'group'; groupId: string };
+
+function gameApi(target: ChatTarget, chatId: string) {
+    return target.kind === 'character'
+        ? {
+              get: () => api.chats.game.get(target.characterId, chatId),
+              set: (gameId: string | null) => api.chats.game.set(target.characterId, chatId, gameId),
+              trace: () => api.chats.game.trace(target.characterId, chatId),
+              key: queryKeys.chatGame(target.characterId, chatId),
+          }
+        : {
+              get: () => api.groups.chats.game.get(target.groupId, chatId),
+              set: (gameId: string | null) => api.groups.chats.game.set(target.groupId, chatId, gameId),
+              trace: () => api.groups.chats.game.trace(target.groupId, chatId),
+              key: queryKeys.groupGame(target.groupId, chatId),
+          };
+}
+
+/** The run a conversation is bound to, for the binding dialog and the header pill. */
+export function useChatGame(target: ChatTarget | null, chatId: string | null) {
+    const client = target && chatId ? gameApi(target, chatId) : null;
+    return useQuery({
+        queryKey: client?.key ?? ['chatGame', null, null],
+        queryFn: () => client!.get(),
+        enabled: client !== null,
+    });
+}
+
+/**
+ * Bind or unbind a conversation.
+ *
+ * Both chat kinds answer with the new binding, so the header pill moves at
+ * once; the Games list is refreshed too because a run's chats are part of it.
+ */
+export function useSetChatGame(target: ChatTarget | null, chatId: string | null) {
+    const queryClient = useQueryClient();
+    const client = target && chatId ? gameApi(target, chatId) : null;
+    return useMutation({
+        mutationFn: (gameId: string | null) => client!.set(gameId),
+        onSuccess: (result) => {
+            if (client) {
+                queryClient.setQueryData(client.key, result);
+            }
+            void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+            if (target?.kind === 'character') {
+                void queryClient.invalidateQueries({ queryKey: queryKeys.chat(target.characterId, chatId) });
+            } else if (target) {
+                void queryClient.invalidateQueries({ queryKey: queryKeys.groupChat(target.groupId, chatId) });
+            }
+        },
+    });
+}
+
+/**
+ * The last turn's trace, when something is asking for it.
+ *
+ * Off by default: the trace lives in memory on the server and is only there to
+ * be looked at, so a panel that is closed must not keep fetching it, and a
+ * chat switch must not fetch it at all.
+ */
+export function useGameTrace(target: ChatTarget | null, chatId: string | null, enabled: boolean) {
+    const client = target && chatId ? gameApi(target, chatId) : null;
+    return useQuery({
+        queryKey: queryKeys.gameTrace(
+            target?.kind === 'group' ? 'group' : 'chat',
+            target ? (target.kind === 'group' ? target.groupId : target.characterId) : null,
+            chatId,
+        ),
+        queryFn: () => client!.trace(),
+        enabled: enabled && client !== null,
+        staleTime: 0,
     });
 }

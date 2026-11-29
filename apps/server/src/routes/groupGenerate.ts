@@ -25,6 +25,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { choiceInstruction, parseChoices } from '../director/choices.js';
 import { choiceLanguage, directorBlock, readDirector } from '../director/config.js';
+import { actionInstruction } from '../game/actions.js';
+import { type GameTurnContext as GameTurn, readGameTurn } from '../game/bind.js';
+import { applyTurn } from '../game/turn.js';
 import { runGenerationStream } from '../generation/stream.js';
 import { type ResolvedMember, resolveMembers } from '../group/members.js';
 import { cleanGroupReply, stForceAvatarUrl } from '../group/output.js';
@@ -39,6 +42,7 @@ import { resolvePreset } from '../prompt/preset.js';
 import { createMacroContext, type GroupMacroMembers, scanWorldInfoForTurn } from '../prompt/worldInfoTurn.js';
 import { getCharacter } from '../storage/characters.js';
 import { chatPersonaId } from '../storage/chats.js';
+import { commitState } from '../storage/gameSaves.js';
 import {
     appendGroupMessage,
     getGroup,
@@ -104,6 +108,8 @@ interface PersistContext {
     otherNames: string[];
     /** How many options to pull out of the reply; absent leaves it alone. */
     directorChoices?: number;
+    /** The game this chat plays, when it plays one. */
+    game?: GameTurn;
     /** The batch id SillyTavern uses to group one turn's replies. */
     batchId: number;
 }
@@ -163,8 +169,29 @@ async function persistGroupReply(
     // option lines look exactly like that. Stripping them first means the
     // trimmer only ever sees prose, and the options survive intact.
     const parsed = context.directorChoices ? parseChoices(text, context.directorChoices) : null;
-    const replyText = parsed ? parsed.prose : text;
+    const withChoicesRemoved = parsed ? parsed.prose : text;
     const choices = parsed && parsed.options.length > 0 ? parsed.options : null;
+
+    // The game's action block comes out next, before the group trimmer looks at
+    // the text: the trimmer's job is to cut a reply that speaks for another
+    // member, and a block full of tool names is exactly what it would cut. What
+    // it changes is the save's state, not this message, so the write happens
+    // here — once, before the message is stored — and `extra.game` records it.
+    const applied = context.game
+        ? applyTurn({
+              reply: withChoicesRemoved,
+              tools: context.game.tools,
+              state: context.game.state,
+              declarations: context.game.declarations,
+              namespace: context.game.namespace,
+              gameId: context.game.gameId,
+              chatId: context.chatId,
+          })
+        : null;
+    if (applied && context.game && applied.applied) {
+        await commitState(context.game.gameId, applied.state, { reason: 'state-changed' });
+    }
+    const replyText = applied ? applied.prose : withChoicesRemoved;
 
     // Trim a reply that starts speaking for another member before scripts run,
     // as SillyTavern's `cleanGroupMessage` does.
@@ -187,6 +214,7 @@ async function persistGroupReply(
         ...(storedReasoning ? { reasoning: storedReasoning } : {}),
         ...(stopped ? { stopped: true } : {}),
         ...(choices ? { director: { choices: { options: choices } } } : {}),
+        ...(applied?.extra ? { game: applied.extra } : {}),
     };
 
     if (context.action === 'regenerate' && context.regenerateIndex !== null) {
@@ -243,6 +271,7 @@ export async function registerGroupGenerateRoutes(app: FastifyInstance): Promise
         // metadata, not on the group record: two chats with the same cast can
         // be two different stories.
         const director = readDirector(chat.header.chat_metadata);
+        const game = await readGameTurn(chat.header.chat_metadata);
         // The cast block names who the player controls; in a group it is built
         // from the group's own members, so a played member is listed by the name
         // the prompt will use for them.
@@ -586,6 +615,16 @@ export async function registerGroupGenerateRoutes(app: FastifyInstance): Promise
             });
         }
 
+        if (game && Object.keys(game.tools).length > 0 && body.action === 'send') {
+            // A regenerate rewrites a reply the state already recorded and a
+            // continue finishes one, so an action block on either would apply
+            // the same effects twice. Only a send may propose actions.
+            prompt.push({
+                role: 'system',
+                content: actionInstruction(game.tools, choiceLanguage(speaker.card)),
+            });
+        }
+
         if (prompt.length === 0) {
             throw badRequest('The assembled prompt is empty. Check the enabled prompt entries.');
         }
@@ -610,6 +649,7 @@ export async function registerGroupGenerateRoutes(app: FastifyInstance): Promise
                 .map((member) => member.speaker.name),
             batchId,
             ...(director?.choices && body.action === 'send' ? { directorChoices: director.choiceCount } : {}),
+            ...(game ? { game } : {}),
         };
 
         const outcome = await runGenerationStream({

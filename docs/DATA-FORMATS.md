@@ -272,13 +272,13 @@ Checkpoints are written by the request that changed something — a completed ta
 
 ### A turn
 
-A chat bound to a save carries one key in `chat_metadata`:
+A chat or a group chat bound to a save carries one key in `chat_metadata`:
 
 ```jsonc
 { "game": { "gameId": "Tavern Lessons" } }
 ```
 
-When the save's pack declares tools, the prompt gets one instruction after the history asking for a line-oriented block:
+When the save's pack declares tools, the prompt gets one instruction after the history asking for a line-oriented block — for a single chat and for a group chat alike:
 
 ```
 She folds her hands. 「Ten times, five minutes. Now.」

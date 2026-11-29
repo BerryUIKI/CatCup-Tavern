@@ -4,6 +4,16 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+### Added
+
+- **A conversation can be bound to a run from the conversation itself.** The engine landed with the binding reachable only through the API, which meant the one step a person actually has to take — "this chat belongs to that run" — needed a curl command. **Tools → Game** in the chat header now lists the runs, marks the one this chat is already in, and offers **Start a new run** that creates the run and binds to it without a trip to the Games tab. The header carries a pill naming the bound run once there is one: binding is a low-frequency action, but which run a reply changes is a fact worth seeing. **Unbind** puts the chat back to an ordinary chat — it keeps its history and loses only the pointer. A run whose pack was uninstalled is listed but cannot be bound to, because binding to it would be a conversation that silently stops changing anything.
+- **Group chats can be bound too, and change state like a single chat.** The first version of the route only knew character chats, so a group could not be bound at all — not even from the API. `PUT /api/groups/:groupId/chats/:chatId/game` is the group's counterpart, and `routes/groupGenerate.ts` now runs the same action block a single chat does: stripped before the group trimmer sees the text (a block of tool names is exactly what the trimmer would cut), validated, applied in one write with the checkpoint, and recorded in `extra.game`. A regenerate and a continue still propose nothing, for the same reason: those replies already have their effects.
+- **The last turn's trace is on screen.** The server had been keeping what a model proposed, what was refused and why, and what the state did; nothing showed it. **Tools → Trace** opens a panel beside the chat with the block's lines, the tools that applied, every rejection with its reason, the state diff, and what a `random` effect picked. It is the debugger RFC 0006 describes, without the panel around it, and it answers the two questions a pack author actually has: "why did my tool not fire" and "why did that key not change". A chat that has never had a turn says so rather than showing an empty panel.
+
+### Changed
+
+- **A binding is refused at the point it could not work.** Binding a chat to a run whose pack is missing used to succeed and then quietly do nothing on every reply; it now answers with the pack's id and what to install.
+
 A game can be installed as a package and played, and a model can change it.
 
 ### Added

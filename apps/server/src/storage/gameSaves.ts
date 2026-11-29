@@ -39,7 +39,7 @@ function saveDirectory(id: string): string {
 }
 
 /** Whether a folder name is a save this build will read. */
-const SAVE_ID = /^[^\/]{1,120}$/;
+const SAVE_ID = /^[^/]{1,120}$/;
 
 function saveRecordFile(id: string): string {
     return resolveInside(saveDirectory(id), 'game.json');

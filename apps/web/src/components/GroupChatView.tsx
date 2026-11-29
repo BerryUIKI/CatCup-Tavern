@@ -20,6 +20,7 @@ import {
     Brain,
     ChevronDown,
     Clapperboard,
+    Gamepad2,
     ImagePlus,
     Images,
     Menu,
@@ -27,6 +28,7 @@ import {
     Pencil,
     Play,
     Plus,
+    ScrollText,
     Trash2,
     TriangleAlert,
     Users,
@@ -35,8 +37,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+    useChatGame,
     useDeleteGroupChat,
     useDeleteGroupMessage,
+    useGameSaves,
+    useGameTrace,
     useGroupChat,
     useRegexScripts,
     useRenameGroupChat,
@@ -50,6 +55,7 @@ import { useGeneration } from '../hooks/useGeneration';
 import type { ImageChatTarget } from '../hooks/useImages';
 import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
 import { useTts } from '../hooks/useTts';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -57,6 +63,8 @@ import { Composer } from './Composer';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DirectorPanel } from './DirectorPanel';
 import { EmptyState } from './EmptyState';
+import { GameBindingDialog } from './GameBindingDialog';
+import { GameTracePanel } from './game/Trace';
 import { ImageGalleryDialog } from './ImageGalleryDialog';
 import { ImageGenerationDialog } from './ImageGenerationDialog';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
@@ -123,6 +131,7 @@ export function GroupChatView({
     onOpenSettings,
     onEditGroup,
 }: GroupChatViewProps) {
+    const { t } = useI18n();
     const pushToast = useAppStore((state) => state.pushToast);
     const chatQuery = useGroupChat(group.id, selectedChatId);
     const updateMessageMutation = useUpdateGroupMessage(group.id, selectedChatId);
@@ -152,6 +161,12 @@ export function GroupChatView({
     const [manualSpeaker, setManualSpeaker] = useState('');
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [directorOpen, setDirectorOpen] = useState(false);
+    const [gameOpen, setGameOpen] = useState(false);
+    const [traceOpen, setTraceOpen] = useState(false);
+    const chatGame = useChatGame({ kind: 'group', groupId: group.id }, selectedChatId);
+    const gameSaves = useGameSaves();
+    const trace = useGameTrace({ kind: 'group', groupId: group.id }, selectedChatId, traceOpen);
+    const boundGameId = chatGame.data?.game?.gameId ?? null;
     const [imageDialog, setImageDialog] = useState<{ messageIndex?: number } | null>(null);
     const [galleryOpen, setGalleryOpen] = useState(false);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
@@ -584,6 +599,22 @@ export function GroupChatView({
             ...(!selectedChatId && disabledReason ? { hint: disabledReason } : {}),
         },
         {
+            id: 'game',
+            label: t('game.binding.title'),
+            icon: Gamepad2,
+            onSelect: () => setGameOpen(true),
+            disabled: !selectedChatId,
+            ...(disabledReason && !selectedChatId ? { hint: disabledReason } : {}),
+        },
+        {
+            id: 'game-trace',
+            label: t('game.trace.show'),
+            icon: ScrollText,
+            onSelect: () => setTraceOpen(true),
+            disabled: !selectedChatId,
+            ...(!selectedChatId && disabledReason ? { hint: disabledReason } : {}),
+        },
+        {
             id: 'memory',
             label: 'Memory',
             icon: Brain,
@@ -736,6 +767,19 @@ export function GroupChatView({
                     </button>
                 ) : null}
 
+                {boundGameId ? (
+                    <button
+                        type="button"
+                        className="hidden items-center gap-1 rounded-full border border-amber/30 bg-amber/10 px-2 py-1 text-caption text-amber transition hover:bg-amber/15 sm:flex"
+                        onClick={() => setGameOpen(true)}
+                        title={t('game.binding.current', {
+                            name: gameSaves.data?.saves.find((run) => run.id === boundGameId)?.name ?? boundGameId,
+                        })}
+                    >
+                        <Gamepad2 size={12} aria-hidden="true" />
+                        {gameSaves.data?.saves.find((run) => run.id === boundGameId)?.name ?? t('game.binding.title')}
+                    </button>
+                ) : null}
                 <ToolsMenu items={tools} />
             </div>
         </header>
@@ -744,6 +788,20 @@ export function GroupChatView({
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             {header}
+
+            <GameTracePanel
+                open={traceOpen}
+                onClose={() => setTraceOpen(false)}
+                trace={trace.data?.trace ?? null}
+                loading={trace.isFetching}
+            />
+
+            <GameBindingDialog
+                open={gameOpen}
+                onClose={() => setGameOpen(false)}
+                target={{ kind: 'group', groupId: group.id }}
+                chatId={selectedChatId}
+            />
 
             <div ref={scrollRef} className="chat-scroll min-h-0 flex-1 overflow-y-auto px-3 py-5 md:px-6">
                 <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
