@@ -1,7 +1,25 @@
-import { checkSkinCss, isRecord, type SkinManifest, skinManifestSchema } from '@catcup/shared';
+import {
+    checkSkinCss,
+    type GameContentFile,
+    type GameManifest,
+    type GameStateFile,
+    type GameToolsFile,
+    type GameView,
+    type GameViewsFile,
+    gameContentFileSchema,
+    gameManifestSchema,
+    gameStateFileSchema,
+    gameToolsFileSchema,
+    gameViewsFileSchema,
+    gameViewsOf,
+    isRecord,
+    type SkinManifest,
+    skinManifestSchema,
+} from '@catcup/shared';
+import type { z } from 'zod';
+import { type PackAsset, readMediaAssets } from '../storage/packMedia.js';
 import { readSkinAssets, type SkinAsset } from '../storage/skinAssets.js';
 import { type ArchiveEntry, entryText, findEntry, readArchive } from './archive.js';
-
 /**
  * One container, many formats: the `.catcup` reader.
  *
@@ -12,7 +30,7 @@ import { type ArchiveEntry, entryText, findEntry, readArchive } from './archive.
  */
 
 /** The formats this build reads. A `format` outside this list is refused by name. */
-export const KNOWN_FORMATS = ['catcup.card', 'catcup.skin'] as const;
+export const KNOWN_FORMATS = ['catcup.card', 'catcup.skin', 'catcup.game'] as const;
 export type KnownFormat = (typeof KNOWN_FORMATS)[number];
 
 /** A manifest this build cannot read, with enough detail to act on. */
@@ -55,7 +73,34 @@ export interface ParsedSkinPack {
     entries: ArchiveEntry[];
 }
 
-export type ParsedPack = ParsedSkinPack;
+export type ParsedPack = ParsedSkinPack | ParsedGamePack;
+
+/**
+ * A `catcup.game` package, read and checked but not installed.
+ *
+ * Everything a pack names has been resolved against the archive here: the
+ * state declarations, the tools, the views, every content file and every media
+ * id. A file the manifest names and the archive does not carry fails at this
+ * point, while the person still has the file they picked, rather than at the
+ * first task that wanted it.
+ */
+export interface ParsedGamePack {
+    kind: 'game';
+    header: PackHeader;
+    manifest: GameManifest;
+    state: GameStateFile;
+    tools: GameToolsFile | null;
+    views: { main: string; views: Record<string, GameView> };
+    /** `views.json` as the package wrote it, or `null` when it ships none. */
+    viewsFile: GameViewsFile | null;
+    /** Each content file, in the order the manifest lists them. */
+    content: GameContentFile[];
+    /** The media this install will write, already type-checked. */
+    assets: PackAsset[];
+    /** `media/index.json`'s path, when the pack carries one. */
+    mediaIndex: string | null;
+    entries: ArchiveEntry[];
+}
 
 /** The manifest path, which is the only entry read before the rest is trusted. */
 const MANIFEST = 'manifest.json';
@@ -161,6 +206,10 @@ export function parsePack(buffer: Buffer | Uint8Array): ParsedPack {
         };
     }
 
+    if (header.format === 'catcup.game') {
+        return readGamePack(raw, header, entries);
+    }
+
     // `catcup.card` is the legacy layout: a `card.json` this build already
     // imports through the character route. It is recognised here so a person is
     // told to use that path rather than shown "unknown format".
@@ -204,4 +253,102 @@ function readSkinCss(manifest: SkinManifest, entries: ArchiveEntry[]): string | 
 /** Whether a buffer starts like a ZIP, so a wrong file is refused before parsing. */
 export function looksLikeArchive(buffer: Buffer): boolean {
     return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
+}
+
+/**
+ * Read one entry the manifest names, or say which file is missing.
+ *
+ * RFC 0007's install path verifies every referenced file **before** writing
+ * anything, and the message an author gets is what makes that useful: naming
+ * the manifest field and the path together is the difference between "invalid
+ * pack" and a one-line fix.
+ */
+function requireEntry(entries: ArchiveEntry[], named: string, field: string): ArchiveEntry {
+    const entry = findEntry(entries, named);
+    if (!entry) {
+        throw new Error(`manifest.json ${field} names "${named}", which the package does not contain.`);
+    }
+    return entry;
+}
+
+/** Parse one JSON entry, naming the file and the field it came from when it will not parse. */
+function readJsonEntry(entry: ArchiveEntry, what: string): unknown {
+    try {
+        return JSON.parse(entryText(entry));
+    } catch {
+        throw new Error(`${entry.path} is not valid JSON (${what}).`);
+    }
+}
+
+/** Parse a named file against a schema, naming the file, the field and the reason. */
+function parseEntry<Output>(
+    entry: ArchiveEntry,
+    schema: { safeParse: (value: unknown) => z.ZodSafeParseResult<Output> },
+): Output {
+    const parsed = schema.safeParse(readJsonEntry(entry, entry.path));
+    if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        const where = issue && issue.path.length > 0 ? `.${issue.path.map(String).join('.')}` : '';
+        throw new Error(`${entry.path}${where}: ${issue?.message ?? 'is not valid'}`);
+    }
+    return parsed.data;
+}
+
+/**
+ * Read a `catcup.game` package.
+ *
+ * Everything the manifest points at is resolved here, in the manifest's own
+ * order, so a refusal names the field as well as the file. The checks stop at
+ * "does this file exist and does it have the shape the format declares"; what
+ * the declarations *mean* — that a tool's effect names a declared key, that a
+ * task's requirement names a task — is `game/install.ts`'s job, because that is
+ * where the whole pack is in hand at once.
+ */
+function readGamePack(raw: unknown, header: PackHeader, entries: ArchiveEntry[]): ParsedGamePack {
+    const parsed = gameManifestSchema.safeParse(raw);
+    if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        const where = issue?.path.join('.') || 'manifest';
+        throw new Error(`manifest.json ${where}: ${issue?.message ?? 'is not valid'}`);
+    }
+    const manifest = parsed.data;
+
+    const state = parseEntry<GameStateFile>(requireEntry(entries, manifest.state, 'state'), gameStateFileSchema);
+    if (Object.keys(state.keys).length === 0) {
+        throw new Error(`${manifest.state} declares no keys, so nothing could be stored in a save.`);
+    }
+
+    const tools = manifest.tools
+        ? parseEntry<GameToolsFile>(requireEntry(entries, manifest.tools, 'tools'), gameToolsFileSchema)
+        : null;
+
+    // `views.json` is optional and so is a `main` inside it: `gameViewsOf`
+    // supplies the fallback a minimal pack gets, so a package with only content
+    // still opens on something rather than on a blank pane.
+    const viewsFile = manifest.views
+        ? parseEntry<GameViewsFile>(requireEntry(entries, manifest.views, 'views'), gameViewsFileSchema)
+        : null;
+    const views = gameViewsOf(viewsFile, manifest.content);
+
+    const content = manifest.content.map((file, index) =>
+        parseEntry<GameContentFile>(requireEntry(entries, file, `content[${index}]`), gameContentFileSchema),
+    );
+
+    // Every media id is verified against the archive, so a missing file fails
+    // the install rather than the first task that needed it.
+    const assets = manifest.media ? readMediaAssets(entries, manifest.media, 'game') : [];
+
+    return {
+        kind: 'game',
+        header,
+        manifest,
+        state,
+        tools,
+        views,
+        viewsFile,
+        content,
+        assets,
+        mediaIndex: manifest.media ?? null,
+        entries,
+    };
 }

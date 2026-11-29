@@ -21,6 +21,17 @@ const SKIN = {
     tokens: { color: { surface: '#16161f' } },
 };
 
+const GAME = {
+    format: 'catcup.game',
+    formatVersion: 1,
+    id: 'example-pack',
+    name: 'Example Pack',
+    version: '1.0.0',
+    namespace: 'ex',
+    state: 'state.json',
+    content: ['content/classes.json'],
+};
+
 function archive(files: Record<string, string | Uint8Array>): Buffer {
     const zippable: Record<string, Uint8Array> = {};
     for (const [name, value] of Object.entries(files)) {
@@ -52,12 +63,72 @@ describe('parsePack', () => {
 
     it('refuses a format this build does not read, naming it', () => {
         const buffer = archive({
-            'manifest.json': JSON.stringify({ format: 'catcup.game', formatVersion: 1, id: 'x', name: 'X' }),
+            'manifest.json': JSON.stringify({ format: 'catcup.world', formatVersion: 1, id: 'x', name: 'X' }),
         });
         expect(() => parsePack(buffer)).toThrow(UnknownFormatError);
-        expect(() => parsePack(buffer)).toThrow(/catcup\.game/);
+        expect(() => parsePack(buffer)).toThrow(/catcup\.world/);
         // The message says what *is* readable, so a person knows what to do.
         expect(() => parsePack(buffer)).toThrow(/catcup\.skin/);
+        expect(() => parsePack(buffer)).toThrow(/catcup\.game/);
+    });
+
+    it('reads a game package and resolves everything it names', () => {
+        const pack = parsePack(
+            archive({
+                'manifest.json': JSON.stringify({ ...GAME, views: 'views.json' }),
+                'state.json': JSON.stringify({ keys: { credits: { type: 'integer', default: 0 } } }),
+                'views.json': JSON.stringify({ mainView: 'classes', views: { classes: { view: 'entity_list' } } }),
+                'content/classes.json': JSON.stringify({ entities: [{ id: 'c1', name: 'Course one' }] }),
+            }),
+        );
+        expect(pack.kind).toBe('game');
+        if (pack.kind !== 'game') {
+            return;
+        }
+        expect(pack.header.namespace).toBe('ex');
+        expect(pack.state.keys.credits?.type).toBe('integer');
+        expect(pack.content[0]?.entities[0]?.id).toBe('c1');
+        expect(pack.views?.main).toBe('classes');
+        // No tools file, no media: both are optional and both read as absent.
+        expect(pack.tools).toBeNull();
+        expect(pack.assets).toEqual([]);
+    });
+
+    it('names the game file a manifest points at but the package does not carry', () => {
+        const buffer = archive({ 'manifest.json': JSON.stringify(GAME) });
+        expect(() => parsePack(buffer)).toThrow(/state names "state\.json"/);
+    });
+
+    it('names the field inside a game file that will not parse', () => {
+        const buffer = archive({
+            'manifest.json': JSON.stringify(GAME),
+            'state.json': JSON.stringify({ keys: { credits: { type: 'gold' } } }),
+        });
+        expect(() => parsePack(buffer)).toThrow(/state\.json\.keys\.credits\.type/);
+    });
+
+    it('refuses a game whose media index names a file it does not carry', () => {
+        const buffer = archive({
+            'manifest.json': JSON.stringify({ ...GAME, media: 'media/index.json', content: [] }),
+            'state.json': JSON.stringify({ keys: { credits: { type: 'integer' } } }),
+            'media/index.json': JSON.stringify({ media: { portrait: { type: 'image', path: 'media/mira.png' } } }),
+        });
+        expect(() => parsePack(buffer)).toThrow(/portrait/);
+    });
+
+    it('gives a game with no views file a list over its first content file', () => {
+        const pack = parsePack(
+            archive({
+                'manifest.json': JSON.stringify(GAME),
+                'state.json': JSON.stringify({ keys: { credits: { type: 'integer' } } }),
+                'content/classes.json': JSON.stringify({ entities: [] }),
+            }),
+        );
+        if (pack.kind !== 'game') {
+            throw new Error('expected a game');
+        }
+        expect(pack.views?.views.entities?.view).toBe('entity_list');
+        expect(pack.views?.views.entities?.source).toBe('content/classes.json');
     });
 
     it('refuses a format version it has never published, naming it', () => {

@@ -1,0 +1,6 @@
+{
+    "media": {
+        "posture": { "type": "image", "path": "media/posture.png", "width": 96, "height": 96 },
+        "patience": { "type": "image", "path": "media/patience.png", "width": 96, "height": 96 }
+    }
+}

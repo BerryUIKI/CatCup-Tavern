@@ -17,6 +17,7 @@ import { registerChatRoutes } from './routes/chats.js';
 import { registerContextRoutes } from './routes/context.js';
 import { registerDirectorRoutes, registerGroupDirectorRoutes } from './routes/director.js';
 import { registerDistillRoutes } from './routes/distill.js';
+import { registerGamePackRoutes } from './routes/gamePacks.js';
 import { registerGenerateRoutes } from './routes/generate.js';
 import { registerGroupGenerateRoutes } from './routes/groupGenerate.js';
 import { registerGroupRoutes } from './routes/groups.js';
@@ -168,6 +169,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     await registerGroupGenerateRoutes(app);
     await registerMemoryRoutes(app);
     await registerSkinRoutes(app);
+    await registerGamePackRoutes(app);
 
     const webDist = path.resolve(import.meta.dirname, '../../web/dist');
     if (existsSync(webDist)) {

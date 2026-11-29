@@ -102,6 +102,21 @@ export const paths = {
     get skins(): string {
         return inside('skins');
     },
+    /**
+     * Installed packs, unpacked, one folder per id.
+     *
+     * A game pack lives here rather than in `games/`: the pack is the program
+     * and a save is one run of it, so two saves of one pack share the files and
+     * deleting a save leaves the pack alone. Everything a save refers to —
+     * content, tools, views, media — resolves against this folder.
+     */
+    get packs(): string {
+        return inside('packs');
+    },
+    /** Game saves, one folder per save (RFC 0005 §`State and saves`). */
+    get games(): string {
+        return inside('games');
+    },
     /** The active profile's configuration. */
     get settings(): string {
         return inside('settings.json');
@@ -163,6 +178,8 @@ export const SCOPED_DIRECTORIES = [
     'books',
     'distill',
     'alias-runs',
+    'packs',
+    'games',
 ] as const;
 
 /**

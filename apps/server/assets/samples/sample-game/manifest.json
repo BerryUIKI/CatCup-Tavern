@@ -1,0 +1,16 @@
+{
+    "format": "catcup.game",
+    "formatVersion": 1,
+    "id": "sample-tavern-lessons",
+    "name": "Tavern Lessons",
+    "version": "1.0.0",
+    "namespace": "tl",
+    "description": "A small course pack that ships with CatCup: two subjects, six tasks and one currency, with no model involved. Its purpose is to show the format working end to end.",
+    "author": "CatCup Tavern",
+    "license": "AGPL-3.0-only",
+    "state": "state.json",
+    "tools": "tools.json",
+    "views": "views.json",
+    "content": ["content/subjects.json"],
+    "media": "media/index.json"
+}
