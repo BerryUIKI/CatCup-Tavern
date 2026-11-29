@@ -238,9 +238,10 @@ goes in `references/`, and anything runnable in `scripts/`. Scripts must not imp
 
 Current skills:
 
-| Skill             | What it does                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `novel-to-catcup` | Distils a novel or any long text into importable cards, a world info book, persona text and portrait prompts, then validates the pack. |
+| Skill             | What it does                                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catcup-distill`  | The umbrella: asks which mode the person wants — Chat, Story or Game — before reading anything, then builds the cast and world once and adds the mode layer. Ships a pack validator, a zero-dependency `.catcup.game` writer and an unpacker. |
+| `novel-to-catcup` | Distils a novel or any long text into importable cards, a world info book, persona text and portrait prompts, then validates the pack.                                                                                                        |
 
 A skill is only as good as its fidelity to the app. Two rules keep it honest:
 
@@ -249,7 +250,15 @@ A skill is only as good as its fidelity to the app. Two rules keep it honest:
   written a hundred entries.
 - **When a route changes, the skill changes in the same pull request.** The `novel-to-catcup`
   references describe `/api/characters/import`, `/api/worlds/import` and `/api/settings`; a change to
-  any of those makes part of it stale.
+  any of those makes part of it stale. The same holds for `catcup-distill`'s `/api/personas`,
+  `/api/quick-replies/import` and the director route.
+
+`catcup-distill` carries one rule of its own, because it writes a format whose host does not exist yet:
+**it says so before it starts.** A `.catcup.game` is refused by name in this release — `KNOWN_FORMATS`
+in `apps/server/src/packs/catcup.ts` lists `catcup.card` and `catcup.skin` — so the skill produces a
+specification-complete pack and tells the person it is uninstallable. Its validator is the only thing
+checking a pack's cross-references until `apps/server/src/game/` lands, which is why it checks entity
+`requires`, media ids, state keys and view targets rather than only the manifest.
 
 `biome check` covers `.claude/skills/**/*.mjs` because the repository-wide `includes` does not exclude
 it, so skill scripts are formatted and linted like the rest of the repo.

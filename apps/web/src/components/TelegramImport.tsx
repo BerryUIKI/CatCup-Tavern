@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
+import { useI18n } from '../i18n/I18nProvider';
 
 /**
  * Turn a Telegram Desktop chat export into a CatCup chat.
@@ -22,6 +23,7 @@ import { Spinner } from './Spinner';
  */
 export function TelegramImport() {
     const fileRef = useRef<HTMLInputElement>(null);
+    const { t, tp } = useI18n();
     const [raw, setRaw] = useState<string | null>(null);
     const [fileName, setFileName] = useState('');
     const [scan, setScan] = useState<TelegramScanView | null>(null);
@@ -86,12 +88,10 @@ export function TelegramImport() {
             <div>
                 <p className="flex items-center gap-2 text-sm text-parchment">
                     <MessageSquare className="size-4 text-muted" />
-                    From a Telegram chat
+                    {t('telegramImport.fromChat')}
                 </p>
                 <p className="mt-1 text-footnote leading-relaxed text-muted">
-                    Export the conversation in Telegram Desktop — Settings → Advanced → Export chat history, and choose{' '}
-                    <span className="font-mono">JSON</span> — then choose that file. Nothing is sent to Telegram; this
-                    reads a file you already have.
+                    {t('telegramImport.exportHint')}
                 </p>
             </div>
 
@@ -153,22 +153,21 @@ export function TelegramImport() {
                                 }))}
                             />
                             <p className="field-hint">
-                                Every other participant becomes the character. This decides which messages are yours, so
-                                a wrong pick reverses the whole conversation.
+                                {t('telegramImport.pickSelf')}
                             </p>
                         </div>
                         <div>
                             <Select<string>
                                 id="telegram-character"
-                                label="Import as a chat with"
+                                label={t('telegramImport.importAs')}
                                 value={characterId}
                                 onChange={setCharacterId}
                                 options={[
-                                    { value: '', label: 'Choose a character' },
+                                    { value: '', label: t('telegramImport.chooseCharacter') },
                                     ...characters.map((character) => ({ value: character.id, label: character.name })),
                                 ]}
                             />
-                            <p className="field-hint">The chat is written to this character's chat list.</p>
+                            <p className="field-hint">{t('telegramImport.writtenTo')}</p>
                         </div>
                     </div>
 
@@ -180,10 +179,10 @@ export function TelegramImport() {
                             type="button"
                         >
                             {busy ? <Spinner size={15} /> : null}
-                            Import
+                            {t('telegramImport.import')}
                         </button>
                         <button className="btn-ghost" disabled={busy} onClick={reset} type="button">
-                            Choose another file
+                            {t('telegramImport.chooseAnother')}
                         </button>
                     </div>
                 </div>
@@ -192,10 +191,14 @@ export function TelegramImport() {
             {done ? (
                 <div className="space-y-2 rounded-lg border border-sage/40 bg-sage/10 px-3 py-2">
                     <p className="text-sm text-parchment">
-                        Imported {done.imported} messages into “{done.chatId}”.
+                        {t('telegramImport.imported', {
+                            count: done.imported,
+                            messages: tp('telegramMessages', done.imported),
+                            chat: done.chatId,
+                        })}
                     </p>
                     <button className="btn-ghost py-1 text-xs" onClick={reset} type="button">
-                        Import another
+                        {t('telegramImport.importAnother')}
                     </button>
                 </div>
             ) : null}

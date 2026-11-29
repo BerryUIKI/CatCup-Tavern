@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { galleryImageUrl } from '../lib/api';
 import { isTopFocusLayer, pushFocusLayer, trapTab } from '../lib/focus';
+import { useI18n } from '../i18n/I18nProvider';
 
 export interface LightboxImage {
     url: string;
@@ -12,6 +13,7 @@ export interface LightboxImage {
 
 /** A full-screen image preview for chat media and gallery thumbnails. */
 export function ImageLightbox({ image, onClose }: { image: LightboxImage | null; onClose: () => void }) {
+    const { t } = useI18n();
     const panelRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
     const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -76,14 +78,14 @@ export function ImageLightbox({ image, onClose }: { image: LightboxImage | null;
                 className="absolute inset-0 h-full w-full cursor-default"
                 onClick={onClose}
                 tabIndex={-1}
-                aria-label="Close image"
+                aria-label={t('viewer.closeImage')}
             />
             <button
                 ref={closeRef}
                 type="button"
                 className="icon-btn absolute right-4 top-4 z-20 text-parchment"
                 onClick={onClose}
-                aria-label="Close image"
+                aria-label={t('viewer.closeImage')}
             >
                 <X size={20} />
             </button>

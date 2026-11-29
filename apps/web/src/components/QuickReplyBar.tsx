@@ -5,6 +5,7 @@ import { useExecuteQuickReply, useQuickReplies, useSettings } from '../hooks/dat
 import type { QuickReplyChatRef } from '../lib/api';
 import { useAppStore } from '../store/app';
 import { Spinner } from './Spinner';
+import { useI18n } from '../i18n/I18nProvider';
 
 type InputAction = Extract<QuickReplyAction, { type: 'input' }>;
 type GenerateAction = Extract<QuickReplyAction, { type: 'generate' }>;
@@ -74,6 +75,7 @@ function groupStyle(set: QuickReplySetView) {
  * the returned input/generation directives.
  */
 export function QuickReplyBar({ target, metadata, disabled, onInput, onGenerate }: QuickReplyBarProps) {
+    const { t } = useI18n();
     const settings = useSettings().data;
     const setsQuery = useQuickReplies();
     const execute = useExecuteQuickReply();
@@ -135,7 +137,7 @@ export function QuickReplyBar({ target, metadata, disabled, onInput, onGenerate 
 
     return (
         <div className="shrink-0 bg-ink/70 px-3 pt-2 md:px-6">
-            <section className="mx-auto flex w-full max-w-4xl flex-wrap items-start gap-1.5" aria-label="Quick replies">
+            <section className="mx-auto flex w-full max-w-4xl flex-wrap items-start gap-1.5" aria-label={t('shared.quickReplies')}>
                 {activeSets.map(({ set, items }) => (
                     <div
                         key={set.id}

@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { cn } from '../lib/cn';
+import { useI18n } from '../i18n/I18nProvider';
 
 /**
  * The rows an alias run produced, before any of them is written.
@@ -59,6 +60,7 @@ function Row({
     onToggle: () => void;
     onDrop: (alias: string) => void;
 }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const kept = keptOf(row).length;
 
@@ -112,7 +114,7 @@ function Row({
 
                     {row.existing.length > 0 ? (
                         <div>
-                            <p className="label-text mb-0">Already there</p>
+                            <p className="label-text mb-0">{t('shared.alreadyThere')}</p>
                             <ul className="mt-1 flex flex-wrap gap-1.5">
                                 {row.existing.map((alias) => (
                                     <li
@@ -128,7 +130,7 @@ function Row({
 
                     {row.proposed.length > 0 ? (
                         <div>
-                            <p className="label-text mb-0">Proposed</p>
+                            <p className="label-text mb-0">{t('shared.proposed')}</p>
                             <ul className="mt-1 flex flex-wrap gap-1.5">
                                 {row.proposed.map((alias) => {
                                     const gone = row.dropped.has(alias);
@@ -153,7 +155,7 @@ function Row({
                                 })}
                             </ul>
                             <p className="field-hint">
-                                Click a name to drop it. Unticking the row keeps the old list only.
+                                {t('aliases.dropHint')}
                             </p>
                         </div>
                     ) : null}
@@ -178,6 +180,7 @@ export function AliasReview({
     rows: AliasReviewRow[];
     onChange: (next: AliasReviewRow[]) => void;
 }) {
+    const { t } = useI18n();
     const [onlyKept, setOnlyKept] = useState(false);
 
     const shown = useMemo(() => (onlyKept ? rows.filter((row) => row.accepted) : rows), [rows, onlyKept]);
@@ -198,10 +201,10 @@ export function AliasReview({
                 <div className="flex items-center gap-1">
                     <button className="btn-ghost py-1.5 text-xs" onClick={() => setAll(true)} type="button">
                         <Check className="size-3.5" />
-                        Keep all
+                        {t('aliases.keepAll')}
                     </button>
                     <button className="btn-ghost py-1.5 text-xs" onClick={() => setAll(false)} type="button">
-                        Keep none
+                        {t('aliases.keepNone')}
                     </button>
                     <label className="flex items-center gap-1.5 text-footnote text-muted">
                         <input
@@ -210,14 +213,14 @@ export function AliasReview({
                             onChange={(event) => setOnlyKept(event.target.checked)}
                             type="checkbox"
                         />
-                        Kept only
+                        {t('aliases.keptOnly')}
                     </label>
                 </div>
             </div>
 
             {rows.length === 0 ? (
                 <p className="rounded-xl border border-line-soft bg-surface/40 px-4 py-6 text-center text-sm text-muted">
-                    The run finished without a usable answer for any entry.
+                    {t('aliases.noAnswer')}
                 </p>
             ) : null}
 
