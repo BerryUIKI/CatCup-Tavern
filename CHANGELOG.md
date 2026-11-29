@@ -1,8 +1,15 @@
 # Changelog
 
-All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate.
+All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling.
 
-## Unreleased
+## 0.6.0 — 2026-11-30
+
+A game can be installed as a package and played, and a model can change it. This is the first release of
+game mode: a `.catcup` whose manifest says `catcup.game` installs after every file and media id it names
+has been verified, a run is a folder under the profile with a namespaced state and full-copy
+checkpoints, the Games tab draws the pack's own views and completes its tasks, a conversation can be
+bound to a run from the conversation itself, and a model changes the state through a sentinel block
+with no tool calling anywhere in the path. A game is a file a person installs and carries no code.
 
 ### Added
 

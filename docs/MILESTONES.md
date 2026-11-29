@@ -1,6 +1,6 @@
 # Milestones
 
-> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.5.1` on 2026-11-29; `0.5.1` begins M5's i18n work with a Chinese interface chosen per profile and the first surfaces translated; `0.5.0` adds the appearance and skin system, a `.catcup` container discriminated by its manifest, blank character creation (M6 slice 1) and the first two cuts of the stage C interface work; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and is not started; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
+> Current status: **M0, M1, M2, M2.5 and M4's shell are complete**, most recently released as `0.6.0` on 2026-11-30; `0.6.0` is M6's first release — a `.catcup.game` pack installs after every reference it makes is verified, a save holds a namespaced state with checkpoints, the Games tab draws the pack's own views, a chat can be bound to a run from the chat itself, and a model changes state through a sentinel block with no tool calling; `0.5.1` begins M5's i18n work with a Chinese interface chosen per profile and the first surfaces translated; `0.5.0` adds the appearance and skin system, a `.catcup` container discriminated by its manifest, blank character creation (M6 slice 1) and the first two cuts of the stage C interface work; M6 (game mode) was scoped 2026-11-24 as RFC 0005 and RFC 0006 and its first six slices plus media have landed; `0.2.0` was the first early-access release, `0.2.1` a compatibility patch, `0.3.0` the M2 feature release, `0.3.1` profiles and book distillation, `0.3.2` request protocols and the styled controls, and `0.4.0` channels and guidance (M2.5). M4's remaining acceptance criteria are open; M3 and M5 are planned.
 >
 > This document is the source of truth for scope, sequencing and acceptance criteria. If a roadmap table elsewhere disagrees with this file, this file wins.
 
@@ -28,13 +28,14 @@ timeline
         2026-11-26 : M2.5 - director, Telegram channel, aliases, lexical retrieval, 0.4.0
         2026-11-29 : 0.5.0 - appearance and skins, the .catcup container, blank card creation
                    : 0.5.1 - a Chinese interface, chosen per profile
+        2026-11-30 : 0.6.0 - game mode: packs, saves, views, tasks and the action block
     section In progress
         M5 : i18n landed for the first surfaces; mobile, accessibility, UX stages C-E
+        M6 : rollback, writing, pack authoring and the developer panel
     section Planned
         M3 : STscript, full Quick Replies, getContext and the extension sandbox
         M4 : Authenticode signing; macOS and Linux releases
         M5 : mobile, i18n, accessibility audit, performance, v1.0
-        M6 : game mode, the declarative plugin host, workspaces
 ```
 
 ## Definition of done
@@ -126,7 +127,7 @@ Released after the MVP, before M2:
 | **M3**    | Scripting and extension compatibility: STscript, Quick Replies, getContext | Planned     | M1, M2     |
 | **M4**    | Desktop: signing, auto-updater, file associations, macOS/Linux             | In progress | M0, M1     |
 | **M5**    | Polish and release: mobile, i18n, accessibility, performance, CI, v1.0     | In progress | M0–M4      |
-| **M6**    | Game mode: three modes, a declarative plugin host, workspaces              | Planned     | M1, M2     |
+| **M6**    | Game mode: three modes, a declarative plugin host, workspaces              | In progress | M1, M2     |
 
 ## M0 — Runnable foundation (Complete)
 
