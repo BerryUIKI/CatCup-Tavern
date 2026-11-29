@@ -231,3 +231,81 @@ describe('deleting a save', () => {
         expect(packs.packs.map((pack) => pack.id)).toContain('sample-tavern-lessons');
     });
 });
+
+describe('running a task', () => {
+    let saveId: string;
+
+    beforeAll(async () => {
+        const created = await call('POST', '/api/games', { packId: 'sample-tavern-lessons', name: 'Tasks' });
+        saveId = (created.json() as { save: { id: string } }).save.id;
+    });
+
+    const url = (taskId: string, action: 'complete' | 'dismiss' = 'complete') =>
+        `/api/games/${encodeURIComponent(saveId)}/tasks/${encodeURIComponent(taskId)}/${action}`;
+
+    it('completes an instant task and records it', async () => {
+        const response = await call('POST', url('posture-read'));
+        expect(response.statusCode).toBe(200);
+        const body = response.json() as { state: Record<string, unknown>; checkpoint: { kind: string } };
+        expect(body.state['tl.completed']).toEqual(['posture-read']);
+        expect(body.state['tl.notes']).toEqual(['posture']);
+        // A completion checkpoints itself, so the run has something to return to.
+        expect(body.checkpoint.kind).toBe('auto');
+
+        const listed = (await call('GET', `/api/games/${encodeURIComponent(saveId)}/saves`)).json() as {
+            checkpoints: Array<{ reason?: string; label?: string; state: Record<string, unknown> }>;
+        };
+        const checkpoint = listed.checkpoints.at(-1);
+        expect(checkpoint?.reason).toBe('task-completed');
+        expect(checkpoint?.label).toBe('Read the posture note');
+        expect(checkpoint?.state['tl.completed']).toEqual(['posture-read']);
+    });
+
+    it('refuses a task twice, and says it is already done', async () => {
+        const response = await call('POST', url('posture-read'));
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('already done');
+    });
+
+    it('refuses a duration task that has not run long enough', async () => {
+        const response = await call('POST', url('posture-still-30'), { elapsedSeconds: 5 });
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('30 seconds');
+
+        const done = await call('POST', url('posture-still-30'), { elapsedSeconds: 30 });
+        expect(done.statusCode).toBe(200);
+        const body = done.json() as { state: Record<string, unknown> };
+        expect(body.state['tl.credits']).toBe(3);
+        expect(body.state['tl.streak']).toBe(1);
+    });
+
+    it('refuses a task in a subject that is still locked', async () => {
+        // Patience requires posture-still-30, which the case above completed —
+        // so a fresh save is what makes this a lock rather than a pass.
+        const fresh = await call('POST', '/api/games', { packId: 'sample-tavern-lessons', name: 'Locked' });
+        const freshId = (fresh.json() as { save: { id: string } }).save.id;
+        const response = await call('POST', `/api/games/${encodeURIComponent(freshId)}/tasks/patience-minute/complete`);
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('Patience');
+    });
+
+    it('dismisses a task, applying its cost and recording nothing as done', async () => {
+        const fresh = await call('POST', '/api/games', { packId: 'sample-tavern-lessons', name: 'Dismissal' });
+        const freshId = (fresh.json() as { save: { id: string } }).save.id;
+        // Posture's dismissal sets the streak to zero; give it one first.
+        await call('POST', `/api/games/${encodeURIComponent(freshId)}/state`, {
+            effects: [{ kind: 'state', key: 'streak', op: 'set', value: 4 }],
+        });
+
+        const response = await call('POST', `/api/games/${encodeURIComponent(freshId)}/tasks/posture-still-30/dismiss`);
+        expect(response.statusCode).toBe(200);
+        const body = response.json() as { state: Record<string, unknown> };
+        expect(body.state['tl.streak']).toBe(0);
+        expect(body.state['tl.completed']).toEqual([]);
+    });
+
+    it('refuses a task the pack does not have', async () => {
+        const response = await call('POST', url('nowhere'));
+        expect(response.statusCode).toBe(404);
+    });
+});

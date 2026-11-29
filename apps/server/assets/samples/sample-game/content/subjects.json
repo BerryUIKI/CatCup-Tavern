@@ -29,7 +29,7 @@
                     "kind": "instant",
                     "label": "Read the posture note",
                     "prompt": "A silent body says more than a raised voice. Read it once, aloud or not.",
-                    "onComplete": [{ "kind": "state", "key": "notes", "op": "append", "value": "posture" }]
+                    "onComplete": [{ "kind": "list", "key": "notes", "op": "append", "value": "posture" }]
                 },
                 {
                     "id": "posture-sequence",

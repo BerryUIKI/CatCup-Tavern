@@ -2,9 +2,18 @@ import { type GameEffect, type GameEntity, gameEffectSchema, gameViewsOf } from 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { applyEffects, EffectRejectedError } from '../game/state.js';
+import {
+    applyCompletion,
+    applyDismissal,
+    completedTasks,
+    durationRefusal,
+    indexTasks,
+    taskRefusal,
+} from '../game/tasks.js';
 import { badRequest, notFound } from '../http/errors.js';
 import { getPack } from '../storage/gamePacks.js';
 import {
+    commitState,
     createSave,
     getSave,
     listCheckpoints,
@@ -20,6 +29,31 @@ import {
 
 const idParams = z.object({ id: z.string().min(1).max(160) });
 const checkpointParams = z.object({ id: z.string().min(1).max(160), saveId: z.string().min(1).max(160) });
+const taskParams = z.object({
+    id: z.string().min(1).max(160),
+    taskId: z.string().min(1).max(160),
+});
+
+/**
+ * The task a request names, checked against the save it names.
+ *
+ * Every task route starts here, and each failure has its own message because
+ * they mean different things to a person: a save that is gone, a task the pack
+ * does not have, a task that is not unlocked yet, and a task already done.
+ */
+async function resolveTask(id: string, taskId: string) {
+    const current = await readSaveState(id);
+    if (!current) {
+        throw notFound('Save not found');
+    }
+    const index = indexTasks(current.pack.content.flatMap((file) => file.body.entities));
+    const found = index.get(taskId);
+    if (!found) {
+        throw notFound('That task is not in this game');
+    }
+    const completed = completedTasks(current.state, current.pack.namespace, current.pack.state);
+    return { current, found, completed };
+}
 
 /**
  * Saves of an installed pack.
@@ -163,6 +197,86 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             throw notFound('Save not found');
         }
         return { checkpoints: await listCheckpoints(id) };
+    });
+
+    /**
+     * Complete a task.
+     *
+     * The record and the reward are one write, and the checkpoint is taken
+     * with it, so a person who does something and closes the tab comes back to
+     * a save that has it. `elapsedSeconds` is what the browser's timer counted;
+     * the server enforces the task's own floor.
+     */
+    app.post('/api/games/:id/tasks/:taskId/complete', async (request) => {
+        const { id, taskId } = taskParams.parse(request.params);
+        const body = z.object({ elapsedSeconds: z.number().min(0).max(86400).optional() }).parse(request.body ?? {});
+        const { current, found, completed } = await resolveTask(id, taskId);
+
+        const hasCompletionSet = Object.hasOwn(current.pack.state, 'completed');
+        const refusal = taskRefusal(found, completed, hasCompletionSet);
+        if (refusal) {
+            throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
+        }
+        const timing = durationRefusal(found.task, body.elapsedSeconds);
+        if (timing) {
+            throw badRequest(timing, 'GAME_TASK_TOO_SOON');
+        }
+
+        const applied = applyCompletion({
+            state: current.state,
+            declarations: current.pack.state,
+            namespace: current.pack.namespace,
+            task: found.task,
+        });
+        if ('refusal' in applied) {
+            throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
+        }
+
+        const checkpoint = await commitState(id, applied.result.state, {
+            reason: 'task-completed',
+            label: found.task.label,
+        });
+        return {
+            state: applied.result.state,
+            changes: applied.result.changes,
+            directives: applied.result.directives,
+            picks: applied.result.picks,
+            checkpoint,
+        };
+    });
+
+    /**
+     * Dismiss a task.
+     *
+     * Recorded as dismissed, not completed: its cost applies, it is not added to
+     * the completion set, and it can be done later — a dismissal is "not now",
+     * not "never again".
+     */
+    app.post('/api/games/:id/tasks/:taskId/dismiss', async (request) => {
+        const { id, taskId } = taskParams.parse(request.params);
+        const { current, found } = await resolveTask(id, taskId);
+
+        const applied = applyDismissal({
+            state: current.state,
+            declarations: current.pack.state,
+            namespace: current.pack.namespace,
+            task: found.task,
+        });
+        if ('refusal' in applied) {
+            throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
+        }
+
+        const checkpoint = await commitState(id, applied.result.state, {
+            reason: 'task-dismissed',
+            label: found.task.label,
+        });
+        return {
+            state: applied.result.state,
+            changes: applied.result.changes,
+            directives: applied.result.directives,
+            picks: applied.result.picks,
+            checkpoint,
+        };
     });
 
     /** A manual checkpoint of what is on disk right now. */

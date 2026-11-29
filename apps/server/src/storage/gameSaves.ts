@@ -232,6 +232,38 @@ function checkpointFileName(index: number, checkpoint: GameCheckpoint): string {
 }
 
 /**
+ * Apply one state write and, when it changed anything, checkpoint it.
+ *
+ * The two happen under the save's lock, in that order, so a checkpoint is
+ * always a state that was actually written and two concurrent writers cannot
+ * interleave a write with the wrong checkpoint. `reason` names why the
+ * checkpoint exists, so a person scrolling the saves list reads their run in
+ * the order it happened rather than a wall of timestamps.
+ */
+export async function commitState(
+    id: string,
+    state: StoredState,
+    options: {
+        reason: GameCheckpointReason;
+        label?: string;
+        anchor?: { chatId: string; messageIndex: number };
+        /** Skip the checkpoint for a write nobody would want to return to. */
+        checkpoint?: boolean;
+    },
+): Promise<GameCheckpoint | null> {
+    await writeSaveState(id, state);
+    if (options.checkpoint === false) {
+        return null;
+    }
+    return writeCheckpoint(id, state, {
+        kind: 'auto',
+        reason: options.reason,
+        ...(options.label ? { label: options.label } : {}),
+        ...(options.anchor ? { anchor: options.anchor } : {}),
+    });
+}
+
+/**
  * Write a checkpoint and evict what the ring no longer keeps.
  *
  * Automatic checkpoints keep the newest `autoSaveLimit`; a manual one is never
