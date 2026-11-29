@@ -3,6 +3,8 @@ import { Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { useCreateCharacter } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Modal } from './Modal';
 import { Spinner } from './Spinner';
@@ -32,6 +34,8 @@ export function NewCharacterDialog({ open, onClose, onCreated }: NewCharacterDia
     const [scope, setScope] = useState<ItemScope>('profile');
     const create = useCreateCharacter();
     const pushToast = useAppStore((state) => state.pushToast);
+    const pushErrorToast = useErrorToast();
+    const { t } = useI18n();
     const nameRef = useRef<HTMLInputElement>(null);
 
     // Focus the name box when the dialog appears. Everything else about the
@@ -57,20 +61,20 @@ export function NewCharacterDialog({ open, onClose, onCreated }: NewCharacterDia
 
         try {
             const result = await create.mutateAsync({ body, scope });
-            pushToast(`Created "${result.character.name}".`, 'success');
+            pushToast(t('newCharacter.created', { name: result.character.name }), 'success');
             onCreated(result.character.id);
             onClose();
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not create the character.', 'error');
+            pushErrorToast('newCharacter.createFailed', error);
         }
     };
 
     return (
-        <Modal open={open} onClose={onClose} title="New character" widthClassName="max-w-lg">
+        <Modal open={open} onClose={onClose} title={t('newCharacter.title')} widthClassName="max-w-lg">
             <div className="space-y-5 p-5">
                 <div>
                     <label className="label-text" htmlFor="new-character-name">
-                        Name
+                        {t('newCharacter.name')}
                     </label>
                     <input
                         ref={nameRef}
@@ -84,34 +88,39 @@ export function NewCharacterDialog({ open, onClose, onCreated }: NewCharacterDia
                                 void handleCreate();
                             }
                         }}
-                        placeholder="Who are they?"
+                        placeholder={t('newCharacter.namePlaceholder')}
                         maxLength={200}
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        A name already in use gets a number beside it rather than replacing that character.
+                        {t('newCharacter.nameHint')}
                     </p>
                 </div>
 
                 <div>
                     <label className="label-text" htmlFor="new-character-greeting">
-                        First message <span className="font-normal text-muted">(optional)</span>
+                        {t('newCharacter.firstMessage')}{' '}
+                        <span className="font-normal text-muted">{t('newCharacter.optional')}</span>
                     </label>
                     <textarea
                         id="new-character-greeting"
                         className="input-shell min-h-24 resize-y"
                         value={firstMes}
                         onChange={(event) => setFirstMes(event.target.value)}
-                        placeholder="What they say when a chat begins. You can write this later."
+                        placeholder={t('newCharacter.firstMessagePlaceholder')}
                     />
                 </div>
 
                 <div>
-                    <span className="label-text">Save to</span>
+                    <span className="label-text">{t('newCharacter.saveTo')}</span>
                     <div className="mt-1 flex gap-2">
                         {(
                             [
-                                { value: 'profile', label: 'This profile', hint: 'Only this profile sees it.' },
-                                { value: 'shared', label: 'Shared', hint: 'Every profile sees it.' },
+                                {
+                                    value: 'profile',
+                                    label: t('newCharacter.thisProfile'),
+                                    hint: t('newCharacter.thisProfileHint'),
+                                },
+                                { value: 'shared', label: t('newCharacter.shared'), hint: t('newCharacter.sharedHint') },
                             ] as const
                         ).map((option) => (
                             <button
@@ -134,13 +143,12 @@ export function NewCharacterDialog({ open, onClose, onCreated }: NewCharacterDia
 
                 <p className="flex items-start gap-2 rounded-xl border border-line-soft bg-ink-soft/60 px-3 py-2 text-footnote leading-relaxed text-muted">
                     <Sparkles size={14} className="mt-0.5 shrink-0 text-amber" aria-hidden="true" />
-                    The card opens in the editor as soon as it exists, with a placeholder portrait you can replace
-                    later.
+                    {t('newCharacter.editorNote')}
                 </p>
 
                 <div className="flex items-center justify-end gap-2 border-t border-line-soft pt-4">
                     <button type="button" className="btn-ghost" onClick={onClose}>
-                        Cancel
+                        {t('common.cancel')}
                     </button>
                     <button
                         type="button"
@@ -149,7 +157,7 @@ export function NewCharacterDialog({ open, onClose, onCreated }: NewCharacterDia
                         disabled={!canSave}
                     >
                         {create.isPending ? <Spinner size={15} /> : null}
-                        Create character
+                        {t('newCharacter.create')}
                     </button>
                 </div>
             </div>

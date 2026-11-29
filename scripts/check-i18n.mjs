@@ -39,51 +39,31 @@ const SRC = join(ROOT, 'apps', 'web', 'src');
  * Only ever shortened. A file taken off this list that gains an English string
  * later fails again, which is the point.
  */
-const PENDING = new Set([
-    'apps/web/src/components/AboutTab.tsx',
-    'apps/web/src/components/AliasChips.tsx',
-    'apps/web/src/components/AliasGenerateDialog.tsx',
-    'apps/web/src/components/AliasReview.tsx',
+export const PENDING = new Set([
     'apps/web/src/components/AppearanceSettings.tsx',
     'apps/web/src/components/BookDistillDialog.tsx',
     'apps/web/src/components/CharacterEditor.tsx',
     'apps/web/src/components/CharacterLibrary.tsx',
     'apps/web/src/components/ChatView.tsx',
-    'apps/web/src/components/Combobox.tsx',
-    'apps/web/src/components/Composer.tsx',
     'apps/web/src/components/ContextInspector.tsx',
     'apps/web/src/components/DirectorPanel.tsx',
     'apps/web/src/components/DistillReview.tsx',
-    'apps/web/src/components/GalleryDialog.tsx',
     'apps/web/src/components/GroupChatView.tsx',
     'apps/web/src/components/GroupEditor.tsx',
-    'apps/web/src/components/ImageGalleryDialog.tsx',
     'apps/web/src/components/ImageGenerationDialog.tsx',
-    'apps/web/src/components/ImageLightbox.tsx',
     'apps/web/src/components/ImageSettings.tsx',
     'apps/web/src/components/ImSettings.tsx',
     'apps/web/src/components/ImportFromInstall.tsx',
-    'apps/web/src/components/MainApp.tsx',
-    'apps/web/src/components/MemoryDialog.tsx',
     'apps/web/src/components/MemorySettings.tsx',
     'apps/web/src/components/MessageBubble.tsx',
-    'apps/web/src/components/Modal.tsx',
-    'apps/web/src/components/NewCharacterDialog.tsx',
     'apps/web/src/components/PersonaSettings.tsx',
     'apps/web/src/components/PortraitDialog.tsx',
     'apps/web/src/components/ProfileSettings.tsx',
-    'apps/web/src/components/PromptOrderEditor.tsx',
     'apps/web/src/components/ProviderSettings.tsx',
-    'apps/web/src/components/QuickReplyBar.tsx',
     'apps/web/src/components/QuickReplySettings.tsx',
     'apps/web/src/components/RegexSettings.tsx',
-    'apps/web/src/components/RenameChatDialog.tsx',
-    'apps/web/src/components/RetrievalSettings.tsx',
-    'apps/web/src/components/ScopeFilter.tsx',
     'apps/web/src/components/SettingsDialog.tsx',
-    'apps/web/src/components/SharedBadge.tsx',
     'apps/web/src/components/SkinEditor.tsx',
-    'apps/web/src/components/TelegramImport.tsx',
     'apps/web/src/components/TtsSettings.tsx',
     'apps/web/src/components/WorldInfoEditor.tsx',
 ]);
@@ -141,17 +121,19 @@ function looksEnglish(value) {
     if (!/[A-Za-z]{2}/.test(text)) {
         return false;
     }
-    // A bare identifier, constant or path — `data/worlds`, `Temperature` as a
-    // field name — is one word and no punctuation. Everything a person reads as
-    // a sentence has a space or a full stop in it, and a label that is a single
-    // word is exempt on purpose: it is usually a key, a variable or a proper
-    // noun, and the cost of missing one is a review comment rather than a
-    // regression. The count this prints is therefore a floor, not a total.
-    return /\s/.test(text) || /[^A-Za-z0-9_\-./]/.test(text);
+    // A bare identifier, constant or path — `data/worlds`, a model id, a file
+    // name — is lowercase, has no spaces and is not a sentence. Those are not
+    // translated. Everything else is: a single capitalised word (`Retry`,
+    // `Temperature`) is a label a person reads and belongs in the deck just as
+    // much as a sentence does.
+    if (!/\s/.test(text) && !/[^A-Za-z0-9_\-./]/.test(text)) {
+        return /[A-Z]/.test(text);
+    }
+    return true;
 }
 
 /** The English-looking strings in one file, with their line numbers. */
-function scan(source) {
+export function scan(source) {
     const hits = [];
 
     source.split('\n').forEach((line, index) => {
@@ -167,64 +149,94 @@ function scan(source) {
             }
         }
 
-        // JSX text: `>` … `<` with no braces or tags between, on the same line.
-        for (const match of line.matchAll(/>([^<>{}]+)</g)) {
-            const value = match[1].trim();
-            if (looksEnglish(value)) {
-                hits.push({ line: index + 1, text: value });
-            }
-        }
     });
 
-    return hits;
+    // JSX text nodes. These are matched across the whole file rather than line
+    // by line, because text is usually written on its own line inside its tag:
+    //
+    //     <p>
+    //         No characters yet.
+    //     </p>
+    //
+    // A line-based rule sees `>` at the end of one line and `<` at the start of
+    // another and finds nothing — which is why the first version of this check
+    // under-counted every paragraph in the app. `(?<!=)` skips an arrow's `=>`,
+    // and a capture holding braces is an expression, not text.
+    for (const match of source.matchAll(/(?<!=)>([^<>{}]+)</g)) {
+        const text = match[1].trim();
+        if (!text) {
+            continue;
+        }
+        // A JSX text node never begins with an operator or ends with one; this
+        // drops the type annotations and comparisons a `.tsx` file also holds.
+        if (/^[=:|&]/.test(text) || /[=:|&]$/.test(text)) {
+            continue;
+        }
+        // A capture holding a backtick is a template literal or a sentence that
+        // quotes code — `` `${name}` with a ` `` is prose about code, not a text
+        // node — and a capture holding a brace is an expression.
+        if (text.includes('`') || !looksEnglish(text)) {
+            continue;
+        }
+        const line = source.slice(0, match.index).split('\n').length;
+        hits.push({ line, text });
+    }
+
+    return hits.sort((left, right) => left.line - right.line);
 }
 
+// Imported by `scripts/i18n-queue.mjs`, which needs the same rules; only run
+// the gate when this file is the entry point.
+const invokedDirectly = Boolean(process.argv[1]?.endsWith('check-i18n.mjs'));
 const listAll = process.argv.includes('--list');
 const files = walk(SRC).map((full) => ({ full, path: relative(ROOT, full).split(sep).join('/') }));
 
-let pendingStrings = 0;
-let pendingFiles = 0;
-let failures = 0;
-let cleared = 0;
+if (invokedDirectly) {
+    let pendingStrings = 0;
+    let pendingFiles = 0;
+    let failures = 0;
+    let cleared = 0;
 
-for (const file of files) {
-    const hits = scan(readFileSync(file.full, 'utf8'));
-    if (PENDING.has(file.path)) {
-        if (hits.length > 0) {
-            pendingFiles += 1;
-            pendingStrings += hits.length;
-            if (listAll) {
-                console.log(`${file.path} (pending, ${hits.length})`);
-                for (const hit of hits) {
-                    console.log(`  ${String(hit.line).padStart(5)}  ${hit.text}`);
+    for (const file of files) {
+        const hits = scan(readFileSync(file.full, 'utf8'));
+        if (PENDING.has(file.path)) {
+            if (hits.length > 0) {
+                pendingFiles += 1;
+                pendingStrings += hits.length;
+                if (listAll) {
+                    console.log(`${file.path} (pending, ${hits.length})`);
+                    for (const hit of hits) {
+                        console.log(`  ${String(hit.line).padStart(5)}  ${hit.text}`);
+                    }
                 }
+            } else if (listAll) {
+                console.log(`${file.path} is on PENDING but has no English left — remove it from the list.`);
             }
-        } else if (listAll) {
-            console.log(`${file.path} is on PENDING but has no English left — remove it from the list.`);
+            continue;
         }
-        continue;
+        if (hits.length === 0) {
+            cleared += 1;
+            continue;
+        }
+        failures += hits.length;
+        console.error(`${file.path}: user-facing English outside the message deck`);
+        for (const hit of hits) {
+            console.error(`  ${String(hit.line).padStart(5)}  ${hit.text}`);
+        }
+        console.error('');
     }
-    if (hits.length === 0) {
-        cleared += 1;
-        continue;
-    }
-    failures += hits.length;
-    console.error(`${file.path}: user-facing English outside the message deck`);
-    for (const hit of hits) {
-        console.error(`  ${String(hit.line).padStart(5)}  ${hit.text}`);
-    }
-    console.error('');
-}
 
-if (failures > 0) {
-    console.error(
-        `\n${failures} string${failures === 1 ? '' : 's'} are not in the message deck.\n` +
-            'Move them into apps/web/src/i18n/en.ts and zh-CN.ts — see docs/DEVELOPMENT.md#interface-strings.',
+    if (failures > 0) {
+        console.error(
+            `\n${failures} string${failures === 1 ? '' : 's'} are not in the message deck.\n` +
+                'Move them into apps/web/src/i18n/en.ts and zh-CN.ts — see docs/DEVELOPMENT.md#interface-strings.',
+        );
+        process.exit(1);
+    }
+
+    console.log(
+        `i18n: ${cleared} files free of English literals, ${pendingFiles} still pending with ` +
+            `${pendingStrings} strings.`,
     );
-    process.exit(1);
-}
 
-console.log(
-    `i18n: ${cleared} files free of English literals, ${pendingFiles} still pending with ` +
-        `${pendingStrings} strings.`,
-);
+}

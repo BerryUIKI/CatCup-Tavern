@@ -9,6 +9,7 @@ import { confirm } from '../store/confirm';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
 import { Modal } from './Modal';
 import { Spinner } from './Spinner';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface ImageGalleryDialogProps {
     open: boolean;
@@ -26,6 +27,7 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
     const attachImage = useAttachImage(target);
     const deleteImage = useDeleteImage(target);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
     const [pendingFile, setPendingFile] = useState<string | null>(null);
 
@@ -38,12 +40,12 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                 ...scope,
                 chatId: target.chatId,
                 file: image.file,
-                prompt: image.prompt || 'Generated image',
+                prompt: image.prompt || t('gallery.generatedImage'),
             });
-            pushToast('The image was added to the chat.', 'success');
+            pushToast(t('gallery.added'), 'success');
             onClose();
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not add the image to the chat.'), 'error');
+            pushToast(errorMessage(error, t('gallery.addFailed')), 'error');
         } finally {
             setPendingFile(null);
         }
@@ -51,10 +53,10 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
 
     const handleDelete = async (image: GeneratedImage) => {
         const confirmed = await confirm({
-            title: 'Delete this image?',
+            title: t('gallery.deleteTitle'),
             description:
-                'It is removed from the gallery. A message that already shows it keeps the reference and will render a gap.',
-            confirmLabel: 'Delete image',
+                t('gallery.deleteBody'),
+            confirmLabel: t('gallery.deleteImage'),
             tone: 'danger',
         });
         if (!confirmed) {
@@ -62,9 +64,9 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
         }
         try {
             await deleteImage.mutateAsync(image);
-            pushToast('Image deleted.', 'success');
+            pushToast(t('gallery.deleted'), 'success');
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not delete the image.'), 'error');
+            pushToast(errorMessage(error, t('gallery.deleteFailed')), 'error');
         }
     };
 
@@ -79,11 +81,11 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                     </div>
                 ) : gallery.isError ? (
                     <p className="text-sm text-danger">
-                        {errorMessage(gallery.error, 'The gallery could not be loaded.')}
+                        {errorMessage(gallery.error, t('gallery.loadFailed'))}
                     </p>
                 ) : images.length === 0 ? (
                     <p className="py-8 text-center text-sm text-muted">
-                        No images yet. Generate one from the chat header or a message.
+                        {t('gallery.empty')}
                     </p>
                 ) : (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -96,18 +98,18 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                                     type="button"
                                     className="block w-full"
                                     onClick={() => setLightbox({ url: image.url, title: image.prompt })}
-                                    aria-label={image.prompt || 'Open image'}
+                                    aria-label={image.prompt || t('gallery.openImage')}
                                 >
                                     <img
                                         src={galleryImageUrl(image.url)}
-                                        alt={image.prompt || 'Generated image'}
+                                        alt={image.prompt || t('gallery.generatedImage')}
                                         className="aspect-square w-full object-cover"
                                         loading="lazy"
                                     />
                                 </button>
                                 <figcaption className="space-y-2 p-2">
                                     <p className="line-clamp-2 min-h-8 text-footnote leading-snug text-muted">
-                                        {image.prompt || 'No prompt recorded'}
+                                        {image.prompt || t('gallery.noPrompt')}
                                     </p>
                                     <div className="flex items-center justify-end gap-1">
                                         <a
@@ -116,8 +118,8 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                                             download={image.file}
                                             target="_blank"
                                             rel="noreferrer"
-                                            title="Download"
-                                            aria-label="Download image"
+                                            title={t('gallery.download')}
+                                            aria-label={t('gallery.downloadImage')}
                                         >
                                             <Download size={13} />
                                         </a>
@@ -126,8 +128,8 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                                             className="icon-btn size-7"
                                             onClick={() => void handleAttach(image)}
                                             disabled={attachImage.isPending}
-                                            title="Insert into chat"
-                                            aria-label="Insert into chat"
+                                            title={t('gallery.insert')}
+                                            aria-label={t('gallery.insert')}
                                         >
                                             {pendingFile === image.file ? <Spinner size={13} /> : <Send size={13} />}
                                         </button>
@@ -136,8 +138,8 @@ export function ImageGalleryDialog({ open, onClose, target }: ImageGalleryDialog
                                             className="icon-btn size-7 hover:text-danger"
                                             onClick={() => void handleDelete(image)}
                                             disabled={deleteImage.isPending}
-                                            title="Delete"
-                                            aria-label="Delete image"
+                                            title={t('gallery.delete')}
+                                            aria-label={t('gallery.deleteImage')}
                                         >
                                             <Trash2 size={13} />
                                         </button>
