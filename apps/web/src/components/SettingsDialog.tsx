@@ -37,9 +37,11 @@ import {
     useWorlds,
 } from '../hooks/data';
 import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
 import type { SettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { type SettingsSectionId, useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { AboutTab } from './AboutTab';
@@ -168,7 +170,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         };
     }, []);
 
-    const { t } = useI18n();
+    const { t, tp } = useI18n();
+    const pushErrorToast = useErrorToast();
     const activeSection = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
     const ActiveSectionIcon = activeSection?.icon ?? Server;
     const generationDirty =
@@ -255,10 +258,10 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         }
         try {
             await updateSettings.mutateAsync({ generation: generationForm });
-            pushToast('Generation settings saved.', 'success');
+            pushToast(t('settingsPanels.generationSaved'), 'success');
             return true;
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save generation settings.', 'error');
+            pushErrorToast('settingsPanels.generationSaveFailed', error);
             return false;
         }
     };
@@ -444,15 +447,13 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
     const renderGenerationPanel = () => (
         <div className="space-y-5 p-5">
-            <p className="text-sm leading-relaxed text-muted">
-                Defaults for every chat. Per-character presets will layer on top of these later.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('settingsPanels.generationIntro')}</p>
 
             {generationForm ? (
                 <div className="grid gap-5 sm:grid-cols-2">
                     <SliderField
-                        label="Temperature"
-                        hint="Higher values are more creative and unpredictable."
+                        label={t('settingsPanels.temperature')}
+                        hint={t('settingsPanels.temperatureHint')}
                         min={0}
                         max={2}
                         step={0.05}
@@ -462,8 +463,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                         }
                     />
                     <SliderField
-                        label="Top P"
-                        hint="Limits sampling to the most likely tokens."
+                        label={t('settingsPanels.topP')}
+                        hint={t('settingsPanels.topPHint')}
                         min={0}
                         max={1}
                         step={0.01}
@@ -474,8 +475,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     />
                     <NumberField
                         id="max-tokens"
-                        label="Max tokens"
-                        hint="Upper bound for each reply."
+                        label={t('settingsPanels.maxTokens')}
+                        hint={t('settingsPanels.maxTokensHint')}
                         min={1}
                         max={200000}
                         value={generationForm.maxTokens}
@@ -485,8 +486,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     />
                     <NumberField
                         id="context-size"
-                        label="Context size"
-                        hint="Token budget used when trimming chat history."
+                        label={t('settingsPanels.contextSize')}
+                        hint={t('settingsPanels.contextSizeHint')}
                         min={512}
                         max={2000000}
                         value={generationForm.contextSize}
@@ -502,7 +503,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     <>
                         <span className="inline-flex items-center gap-1.5 text-xs text-amber">
                             <span className="size-1.5 rounded-full bg-amber" aria-hidden="true" />
-                            Unsaved changes
+                            {t('providerSettings.unsavedChanges')}
                         </span>
                         <button
                             type="button"
@@ -513,7 +514,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 }
                             }}
                         >
-                            Discard
+                            {t('providerSettings.discard')}
                         </button>
                     </>
                 ) : null}
@@ -524,7 +525,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     disabled={!generationDirty || updateSettings.isPending}
                 >
                     {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                    Save generation settings
+                    {t('settingsPanels.saveGeneration')}
                 </button>
             </div>
         </div>
@@ -532,30 +533,31 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
     const renderPromptsPanel = () => (
         <div className="space-y-5 p-5">
-            <p className="text-sm leading-relaxed text-muted">
-                An imported OpenAI preset supplies the prompt list, its order, the assembly formats and the sampling
-                parameters. With no preset selected, the built-in defaults are used.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('settingsPanels.promptsIntro')}</p>
 
             <div>
                 <Select<string>
                     id="active-preset"
-                    label="Active preset"
+                    label={t('settingsPanels.activePreset')}
                     value={settings?.activePresetId ?? ''}
                     disabled={updateSettings.isPending}
                     options={[
-                        { value: '', label: 'Built-in defaults' },
+                        { value: '', label: t('settingsPanels.builtInDefaults') },
                         ...presets.map((preset) => ({
                             value: preset.id,
-                            label: `${preset.id} (${preset.promptCount} prompts)${preset.scope === 'shared' ? ' — Shared' : ''}`,
+                            label: t('settingsPanels.presetOption', {
+                                id: preset.id,
+                                prompts: tp('presetPrompts', preset.promptCount),
+                                shared: preset.scope === 'shared' ? t('settingsPanels.presetSharedSuffix') : '',
+                            }),
                         })),
                     ]}
                     onChange={(id) => void handleSelectPreset(id || null)}
                 />
                 <p className="mt-1 text-xs text-parchment-dim">
                     {settings?.activePresetId
-                        ? `Active: ${settings.activePresetId}`
-                        : 'No preset selected. Preset files in data/presets take effect once activated.'}
+                        ? t('settingsPanels.activePresetLine', { id: settings.activePresetId })
+                        : t('settingsPanels.noPresetSelected')}
                 </p>
             </div>
 
@@ -603,7 +605,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     <>
                         <a className="btn-ghost" href={api.presets.exportUrl(settings.activePresetId)} download>
                             <Download size={15} />
-                            Export
+                            {t('settingsPanels.export')}
                         </a>
                         <button
                             type="button"
@@ -612,7 +614,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                             disabled={deletePreset.isPending}
                         >
                             {deletePreset.isPending ? <Spinner size={15} /> : <Trash2 size={15} />}
-                            Delete
+                            {t('common.delete')}
                         </button>
                     </>
                 ) : null}
@@ -633,8 +635,10 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
     const renderWorldInfoPanel = () => (
         <div className="space-y-5 p-5">
             <p className="text-sm leading-relaxed text-muted">
-                Books stored in <code className="text-parchment-dim">data/worlds</code>. Enabled books are scanned for
-                every chat; a character&apos;s own book, from its card, is added automatically.
+                <RichMessage
+                    message={t('settingsPanels.worldsIntro')}
+                    slots={{ folder: <code className="text-parchment-dim">data/worlds</code> }}
+                />
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -645,7 +649,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     disabled={importWorld.isPending}
                 >
                     {importWorld.isPending ? <Spinner size={15} /> : <Upload size={15} />}
-                    Import JSON
+                    {t('settingsPanels.importJson')}
                 </button>
                 <input
                     ref={worldFileRef}
@@ -665,7 +669,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             </div>
 
             {worlds.length === 0 ? (
-                <p className="text-sm text-muted">No books yet. Import a world info JSON file to get started.</p>
+                <p className="text-sm text-muted">{t('settingsPanels.noBooks')}</p>
             ) : (
                 <ul className="space-y-2">
                     {worlds.map((world) => (
@@ -682,20 +686,25 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 />
                                 <span className="truncate text-sm text-parchment">{world.id}</span>
                                 <ScopeMarks item={world} />
-                                <span className="shrink-0 text-xs text-muted">{world.entryCount} entries</span>
+                                <span className="shrink-0 text-xs text-muted">
+                                    {tp('worldEntries', world.entryCount)}
+                                </span>
                             </label>
                             <button
                                 type="button"
                                 className="icon-btn size-7"
                                 onClick={() => void handleShare('worlds', world, world.id)}
-                                title={
-                                    world.scope === 'shared' ? 'Take into this profile' : 'Reusable in every profile'
-                                }
-                                aria-label={
+                                title={t(
                                     world.scope === 'shared'
-                                        ? `Take ${world.id} into this profile`
-                                        : `Make ${world.id} reusable in every profile`
-                                }
+                                        ? 'shared.takeIntoThisProfile'
+                                        : 'shared.reusableInEveryProfile',
+                                )}
+                                aria-label={t(
+                                    world.scope === 'shared'
+                                        ? 'settingsPanels.takeIntoProfile'
+                                        : 'settingsPanels.makeReusable',
+                                    { name: world.id },
+                                )}
                             >
                                 <Globe size={14} />
                             </button>
@@ -703,8 +712,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 className="icon-btn size-7"
                                 href={api.worlds.exportUrl(world.id)}
                                 download
-                                title="Export"
-                                aria-label={`Export ${world.id}`}
+                                title={t('settingsPanels.export')}
+                                aria-label={t('settingsPanels.exportNamed', { name: world.id })}
                             >
                                 <Download size={14} />
                             </a>
@@ -712,8 +721,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 type="button"
                                 className="icon-btn size-7"
                                 onClick={() => setEditingBookId(world.id)}
-                                title="Edit entries"
-                                aria-label={`Edit ${world.id}`}
+                                title={t('settingsPanels.editEntries')}
+                                aria-label={t('settingsPanels.editNamed', { name: world.id })}
                             >
                                 <Pencil size={14} />
                             </button>
@@ -721,8 +730,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 type="button"
                                 className="icon-btn size-7 hover:text-danger"
                                 onClick={() => void handleDeleteWorld(world.id)}
-                                title="Delete"
-                                aria-label={`Delete ${world.id}`}
+                                title={t('common.delete')}
+                                aria-label={t('settingsPanels.deleteNamed', { name: world.id })}
                             >
                                 <Trash2 size={14} />
                             </button>
@@ -748,11 +757,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             return (
                 <div className="flex h-full items-center justify-center p-8">
                     <div className="max-w-md text-center">
-                        <p className="font-display text-lg text-parchment">Settings could not be loaded</p>
+                        <p className="font-display text-lg text-parchment">{t('settingsPanels.loadFailed')}</p>
                         <p className="mt-2 text-sm leading-relaxed text-muted">
                             {settingsQuery.error instanceof Error
                                 ? settingsQuery.error.message
-                                : 'The server did not return the settings.'}
+                                : t('settingsPanels.noSettingsReturned')}
                         </p>
                         <button
                             type="button"

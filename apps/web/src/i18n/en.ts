@@ -1104,6 +1104,41 @@ export const en = {
             ollama: 'POST /api/chat, streamed as NDJSON. A local Ollama server; usually no key.',
         },
     },
+    settingsPanels: {
+        generationSaved: 'Generation settings saved.',
+        generationSaveFailed: 'Could not save generation settings.',
+        generationIntro: 'Defaults for every chat. Per-character presets will layer on top of these later.',
+        temperature: 'Temperature',
+        temperatureHint: 'Higher values are more creative and unpredictable.',
+        topP: 'Top P',
+        topPHint: 'Limits sampling to the most likely tokens.',
+        maxTokens: 'Max tokens',
+        maxTokensHint: 'Upper bound for each reply.',
+        contextSize: 'Context size',
+        contextSizeHint: 'Token budget used when trimming chat history.',
+        saveGeneration: 'Save generation settings',
+        promptsIntro:
+            'An imported OpenAI preset supplies the prompt list, its order, the assembly formats and the sampling parameters. With no preset selected, the built-in defaults are used.',
+        activePreset: 'Active preset',
+        builtInDefaults: 'Built-in defaults',
+        presetOption: '{id} ({prompts}){shared}',
+        presetSharedSuffix: ' — Shared',
+        activePresetLine: 'Active: {id}',
+        noPresetSelected: 'No preset selected. Preset files in data/presets take effect once activated.',
+        export: 'Export',
+        exportNamed: 'Export {name}',
+        worldsIntro:
+            'Books stored in {folder}. Enabled books are scanned for every chat; a character’s own book, from its card, is added automatically.',
+        importJson: 'Import JSON',
+        noBooks: 'No books yet. Import a world info JSON file to get started.',
+        editEntries: 'Edit entries',
+        editNamed: 'Edit {name}',
+        deleteNamed: 'Delete {name}',
+        takeIntoProfile: 'Take {name} into this profile',
+        makeReusable: 'Make {name} reusable in every profile',
+        loadFailed: 'Settings could not be loaded',
+        noSettingsReturned: 'The server did not return the settings.',
+    },
 } as const;
 
 export const aboutText = {
@@ -1216,6 +1251,16 @@ export const enPlurals = {
     customHeaders: {
         one: '{count} custom header',
         other: '{count} custom headers',
+    },
+    /** `settingsPanels.presetOption`: how many prompts an imported preset carries. */
+    presetPrompts: {
+        one: '{count} prompt',
+        other: '{count} prompts',
+    },
+    /** A world info book's row: how many entries it holds. */
+    worldEntries: {
+        one: '{count} entry',
+        other: '{count} entries',
     },
 } as const;
 

@@ -48,7 +48,6 @@ export const PENDING = new Set([
     'apps/web/src/components/GroupEditor.tsx',
     'apps/web/src/components/QuickReplySettings.tsx',
     'apps/web/src/components/RegexSettings.tsx',
-    'apps/web/src/components/SettingsDialog.tsx',
     'apps/web/src/components/SkinEditor.tsx',
     'apps/web/src/components/TtsSettings.tsx',
     'apps/web/src/components/WorldInfoEditor.tsx',
