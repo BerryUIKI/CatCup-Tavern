@@ -46,7 +46,6 @@ export const PENDING = new Set([
     'apps/web/src/components/ChatView.tsx',
     'apps/web/src/components/GroupChatView.tsx',
     'apps/web/src/components/GroupEditor.tsx',
-    'apps/web/src/components/ImSettings.tsx',
     'apps/web/src/components/MemorySettings.tsx',
     'apps/web/src/components/MessageBubble.tsx',
     'apps/web/src/components/PersonaSettings.tsx',

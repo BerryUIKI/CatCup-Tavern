@@ -787,6 +787,34 @@ export const en = {
         contextMessages: 'Context messages',
         contextMessagesHint: 'How many recent messages are sent to the chat model when drafting.',
     },
+
+    imSettings: {
+        saved: 'Bot settings saved.',
+        saveFailed: 'Could not save the bot settings.',
+        tokenRemoved: 'Bot token removed.',
+        tokenRemoveFailed: 'Could not remove the token.',
+        heading: 'Talk to a character from Telegram',
+        intro: 'The bot polls Telegram directly — no public address, no webhook, nothing exposed to the network. Only the one user id below can reach it; every other message is ignored without a reply. Message text and replies {throughTelegram} when this is on.',
+        throughTelegram: 'do travel through Telegram',
+        securityPage: 'See the security page.',
+        ownerNote:
+            'The owner id is also where notifications go — a private chat with the bot, which works before you have ever messaged it. Leave it empty and there is nowhere to send them.',
+        token: 'Bot token',
+        tokenStored: 'A token is stored — type to replace it',
+        remove: 'Remove',
+        tokenHint: 'From @BotFather in Telegram. Stored on the server, never shown again.',
+        ownerId: 'Your Telegram user id',
+        ownerIdHint:
+            'The only account allowed to talk to the bot. Leave it empty to allow nobody — which is not the same as allowing everyone.',
+        receive: 'Receive messages',
+        receiveHint: 'Starts polling when saved, and again on the next start.',
+        notify: 'Tell me when a reply finishes',
+        notifyHint:
+            'Only for a reply you were not watching. Works with receiving off above — a notification needs the token, not the poll loop.',
+        polling: 'Polling now.',
+        notPolling: 'Not polling.',
+        connected: ' Connected to @{username}.',
+    },
 } as const;
 
 export const aboutText = {
