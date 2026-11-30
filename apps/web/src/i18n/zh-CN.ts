@@ -21,6 +21,10 @@ export const zhCNMessages: DeepMirror<Messages> = {
         use: '使用',
         dismissNotification: '关闭通知',
         close: '关闭',
+        save: '保存',
+        remove: '移除',
+        delete: '删除',
+        done: '完成',
     },
     app: {
         unreachableTitle: '无法连接到酒馆服务器。',
@@ -602,6 +606,41 @@ export const zhCNMessages: DeepMirror<Messages> = {
         all: '全部',
         profile: '本档案',
         shared: '共享',
+    },
+
+    director: {
+        title: '导演',
+        runAsScene: '把这个聊天当作一场戏来运行',
+        offHint: '默认关闭。关闭导演的聊天与以往完全一样——下面的设置仍会保留，但不会使用。',
+        reading: '正在读取这个聊天…',
+        tabRules: '规则',
+        tabCast: '你扮演谁',
+        tabCastCount: '你扮演谁（{count}）',
+        standingInstructions: '常驻指令',
+        rulesPlaceholder: '放慢节奏。不要解决玩家还没有面对的威胁。',
+        rulesHint:
+            '每次回复都会连同这段指令一起发给模型，单独占一个系统块。留空也没关系，下面的角色块仍然会发送——正是它阻止模型替你写你的角色。',
+        whoSpeaksNext: '下一个发言的是谁',
+        optionsPerReply: '每次回复的选项数',
+        offerOptions: '每段回复后给出选项',
+        offerHint:
+            '回复下方会有两到四个按钮。点一个就作为你的消息发出；不去点也不影响使用输入框。回复没有选项是正常情况，不是出错。',
+        castHint: '你扮演的角色。它们会一直留在提示词里，让模型知道他们是谁，同时被告知绝不替他们写台词或做决定。',
+        noCast: '这个聊天里没有可以扮演的角色。',
+        ownCard: '这个聊天自己的角色卡',
+        ownCardWhy:
+            '单聊不能扮演它自己的角色：提示词已经让模型成为这个角色，再禁止一次就自相矛盾了。把角色放进群聊，或者让这张卡继续做叙述者、你扮演世界书里描述的某个人。',
+        discardTitle: '放弃这场戏的改动？',
+        discardBody: '你编辑过的导演设置没有保存。',
+        discard: '放弃改动',
+        loadFailed: '无法加载导演设置。',
+        saveFailed: '无法保存导演设置。',
+        speakerAuto: '由群组决定',
+        speakerAutoHint: '沿用今天的发言策略，不做改变。你扮演的成员会被跳过。',
+        speakerRotate: '轮流发言',
+        speakerRotateHint: '按列表顺序，跳过你扮演的角色。',
+        speakerDirector: '由导演挑选',
+        speakerDirectorHint: '由模型指定下一个发言者；名字对不上时回退到群组规则。',
     },
 };
 

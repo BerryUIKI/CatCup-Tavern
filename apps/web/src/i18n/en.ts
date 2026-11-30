@@ -21,6 +21,10 @@ export const en = {
         use: 'Use',
         dismissNotification: 'Dismiss notification',
         close: 'Close',
+        save: 'Save',
+        remove: 'Remove',
+        delete: 'Delete',
+        done: 'Done',
     },
     app: {
         unreachableTitle: 'Cannot reach the tavern server.',
@@ -620,6 +624,43 @@ export const en = {
         all: 'All',
         profile: 'This profile',
         shared: 'Shared',
+    },
+
+    director: {
+        title: 'Director',
+        runAsScene: 'Run this chat as a scene',
+        offHint:
+            'Off by default. A chat with the director off behaves exactly as it always did — the settings below are kept but not used.',
+        reading: 'Reading this chat…',
+        tabRules: 'Rules',
+        tabCast: 'Who you play',
+        tabCastCount: 'Who you play ({count})',
+        standingInstructions: 'Standing instructions',
+        rulesPlaceholder: 'Keep the pace slow. Never resolve a threat the player has not faced.',
+        rulesHint:
+            'Sent to the model with every reply in this chat, in its own system block. Leave it empty and the cast block below is still sent — that is the part that stops the model writing your character.',
+        whoSpeaksNext: 'Who speaks next',
+        optionsPerReply: 'Options per reply',
+        offerOptions: 'Offer options after each reply',
+        offerHint:
+            'Two to four buttons under the reply. Clicking one sends it as your message; ignoring them leaves the composer fully usable. A reply with no options is a normal outcome, not a failure.',
+        castHint:
+            'The characters you play. They stay in the prompt so the model knows who they are, and the model is told never to write their dialogue or decisions.',
+        noCast: 'This chat has no characters to play.',
+        ownCard: 'this chat’s own card',
+        ownCardWhy:
+            'A single chat cannot play its own character: the prompt tells the model to be that character, so also forbidding it would contradict itself. Put the cast in a group chat, or keep this card as the narrator and play someone the world book describes.',
+        discardTitle: 'Discard the changes to this scene?',
+        discardBody: 'The director settings you have edited are not saved.',
+        discard: 'Discard changes',
+        loadFailed: 'Could not load the director.',
+        saveFailed: 'Could not save the director.',
+        speakerAuto: 'Group decides',
+        speakerAutoHint: 'Today’s activation strategy, unchanged. Played members are skipped.',
+        speakerRotate: 'Take turns',
+        speakerRotateHint: 'List order, skipping anyone you play.',
+        speakerDirector: 'Director picks',
+        speakerDirectorHint: 'The model names the next speaker; an unknown name falls back to the group rule.',
     },
 } as const;
 

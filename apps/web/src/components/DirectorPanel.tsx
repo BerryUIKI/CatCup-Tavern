@@ -10,6 +10,9 @@ import {
 import { Check, Loader2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { confirm } from '../store/confirm';
 import { Modal } from './Modal';
@@ -32,23 +35,19 @@ import { Select } from './Select';
 
 type Tab = 'rules' | 'cast';
 
-const SPEAKER_MODES: { value: DirectorSpeakerMode; label: string; hint: string }[] = [
-    {
-        value: 'auto',
-        label: 'Group decides',
-        hint: 'Today’s activation strategy, unchanged. Played members are skipped.',
-    },
-    {
-        value: 'rotate',
-        label: 'Take turns',
-        hint: 'List order, skipping anyone you play.',
-    },
-    {
-        value: 'director',
-        label: 'Director picks',
-        hint: 'The model names the next speaker; an unknown name falls back to the group rule.',
-    },
-];
+const SPEAKER_LABELS: Record<DirectorSpeakerMode, PathNames<Messages>> = {
+    auto: 'director.speakerAuto',
+    rotate: 'director.speakerRotate',
+    director: 'director.speakerDirector',
+};
+
+const SPEAKER_HINTS: Record<DirectorSpeakerMode, PathNames<Messages>> = {
+    auto: 'director.speakerAutoHint',
+    rotate: 'director.speakerRotateHint',
+    director: 'director.speakerDirectorHint',
+};
+
+const SPEAKER_MODES: DirectorSpeakerMode[] = ['auto', 'rotate', 'director'];
 
 export interface DirectorPanelProps {
     open: boolean;
@@ -61,6 +60,7 @@ export interface DirectorPanelProps {
 }
 
 export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: DirectorPanelProps) {
+    const { t } = useI18n();
     const [tab, setTab] = useState<Tab>('rules');
     const [form, setForm] = useState<DirectorConfig>(DEFAULT_DIRECTOR_CONFIG);
     const [cast, setCast] = useState<DirectorCastMember[]>([]);
@@ -93,7 +93,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
             })
             .catch((reason: unknown) => {
                 if (!cancelled) {
-                    setError(reason instanceof Error ? reason.message : 'Could not load the director.');
+                    setError(reason instanceof Error ? reason.message : t('director.loadFailed'));
                 }
             })
             .finally(() => {
@@ -105,7 +105,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
         return () => {
             cancelled = true;
         };
-    }, [open, load]);
+    }, [open, load, t]);
 
     const set = <K extends keyof DirectorConfig>(field: K, value: DirectorConfig[K]): void => {
         dirtyRef.current = true;
@@ -116,9 +116,9 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
     const close = async (): Promise<void> => {
         if (dirtyRef.current) {
             const confirmed = await confirm({
-                title: 'Discard the changes to this scene?',
-                description: 'The director settings you have edited are not saved.',
-                confirmLabel: 'Discard changes',
+                title: t('director.discardTitle'),
+                description: t('director.discardBody'),
+                confirmLabel: t('director.discard'),
                 tone: 'danger',
             });
             if (!confirmed) {
@@ -137,7 +137,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
             dirtyRef.current = false;
             onClose();
         } catch (reason) {
-            setError(reason instanceof Error ? reason.message : 'Could not save the director.');
+            setError(reason instanceof Error ? reason.message : t('director.saveFailed'));
         } finally {
             setSaving(false);
         }
@@ -151,7 +151,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
     };
 
     return (
-        <Modal open={open} onClose={() => void close()} title="Director" widthClassName="max-w-2xl">
+        <Modal open={open} onClose={() => void close()} title={t('director.title')} widthClassName="max-w-2xl">
             <div className="space-y-4 p-5">
                 <label className="flex items-start gap-2 text-sm text-parchment-dim">
                     <input
@@ -161,10 +161,9 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                         onChange={(event) => set('enabled', event.target.checked)}
                     />
                     <span>
-                        Run this chat as a scene
+                        {t('director.runAsScene')}
                         <span className="mt-0.5 block text-footnote leading-relaxed text-muted">
-                            Off by default. A chat with the director off behaves exactly as it always did — the settings
-                            below are kept but not used.
+                            {t('director.offHint')}
                         </span>
                     </span>
                 </label>
@@ -172,7 +171,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                 {loading ? (
                     <p className="flex items-center gap-2 text-xs text-muted">
                         <Loader2 className="size-3.5 animate-spin" />
-                        Reading this chat…
+                        {t('director.reading')}
                     </p>
                 ) : null}
 
@@ -181,10 +180,12 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                 <div className="flex items-center gap-1 border-b border-line-soft pb-2" role="tablist">
                     {(
                         [
-                            ['rules', 'Rules'],
+                            ['rules', t('director.tabRules')],
                             [
                                 'cast',
-                                `Who you play${form.playedMembers.length > 0 ? ` (${form.playedMembers.length})` : ''}`,
+                                form.playedMembers.length > 0
+                                    ? t('director.tabCastCount', { count: form.playedMembers.length })
+                                    : t('director.tabCast'),
                             ],
                         ] as const
                     ).map(([value, label]) => (
@@ -208,33 +209,29 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                     <div className="space-y-4">
                         <div>
                             <label className="label-text" htmlFor="director-rules">
-                                Standing instructions
+                                {t('director.standingInstructions')}
                             </label>
                             <textarea
                                 id="director-rules"
                                 className="input-shell min-h-32 resize-y text-sm leading-relaxed"
-                                placeholder="Keep the pace slow. Never resolve a threat the player has not faced."
+                                placeholder={t('director.rulesPlaceholder')}
                                 value={form.rules}
                                 onChange={(event) => set('rules', event.target.value)}
                             />
-                            <p className="field-hint">
-                                Sent to the model with every reply in this chat, in its own system block. Leave it empty
-                                and the cast block below is still sent — that is the part that stops the model writing
-                                your character.
-                            </p>
+                            <p className="field-hint">{t('director.rulesHint')}</p>
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Select<DirectorSpeakerMode>
                                 id="director-speaker"
-                                label="Who speaks next"
+                                label={t('director.whoSpeaksNext')}
                                 value={form.speakerMode}
                                 onChange={(value) => set('speakerMode', value)}
-                                options={SPEAKER_MODES.map((mode) => ({ value: mode.value, label: mode.label }))}
+                                options={SPEAKER_MODES.map((mode) => ({ value: mode, label: t(SPEAKER_LABELS[mode]) }))}
                             />
                             <div>
                                 <label className="label-text" htmlFor="director-choice-count">
-                                    Options per reply
+                                    {t('director.optionsPerReply')}
                                 </label>
                                 <input
                                     id="director-choice-count"
@@ -257,9 +254,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                             </div>
                         </div>
 
-                        <p className="text-footnote leading-relaxed text-muted">
-                            {SPEAKER_MODES.find((mode) => mode.value === form.speakerMode)?.hint}
-                        </p>
+                        <p className="text-footnote leading-relaxed text-muted">{t(SPEAKER_HINTS[form.speakerMode])}</p>
 
                         <label className="flex items-start gap-2 text-sm text-parchment-dim">
                             <input
@@ -269,11 +264,9 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                                 onChange={(event) => set('choices', event.target.checked)}
                             />
                             <span>
-                                Offer options after each reply
+                                {t('director.offerOptions')}
                                 <span className="mt-0.5 block text-footnote leading-relaxed text-muted">
-                                    Two to four buttons under the reply. Clicking one sends it as your message; ignoring
-                                    them leaves the composer fully usable. A reply with no options is a normal outcome,
-                                    not a failure.
+                                    {t('director.offerHint')}
                                 </span>
                             </span>
                         </label>
@@ -282,14 +275,11 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
 
                 {tab === 'cast' ? (
                     <div className="space-y-3">
-                        <p className="text-footnote leading-relaxed text-muted">
-                            The characters you play. They stay in the prompt so the model knows who they are, and the
-                            model is told never to write their dialogue or decisions.
-                        </p>
+                        <p className="text-footnote leading-relaxed text-muted">{t('director.castHint')}</p>
 
                         {cast.length === 0 ? (
                             <p className="rounded-lg border border-line-soft bg-surface/50 px-3 py-4 text-center text-xs text-muted">
-                                This chat has no characters to play.
+                                {t('director.noCast')}
                             </p>
                         ) : (
                             <ul className="space-y-1.5">
@@ -329,7 +319,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                                                 <span className="truncate">{member.name}</span>
                                                 {refused ? (
                                                     <span className="ml-auto shrink-0 text-caption text-muted">
-                                                        this chat’s own card
+                                                        {t('director.ownCard')}
                                                     </span>
                                                 ) : null}
                                             </button>
@@ -340,11 +330,7 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                         )}
 
                         {!isGroup && cast.some((member) => member.id === ownCharacterId) ? (
-                            <p className="text-footnote leading-relaxed text-amber/90">
-                                A single chat cannot play its own character: the prompt tells the model to be that
-                                character, so also forbidding it would contradict itself. Put the cast in a group chat,
-                                or keep this card as the narrator and play someone the world book describes.
-                            </p>
+                            <p className="text-footnote leading-relaxed text-amber/90">{t('director.ownCardWhy')}</p>
                         ) : null}
                     </div>
                 ) : null}
@@ -357,10 +343,10 @@ export function DirectorPanel({ open, onClose, load, save, ownCharacterId }: Dir
                         onClick={() => void submit()}
                     >
                         {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-                        Save
+                        {t('common.save')}
                     </button>
                     <button type="button" className="btn-ghost" onClick={close}>
-                        Cancel
+                        {t('common.cancel')}
                     </button>
                 </div>
             </div>
