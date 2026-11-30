@@ -1,7 +1,6 @@
 import type { GeneratedImage } from '@catcup/shared';
 import { Copy, Download, ImagePlus, Send, Sparkles, UserRound, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
-
 import { useSettings } from '../hooks/data';
 import {
     type ImageChatTarget,
@@ -11,7 +10,9 @@ import {
     useGenerateImage,
     useSetPortrait,
 } from '../hooks/useImages';
+import { useI18n } from '../i18n/I18nProvider';
 import { galleryImageUrl } from '../lib/api';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
@@ -24,10 +25,6 @@ interface ImageGenerationDialogProps {
     onClose: () => void;
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback;
-}
-
 /**
  * Generate one illustration, preview it, and optionally post it to the chat.
  *
@@ -35,6 +32,8 @@ function errorMessage(error: unknown, fallback: string): string {
  * still stays in the gallery instead of creating a chat message nobody wants.
  */
 export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGenerationDialogProps) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settings = useSettings().data;
     const pushToast = useAppStore((state) => state.pushToast);
     const draftPrompt = useDraftImagePrompt();
@@ -63,20 +62,20 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
             });
             setPrompt(text);
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not draft an image prompt.'), 'error');
+            pushErrorToast('imageGenerate.draftFailed', error);
         }
     };
 
     const handleGenerate = async () => {
         const trimmed = prompt.trim();
         if (!trimmed) {
-            pushToast('Describe the image first, or draft a prompt from the chat.', 'info');
+            pushToast(t('imageGenerate.emptyPrompt'), 'info');
             return;
         }
         try {
             setImage(await generateImage.mutateAsync({ ...scope, prompt: trimmed }));
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not generate the image.'), 'error');
+            pushErrorToast('imageGenerate.generateFailed', error);
         }
     };
 
@@ -91,21 +90,21 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                 file: image.file,
                 prompt: prompt.trim() || image.prompt,
             });
-            pushToast('The image was added to the chat.', 'success');
+            pushToast(t('imageGenerate.attached'), 'success');
             onClose();
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not add the image to the chat.'), 'error');
+            pushErrorToast('imageGenerate.attachFailed', error);
         }
     };
 
     const handleCopy = async () => {
         try {
             await navigator.clipboard.writeText(prompt.trim());
-            pushToast('Prompt copied.', 'success');
+            pushToast(t('imageGenerate.copied'), 'success');
         } catch {
             // Clipboard access is denied over plain-HTTP LAN, which is not a
             // reason to lose the prompt: it is selected and visible already.
-            pushToast('Could not copy. Select the text and copy it yourself.', 'error');
+            pushToast(t('imageGenerate.copyFailed'), 'error');
         }
     };
 
@@ -115,28 +114,32 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
         }
         try {
             await setPortrait.mutateAsync({ characterId: target.id, file: image.file });
-            pushToast(`${target.name} has a new portrait.`, 'success');
+            pushToast(t('imageGenerate.portraitSet', { name: target.name }), 'success');
             setConfirmPortrait(false);
             onClose();
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not set the portrait.'), 'error');
+            pushErrorToast('imageGenerate.portraitFailed', error);
         }
     };
 
     return (
-        <Modal open onClose={onClose} title={`Illustrate ${target.name}`} widthClassName="max-w-2xl">
+        <Modal
+            open
+            onClose={onClose}
+            title={t('imageGenerate.title', { name: target.name })}
+            widthClassName="max-w-2xl"
+        >
             <div className="space-y-5 p-5">
                 {!enabled ? (
                     <p className="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-sm text-parchment-dim">
-                        No image backend is set up. Drafting a prompt still works — copy it into your own image tool, or
-                        enable one in Settings → Images to generate here.
+                        {t('imageGenerate.noBackend')}
                     </p>
                 ) : null}
 
                 <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                         <label className="label-text" htmlFor="image-prompt">
-                            Prompt
+                            {t('imageGenerate.prompt')}
                         </label>
                         <div className="flex items-center gap-1">
                             <button
@@ -146,20 +149,20 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                                 // Drafting is a chat-model call, so it does not
                                 // depend on the image backend.
                                 disabled={busy}
-                                title="Ask the active chat model for a prompt from the recent messages"
+                                title={t('imageGenerate.draftHint')}
                             >
                                 {draftPrompt.isPending ? <Spinner size={13} /> : <Sparkles size={13} />}
-                                Draft from chat
+                                {t('imageGenerate.draftFromChat')}
                             </button>
                             <button
                                 type="button"
                                 className="btn-ghost px-2 py-1 text-xs"
                                 onClick={() => void handleCopy()}
                                 disabled={!prompt.trim()}
-                                title="Copy the prompt to use in another image tool"
+                                title={t('imageGenerate.copyHint')}
                             >
                                 <Copy size={13} />
-                                Copy
+                                {t('imageGenerate.copy')}
                             </button>
                         </div>
                     </div>
@@ -168,12 +171,9 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                         className="input-shell min-h-28 w-full resize-y"
                         value={prompt}
                         onChange={(event) => setPrompt(event.target.value)}
-                        placeholder="A knight in a candle-lit tavern, rain at the window…"
+                        placeholder={t('imageGenerate.promptPlaceholder')}
                     />
-                    <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        The configured prompt prefix is added automatically. Editing the prompt after a draft is
-                        encouraged.
-                    </p>
+                    <p className="mt-1 text-footnote leading-relaxed text-muted">{t('imageGenerate.prefixHint')}</p>
                 </div>
 
                 {image ? (
@@ -193,7 +193,7 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                                 rel="noreferrer"
                             >
                                 <Download size={14} />
-                                Download
+                                {t('imageGenerate.download')}
                             </a>
                             <button
                                 type="button"
@@ -202,7 +202,7 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                                 disabled={busy}
                             >
                                 {generateImage.isPending ? <Spinner size={14} /> : <WandSparkles size={14} />}
-                                Regenerate
+                                {t('imageGenerate.regenerate')}
                             </button>
                             {canSetPortrait ? (
                                 <button
@@ -210,10 +210,10 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                                     className="btn-ghost"
                                     onClick={() => setConfirmPortrait(true)}
                                     disabled={busy}
-                                    title={`Make this image ${target.name}'s portrait`}
+                                    title={t('imageGenerate.useAsPortraitHint', { name: target.name })}
                                 >
                                     <UserRound size={14} />
-                                    Use as portrait
+                                    {t('imageGenerate.useAsPortrait')}
                                 </button>
                             ) : null}
                             <button
@@ -223,7 +223,7 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                                 disabled={busy}
                             >
                                 {attachImage.isPending ? <Spinner size={14} /> : <Send size={14} />}
-                                Insert into chat
+                                {t('imageGenerate.insertIntoChat')}
                             </button>
                         </div>
                     </div>
@@ -235,26 +235,26 @@ export function ImageGenerationDialog({ target, messageIndex, onClose }: ImageGe
                         disabled={!enabled || busy}
                     >
                         {generateImage.isPending ? <Spinner size={15} /> : <ImagePlus size={15} />}
-                        Generate image
+                        {t('imageGenerate.generateImage')}
                     </button>
                 )}
 
-                <p className="text-footnote leading-relaxed text-muted">
-                    Generated images stay in the gallery even when you close this window without inserting them.
-                </p>
+                <p className="text-footnote leading-relaxed text-muted">{t('imageGenerate.galleryHint')}</p>
             </div>
 
             <ConfirmDialog
                 open={confirmPortrait}
-                title={`Make this ${target.name}'s portrait?`}
+                title={t('imageGenerate.portraitConfirmTitle', { name: target.name })}
                 description={
                     <span>
-                        The image becomes the character&apos;s picture, so it appears in the library and every chat.
-                        <strong className="mt-1 block text-parchment">The previous picture is not kept.</strong>A card's
-                        picture and its data are one file, so this rewrites the card — the text fields are untouched.
+                        {t('imageGenerate.portraitConfirmBody')}
+                        <strong className="mt-1 block text-parchment">
+                            {t('imageGenerate.portraitConfirmWarning')}
+                        </strong>
+                        {t('imageGenerate.portraitConfirmRewrite')}
                     </span>
                 }
-                confirmLabel="Use as portrait"
+                confirmLabel={t('imageGenerate.useAsPortrait')}
                 tone="danger"
                 busy={setPortrait.isPending}
                 onConfirm={() => void handlePortrait()}

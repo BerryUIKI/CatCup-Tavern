@@ -693,6 +693,41 @@ export const en = {
         confidenceHigh: 'High',
         confidenceLow: 'Low',
     },
+
+    imageGenerate: {
+        title: 'Illustrate {name}',
+        emptyPrompt: 'Describe the image first, or draft a prompt from the chat.',
+        draftFailed: 'Could not draft an image prompt.',
+        generateFailed: 'Could not generate the image.',
+        attached: 'The image was added to the chat.',
+        attachFailed: 'Could not add the image to the chat.',
+        copied: 'Prompt copied.',
+        copyFailed: 'Could not copy. Select the text and copy it yourself.',
+        portraitSet: '{name} has a new portrait.',
+        portraitFailed: 'Could not set the portrait.',
+        noBackend:
+            'No image backend is set up. Drafting a prompt still works — copy it into your own image tool, or enable one in Settings → Images to generate here.',
+        prompt: 'Prompt',
+        draftFromChat: 'Draft from chat',
+        draftHint: 'Ask the active chat model for a prompt from the recent messages',
+        copy: 'Copy',
+        copyHint: 'Copy the prompt to use in another image tool',
+        promptPlaceholder: 'A knight in a candle-lit tavern, rain at the window…',
+        prefixHint:
+            'The configured prompt prefix is added automatically. Editing the prompt after a draft is encouraged.',
+        download: 'Download',
+        regenerate: 'Regenerate',
+        useAsPortrait: 'Use as portrait',
+        useAsPortraitHint: 'Make this image {name}’s portrait',
+        insertIntoChat: 'Insert into chat',
+        generateImage: 'Generate image',
+        galleryHint: 'Generated images stay in the gallery even when you close this window without inserting them.',
+        portraitConfirmTitle: 'Make this {name}’s portrait?',
+        portraitConfirmBody: 'The image becomes the character’s picture, so it appears in the library and every chat.',
+        portraitConfirmWarning: 'The previous picture is not kept.',
+        portraitConfirmRewrite:
+            'A card’s picture and its data are one file, so this rewrites the card — the text fields are untouched.',
+    },
 } as const;
 
 export const aboutText = {
