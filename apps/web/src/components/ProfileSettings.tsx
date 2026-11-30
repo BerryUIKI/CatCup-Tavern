@@ -1,7 +1,6 @@
 import type { ProfileSummary } from '@catcup/shared';
 import { Archive, ArchiveRestore, Check, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-
 import {
     useActivateProfile,
     useArchiveProfile,
@@ -11,6 +10,9 @@ import {
     useRenameProfile,
     useRestoreProfile,
 } from '../hooks/data';
+import type { Translator } from '../i18n/I18nProvider';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { cn } from '../lib/cn';
 import { useAppStore } from '../store/app';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -27,14 +29,13 @@ function formatSize(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function countsLine(profile: ProfileSummary): string {
-    const parts = [
-        `${profile.counts.characters} ${profile.counts.characters === 1 ? 'character' : 'characters'}`,
-        `${profile.counts.chats} ${profile.counts.chats === 1 ? 'chat' : 'chats'}`,
-        `${profile.counts.books} ${profile.counts.books === 1 ? 'book' : 'books'}`,
-        `${profile.counts.presets} ${profile.counts.presets === 1 ? 'preset' : 'presets'}`,
-    ];
-    return parts.join(' · ');
+function countsLine(profile: ProfileSummary, t: Translator['t'], tp: Translator['tp']): string {
+    return t('profile.counts', {
+        characters: tp('profileCharacters', profile.counts.characters),
+        chats: tp('profileChats', profile.counts.chats),
+        books: tp('profileBooks', profile.counts.books),
+        presets: tp('profilePresets', profile.counts.presets),
+    });
 }
 
 /**
@@ -53,6 +54,7 @@ export function ProfileSettings() {
     const restoreProfile = useRestoreProfile();
     const deleteProfile = useDeleteProfile();
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t, tp } = useI18n();
     const resetSelection = useAppStore((state) => state.resetSelection);
 
     const [creating, setCreating] = useState(false);
@@ -75,7 +77,7 @@ export function ProfileSettings() {
 
     const active = data.profiles.find((profile) => profile.id === data.activeProfileId);
     const error = (caught: unknown) =>
-        pushToast(caught instanceof Error ? caught.message : 'The profile action failed.', 'error');
+        pushToast(caught instanceof Error ? caught.message : t('profileSettings.actionFailed'), 'error');
 
     const handleCreate = () => {
         const name = newName.trim();
@@ -91,7 +93,7 @@ export function ProfileSettings() {
                 onSuccess: (profile) => {
                     setCreating(false);
                     setNewName('');
-                    pushToast(`Created ${profile.name}.`, 'success');
+                    pushToast(t('profileSettings.created', { name: profile.name }), 'success');
                 },
                 onError: error,
             },
@@ -107,7 +109,7 @@ export function ProfileSettings() {
             {
                 onSuccess: () => {
                     setRenaming(null);
-                    pushToast('Profile renamed.', 'success');
+                    pushToast(t('profileSettings.renamed'), 'success');
                 },
                 onError: error,
             },
@@ -118,7 +120,7 @@ export function ProfileSettings() {
         activateProfile.mutate(profile.id, {
             onSuccess: () => {
                 resetSelection();
-                pushToast(`Switched to ${profile.name}.`, 'success');
+                pushToast(t('profileSettings.switched', { name: profile.name }), 'success');
             },
             onError: error,
         });
@@ -138,17 +140,18 @@ export function ProfileSettings() {
                     {profile.active ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber/10 px-2 py-0.5 text-caption text-amber">
                             <Check size={10} />
-                            Active
+                            {t('profileSettings.activeBadge')}
                         </span>
                     ) : null}
                     {profile.archived ? (
                         <span className="rounded-full border border-line/70 px-2 py-0.5 text-caption text-muted">
-                            Archived
+                            {t('profileSettings.archived')}
                         </span>
                     ) : null}
                 </p>
                 <p className="mt-0.5 truncate text-footnote text-muted">
-                    {profile.archived ? 'Archived' : countsLine(profile)} · {formatSize(profile.sizeBytes)}
+                    {profile.archived ? t('profileSettings.archived') : countsLine(profile, t, tp)} ·{' '}
+                    {formatSize(profile.sizeBytes)}
                 </p>
             </div>
 
@@ -160,13 +163,14 @@ export function ProfileSettings() {
                             className="btn-ghost px-2 py-1 text-xs"
                             onClick={() =>
                                 restoreProfile.mutate(profile.id, {
-                                    onSuccess: () => pushToast(`Restored ${profile.name}.`, 'success'),
+                                    onSuccess: () =>
+                                        pushToast(t('profileSettings.restored', { name: profile.name }), 'success'),
                                     onError: error,
                                 })
                             }
                         >
                             <ArchiveRestore size={13} />
-                            Restore
+                            {t('profileSettings.restore')}
                         </button>
                         <button
                             type="button"
@@ -174,7 +178,7 @@ export function ProfileSettings() {
                             onClick={() => setConfirming({ kind: 'delete', profile })}
                         >
                             <Trash2 size={13} />
-                            Delete
+                            {t('profileSettings.delete')}
                         </button>
                     </>
                 ) : (
@@ -189,7 +193,7 @@ export function ProfileSettings() {
                                 {activateProfile.isPending && activateProfile.variables === profile.id ? (
                                     <Spinner size={13} />
                                 ) : null}
-                                Make active
+                                {t('profileSettings.makeActive')}
                             </button>
                         ) : null}
                         <button
@@ -199,8 +203,8 @@ export function ProfileSettings() {
                                 setRenaming(profile);
                                 setRenameValue(profile.name);
                             }}
-                            title="Rename"
-                            aria-label={`Rename ${profile.name}`}
+                            title={t('profileSettings.rename')}
+                            aria-label={t('profileSettings.renameProfile', { name: profile.name })}
                         >
                             <Pencil size={13} />
                         </button>
@@ -209,8 +213,10 @@ export function ProfileSettings() {
                             className="icon-btn size-8"
                             onClick={() => setConfirming({ kind: 'archive', profile })}
                             disabled={profile.active}
-                            title={profile.active ? 'The active profile cannot be archived' : 'Archive'}
-                            aria-label={`Archive ${profile.name}`}
+                            title={t(
+                                profile.active ? 'profileSettings.cannotArchiveActive' : 'profileSettings.archive',
+                            )}
+                            aria-label={t('profileSettings.archiveProfile', { name: profile.name })}
                         >
                             <Archive size={13} />
                         </button>
@@ -224,10 +230,8 @@ export function ProfileSettings() {
         <div className="flex min-h-0 flex-1 flex-col">
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-4 py-3 md:px-5">
                 <div className="min-w-0">
-                    <h4 className="text-sm font-medium text-parchment">Profiles</h4>
-                    <p className="truncate text-footnote text-muted">
-                        A profile is its own cast, lorebooks, presets and settings. The provider list is shared.
-                    </p>
+                    <h4 className="text-sm font-medium text-parchment">{t('profile.profiles')}</h4>
+                    <p className="truncate text-footnote text-muted">{t('profileSettings.intro')}</p>
                 </div>
                 <button
                     type="button"
@@ -235,7 +239,7 @@ export function ProfileSettings() {
                     onClick={() => setCreating(true)}
                 >
                     <Plus size={14} />
-                    New profile
+                    {t('profileSettings.newProfile')}
                 </button>
             </header>
 
@@ -244,17 +248,22 @@ export function ProfileSettings() {
 
                 {data.archived.length > 0 ? (
                     <section>
-                        <h5 className="label-text">Archived</h5>
+                        <h5 className="label-text">{t('profileSettings.archivedHeading')}</h5>
                         <ul className="space-y-2">{data.archived.map(renderRow)}</ul>
                     </section>
                 ) : null}
             </div>
 
-            <Modal open={creating} onClose={() => setCreating(false)} title="New profile" widthClassName="max-w-lg">
+            <Modal
+                open={creating}
+                onClose={() => setCreating(false)}
+                title={t('profileSettings.newProfile')}
+                widthClassName="max-w-lg"
+            >
                 <div className="space-y-4 p-5">
                     <div>
                         <label className="label-text" htmlFor="new-profile-name">
-                            Name
+                            {t('profileSettings.name')}
                         </label>
                         <input
                             id="new-profile-name"
@@ -266,7 +275,7 @@ export function ProfileSettings() {
                                     handleCreate();
                                 }
                             }}
-                            placeholder="e.g. Novel"
+                            placeholder={t('profileSettings.namePlaceholder')}
                         />
                     </div>
                     <label className="flex items-start gap-2 text-xs text-parchment-dim">
@@ -277,15 +286,20 @@ export function ProfileSettings() {
                             onChange={(event) => setCopyFrom(event.target.checked)}
                         />
                         <span>
-                            Copy configuration from <strong>{active?.name ?? 'the active profile'}</strong>
+                            <RichMessage
+                                message={t('profileSettings.copyFrom')}
+                                slots={{
+                                    name: <strong>{active?.name ?? t('profileSettings.theActiveProfile')}</strong>,
+                                }}
+                            />
                             <span className="mt-0.5 block text-footnote text-muted">
-                                Settings, regex and personas only — the cast, chats, lorebooks and presets start empty.
+                                {t('profileSettings.copyFromHint')}
                             </span>
                         </span>
                     </label>
                     <div className="flex justify-end gap-2">
                         <button type="button" className="btn-ghost" onClick={() => setCreating(false)}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                         <button
                             type="button"
@@ -294,7 +308,7 @@ export function ProfileSettings() {
                             disabled={!newName.trim() || createProfile.isPending}
                         >
                             {createProfile.isPending ? <Spinner size={14} /> : <Copy size={14} />}
-                            Create
+                            {t('profileSettings.create')}
                         </button>
                     </div>
                 </div>
@@ -303,13 +317,13 @@ export function ProfileSettings() {
             <Modal
                 open={renaming !== null}
                 onClose={() => setRenaming(null)}
-                title="Rename profile"
+                title={t('profileSettings.renameTitle')}
                 widthClassName="max-w-lg"
             >
                 <div className="space-y-4 p-5">
                     <div>
                         <label className="label-text" htmlFor="rename-profile-name">
-                            Name
+                            {t('profileSettings.name')}
                         </label>
                         <input
                             id="rename-profile-name"
@@ -325,7 +339,7 @@ export function ProfileSettings() {
                     </div>
                     <div className="flex justify-end gap-2">
                         <button type="button" className="btn-ghost" onClick={() => setRenaming(null)}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                         <button
                             type="button"
@@ -334,7 +348,7 @@ export function ProfileSettings() {
                             disabled={!renameValue.trim() || renameProfile.isPending}
                         >
                             {renameProfile.isPending ? <Spinner size={14} /> : null}
-                            Rename
+                            {t('profileSettings.rename')}
                         </button>
                     </div>
                 </div>
@@ -345,17 +359,23 @@ export function ProfileSettings() {
                 tone={confirming?.kind === 'delete' ? 'danger' : 'default'}
                 title={
                     confirming?.kind === 'delete'
-                        ? `Delete ${confirming.profile.name} permanently?`
-                        : `Archive ${confirming?.profile.name ?? 'this profile'}?`
+                        ? t('profileSettings.deleteTitle', { name: confirming.profile.name })
+                        : t('profileSettings.archiveTitle', {
+                              name: confirming?.profile.name ?? t('profileSettings.thisProfile'),
+                          })
                 }
                 description={
                     confirming?.kind === 'delete'
-                        ? 'The folder and everything in it is removed from disk. This cannot be undone.'
+                        ? t('profileSettings.deleteBody')
                         : confirming
-                          ? `Its ${countsLine(confirming.profile)} move to the archive. Nothing is deleted, and Restore brings them back.`
+                          ? t('profileSettings.archiveBody', {
+                                summary: countsLine(confirming.profile, t, tp),
+                            })
                           : ''
                 }
-                confirmLabel={confirming?.kind === 'delete' ? 'Delete permanently' : 'Archive'}
+                confirmLabel={t(
+                    confirming?.kind === 'delete' ? 'profileSettings.deleteForever' : 'profileSettings.archive',
+                )}
                 onCancel={() => setConfirming(null)}
                 onConfirm={() => {
                     const target = confirming;
@@ -365,12 +385,14 @@ export function ProfileSettings() {
                     }
                     if (target.kind === 'archive') {
                         archiveProfile.mutate(target.profile.id, {
-                            onSuccess: () => pushToast(`Archived ${target.profile.name}.`, 'success'),
+                            onSuccess: () =>
+                                pushToast(t('profileSettings.archivedToast', { name: target.profile.name }), 'success'),
                             onError: error,
                         });
                     } else {
                         deleteProfile.mutate(target.profile.id, {
-                            onSuccess: () => pushToast(`Deleted ${target.profile.name}.`, 'success'),
+                            onSuccess: () =>
+                                pushToast(t('profileSettings.deletedToast', { name: target.profile.name }), 'success'),
                             onError: error,
                         });
                     }

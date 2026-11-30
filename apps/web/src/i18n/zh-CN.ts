@@ -900,6 +900,41 @@ export const zhCNMessages: DeepMirror<Messages> = {
         confirmTitle: '把这张图设为 {name} 的头像？',
         confirmBody: '它会出现在角色库和每一个聊天里。',
     },
+    profileSettings: {
+        actionFailed: '档案操作失败。',
+        created: '已创建 {name}。',
+        renamed: '档案已重命名。',
+        switched: '已切换到 {name}。',
+        restored: '已恢复 {name}。',
+        archivedToast: '已归档 {name}。',
+        deletedToast: '已删除 {name}。',
+        archived: '已归档',
+        activeBadge: '使用中',
+        archivedHeading: '已归档',
+        restore: '恢复',
+        delete: '删除',
+        makeActive: '设为当前',
+        rename: '重命名',
+        renameTitle: '重命名档案',
+        renameProfile: '重命名 {name}',
+        archive: '归档',
+        archiveProfile: '归档 {name}',
+        cannotArchiveActive: '当前档案不能归档',
+        intro: '每个档案有自己的角色、世界书、预设和设置。服务商列表是共用的。',
+        newProfile: '新建档案',
+        name: '名称',
+        namePlaceholder: '例如：小说',
+        copyFrom: '从 {name} 复制配置',
+        theActiveProfile: '当前档案',
+        copyFromHint: '只复制设置、正则和身份——角色、聊天、世界书和预设都从空白开始。',
+        create: '创建',
+        thisProfile: '这个档案',
+        deleteTitle: '永久删除 {name}？',
+        deleteBody: '整个文件夹以及其中的一切都会从磁盘上删除。此操作无法撤销。',
+        archiveTitle: '归档 {name}？',
+        archiveBody: '其中的 {summary} 会移入归档。不会删除任何内容，恢复即可取回。',
+        deleteForever: '永久删除',
+    },
 };
 
 export const zhAboutText = {
@@ -1027,5 +1062,8 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     /** `appearance`: pairs whose colour syntax the checker skipped. */
     unreadablePairs: {
         other: '{count} 组颜色使用了检查器读不懂的写法',
+    },
+    profilePresets: {
+        other: '{count} 个预设',
     },
 };

@@ -928,6 +928,41 @@ export const en = {
         confirmTitle: 'Make this {name}’s portrait?',
         confirmBody: 'It appears in the library and in every chat.',
     },
+    profileSettings: {
+        actionFailed: 'The profile action failed.',
+        created: 'Created {name}.',
+        renamed: 'Profile renamed.',
+        switched: 'Switched to {name}.',
+        restored: 'Restored {name}.',
+        archivedToast: 'Archived {name}.',
+        deletedToast: 'Deleted {name}.',
+        archived: 'Archived',
+        activeBadge: 'Active',
+        archivedHeading: 'Archived',
+        restore: 'Restore',
+        delete: 'Delete',
+        makeActive: 'Make active',
+        rename: 'Rename',
+        renameTitle: 'Rename profile',
+        renameProfile: 'Rename {name}',
+        archive: 'Archive',
+        archiveProfile: 'Archive {name}',
+        cannotArchiveActive: 'The active profile cannot be archived',
+        intro: 'A profile is its own cast, lorebooks, presets and settings. The provider list is shared.',
+        newProfile: 'New profile',
+        name: 'Name',
+        namePlaceholder: 'e.g. Novel',
+        copyFrom: 'Copy configuration from {name}',
+        theActiveProfile: 'the active profile',
+        copyFromHint: 'Settings, regex and personas only — the cast, chats, lorebooks and presets start empty.',
+        create: 'Create',
+        thisProfile: 'this profile',
+        deleteTitle: 'Delete {name} permanently?',
+        deleteBody: 'The folder and everything in it is removed from disk. This cannot be undone.',
+        archiveTitle: 'Archive {name}?',
+        archiveBody: 'Its {summary} move to the archive. Nothing is deleted, and Restore brings them back.',
+        deleteForever: 'Delete permanently',
+    },
 } as const;
 
 export const aboutText = {
@@ -1025,6 +1060,11 @@ export const enPlurals = {
     unreadablePairs: {
         one: 'One colour pair uses a syntax the checker cannot read',
         other: '{count} colour pairs use a syntax the checker cannot read',
+    },
+    /** `profile.counts`: how many presets a profile holds. */
+    profilePresets: {
+        one: '{count} preset',
+        other: '{count} presets',
     },
 } as const;
 
