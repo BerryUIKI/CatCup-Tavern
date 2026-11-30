@@ -1,8 +1,11 @@
 import type { CharacterSummary, GroupView } from '@catcup/shared';
 import { ArrowDown, ArrowUp, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-
 import { useCreateGroup, useDeleteGroup, useUpdateGroup } from '../hooks/data';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -28,26 +31,18 @@ interface GroupEditorProps {
     onDeleted?: (id: string) => void;
 }
 
-const ACTIVATION_OPTIONS = [
-    { value: 0, label: 'Natural — a mentioned member replies, otherwise turns rotate' },
-    { value: 1, label: 'List — members reply in turn' },
-    { value: 2, label: 'Manual — you pick who replies when you send' },
-    { value: 3, label: 'Pooled — a random member who has not spoken yet' },
+const ACTIVATION_OPTIONS: { value: number; label: PathNames<Messages> }[] = [
+    { value: 0, label: 'groupEditor.activationNatural' },
+    { value: 1, label: 'groupEditor.activationList' },
+    { value: 2, label: 'groupEditor.activationManual' },
+    { value: 3, label: 'groupEditor.activationPooled' },
 ];
 
 /** SillyTavern's `group_generation_mode`, with its own option labels. */
-const GENERATION_MODE_OPTIONS = [
-    { value: 0, label: 'Swap character cards', hint: 'Each reply uses the speaking member’s own card.' },
-    {
-        value: 1,
-        label: 'Join character cards (exclude muted)',
-        hint: 'Every unmuted member’s description, personality, scenario and examples are merged into one prompt.',
-    },
-    {
-        value: 2,
-        label: 'Join character cards (include muted)',
-        hint: 'As above, and muted members’ cards are merged too.',
-    },
+const GENERATION_MODE_OPTIONS: { value: number; label: PathNames<Messages>; hint: PathNames<Messages> }[] = [
+    { value: 0, label: 'groupEditor.modeSwap', hint: 'groupEditor.modeSwapHint' },
+    { value: 1, label: 'groupEditor.modeJoinExclude', hint: 'groupEditor.modeJoinExcludeHint' },
+    { value: 2, label: 'groupEditor.modeJoinInclude', hint: 'groupEditor.modeJoinIncludeHint' },
 ];
 
 function draftsFromGroup(group: GroupView): MemberDraft[] {
@@ -61,6 +56,7 @@ function draftsFromGroup(group: GroupView): MemberDraft[] {
 
 export function GroupEditor({ open, group, characters, onClose, onSaved, onDeleted }: GroupEditorProps) {
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
     const createMutation = useCreateGroup();
     const updateMutation = useUpdateGroup(group?.id ?? null);
     const deleteMutation = useDeleteGroup();
@@ -167,7 +163,7 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
             updateMutation.mutate(payload, {
                 onSuccess: (updated) => {
                     onSaved(updated, false);
-                    pushToast('Group updated.', 'success');
+                    pushToast(t('groupEditor.updated'), 'success');
                     onClose();
                 },
                 onError: (error) => pushToast(error.message, 'error'),
@@ -180,7 +176,7 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
             {
                 onSuccess: (created) => {
                     onSaved(created, true);
-                    pushToast('Group created.', 'success');
+                    pushToast(t('groupEditor.created'), 'success');
                     onClose();
                 },
                 onError: (error) => pushToast(error.message, 'error'),
@@ -193,10 +189,9 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
             return;
         }
         const confirmed = await confirm({
-            title: 'Delete this group?',
-            description:
-                'Every chat in the group is removed with it, and they cannot be recovered. The character cards themselves are not touched.',
-            confirmLabel: 'Delete group',
+            title: t('groupEditor.deleteTitle'),
+            description: t('groupEditor.deleteBody'),
+            confirmLabel: t('groupEditor.deleteConfirmLabel'),
             tone: 'danger',
         });
         if (!confirmed) {
@@ -204,7 +199,7 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
         }
         deleteMutation.mutate(group.id, {
             onSuccess: () => {
-                pushToast('Group deleted.', 'success');
+                pushToast(t('groupEditor.deleted'), 'success');
                 onDeleted?.(group.id);
                 onClose();
             },
@@ -213,31 +208,40 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={group ? 'Edit group' : 'New group'} widthClassName="max-w-3xl">
+        <Modal
+            open={open}
+            onClose={onClose}
+            title={t(group ? 'groupEditor.titleEdit' : 'groupEditor.titleNew')}
+            widthClassName="max-w-3xl"
+        >
             <div className="space-y-5 p-5">
                 <div>
                     <label className="label-text" htmlFor="group-name">
-                        Group name
+                        {t('groupEditor.name')}
                     </label>
                     <input
                         id="group-name"
                         className="input-shell"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        placeholder={members.length > 0 ? `Group: ${members.map((m) => m.name).join(', ')}` : 'The Cup'}
+                        placeholder={
+                            members.length > 0
+                                ? t('groupEditor.namePlaceholderWith', {
+                                      names: members.map((item) => item.name).join(', '),
+                                  })
+                                : t('groupEditor.namePlaceholderEmpty')
+                        }
                     />
-                    <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        Leave it empty to name the group after its members.
-                    </p>
+                    <p className="mt-1 text-footnote leading-relaxed text-muted">{t('groupEditor.nameHint')}</p>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                     <div className="min-w-0">
-                        <span className="label-text">Members ({members.length})</span>
+                        <span className="label-text">{t('groupEditor.members', { count: members.length })}</span>
                         <div className="max-h-64 overflow-y-auto rounded-xl border border-line bg-ink-soft/60">
                             {members.length === 0 ? (
                                 <p className="px-3 py-6 text-center text-xs leading-relaxed text-muted">
-                                    Add at least one character. Groups usually have two or three.
+                                    {t('groupEditor.noMembers')}
                                 </p>
                             ) : (
                                 <ul className="divide-y divide-line-soft">
@@ -251,14 +255,18 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                                         <input
                                                             type="checkbox"
                                                             className="size-3 accent-amber"
-                                                            aria-label={`Mute ${member.name}`}
+                                                            aria-label={t('groupEditor.mute', {
+                                                                name: member.name,
+                                                            })}
                                                             checked={disabledMembers.includes(member.fileName)}
                                                             onChange={() => toggleDisabled(member.fileName)}
                                                         />
-                                                        Muted
+                                                        {t('groupEditor.muted')}
                                                     </label>
                                                 ) : (
-                                                    <p className="text-footnote text-danger">Card missing</p>
+                                                    <p className="text-footnote text-danger">
+                                                        {t('groupEditor.cardMissing')}
+                                                    </p>
                                                 )}
                                             </div>
                                             <div className="flex flex-col">
@@ -267,7 +275,9 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                                     className="icon-btn size-6"
                                                     onClick={() => move(index, -1)}
                                                     disabled={index === 0}
-                                                    aria-label={`Move ${member.name} up`}
+                                                    aria-label={t('groupEditor.moveUp', {
+                                                        name: member.name,
+                                                    })}
                                                 >
                                                     <ArrowUp size={12} />
                                                 </button>
@@ -276,7 +286,9 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                                     className="icon-btn size-6"
                                                     onClick={() => move(index, 1)}
                                                     disabled={index === members.length - 1}
-                                                    aria-label={`Move ${member.name} down`}
+                                                    aria-label={t('groupEditor.moveDown', {
+                                                        name: member.name,
+                                                    })}
                                                 >
                                                     <ArrowDown size={12} />
                                                 </button>
@@ -285,7 +297,9 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                                 type="button"
                                                 className="icon-btn size-7 hover:text-danger"
                                                 onClick={() => removeMember(member.fileName)}
-                                                aria-label={`Remove ${member.name}`}
+                                                aria-label={t('groupEditor.remove', {
+                                                    name: member.name,
+                                                })}
                                             >
                                                 <X size={14} />
                                             </button>
@@ -294,13 +308,11 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                 </ul>
                             )}
                         </div>
-                        <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            Order matters for list mode. Muted members stay in the group but do not reply.
-                        </p>
+                        <p className="mt-1 text-footnote leading-relaxed text-muted">{t('groupEditor.orderHint')}</p>
                     </div>
 
                     <div className="min-w-0">
-                        <span className="label-text">Add a character</span>
+                        <span className="label-text">{t('groupEditor.addCharacter')}</span>
                         <div className="relative">
                             <Search
                                 size={14}
@@ -310,17 +322,15 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                 type="search"
                                 value={query}
                                 onChange={(event) => setQuery(event.target.value)}
-                                placeholder="Search the library"
+                                placeholder={t('groupEditor.searchPlaceholder')}
                                 className="input-shell py-2 pl-9 text-sm"
-                                aria-label="Search characters to add"
+                                aria-label={t('groupEditor.searchLabel')}
                             />
                         </div>
                         <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-line bg-ink-soft/60">
                             {candidates.length === 0 ? (
                                 <p className="px-3 py-6 text-center text-xs leading-relaxed text-muted">
-                                    {characters.length === 0
-                                        ? 'No characters in the library yet.'
-                                        : 'Every character is already in the group.'}
+                                    {t(characters.length === 0 ? 'groupEditor.libraryEmpty' : 'groupEditor.allAdded')}
                                 </p>
                             ) : (
                                 <ul className="divide-y divide-line-soft">
@@ -343,7 +353,7 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                                     <span className="block truncate text-footnote text-muted">
                                                         {character.tags.slice(0, 3).join(' · ') ||
                                                             character.creator ||
-                                                            'No tags'}
+                                                            t('groupEditor.noTags')}
                                                     </span>
                                                 </span>
                                                 <Plus size={15} className="shrink-0 text-amber/80" />
@@ -360,12 +370,12 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                     <div>
                         <Select<string>
                             id="group-activation"
-                            label="Reply order"
+                            label={t('groupEditor.replyOrder')}
                             value={String(activationStrategy)}
                             onChange={(value) => setActivationStrategy(Number(value))}
                             options={ACTIVATION_OPTIONS.map((option) => ({
                                 value: String(option.value),
-                                label: option.label,
+                                label: t(option.label),
                             }))}
                         />
                     </div>
@@ -377,10 +387,10 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                 checked={allowSelfResponses}
                                 onChange={(event) => setAllowSelfResponses(event.target.checked)}
                             />
-                            Allow a member to reply to itself
+                            {t('groupEditor.allowSelf')}
                         </label>
                         <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            Off by default: the member who spoke last waits for someone else.
+                            {t('groupEditor.allowSelfHint')}
                         </p>
                     </div>
                 </div>
@@ -388,17 +398,20 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                 <div>
                     <Select<string>
                         id="group-generation-mode"
-                        label="Card handling"
+                        label={t('groupEditor.cardHandling')}
                         value={String(generationMode)}
                         onChange={(value) => setGenerationMode(Number(value))}
                         options={GENERATION_MODE_OPTIONS.map((option) => ({
                             value: String(option.value),
-                            label: option.label,
-                            description: option.hint,
+                            label: t(option.label),
+                            description: t(option.hint),
                         }))}
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        {GENERATION_MODE_OPTIONS.find((option) => option.value === generationMode)?.hint}
+                        {(() => {
+                            const current = GENERATION_MODE_OPTIONS.find((option) => option.value === generationMode);
+                            return current ? t(current.hint) : null;
+                        })()}
                     </p>
                 </div>
 
@@ -406,7 +419,7 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label className="label-text" htmlFor="group-join-prefix">
-                                Join prefix
+                                {t('groupEditor.joinPrefix')}
                             </label>
                             <input
                                 id="group-join-prefix"
@@ -416,13 +429,18 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                 placeholder="—"
                             />
                             <p className="field-hint">
-                                Placed before each member’s field. <code>{'{{char}}'}</code> is the member’s name and{' '}
-                                <code>{'<FIELDNAME>'}</code> the field, such as Description.
+                                <RichMessage
+                                    message={t('groupEditor.joinPrefixHint')}
+                                    slots={{
+                                        char: <code>{'{{char}}'}</code>,
+                                        field: <code>{'<FIELDNAME>'}</code>,
+                                    }}
+                                />
                             </p>
                         </div>
                         <div>
                             <label className="label-text" htmlFor="group-join-suffix">
-                                Join suffix
+                                {t('groupEditor.joinSuffix')}
                             </label>
                             <input
                                 id="group-join-suffix"
@@ -431,13 +449,11 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                                 onChange={(event) => setJoinSuffix(event.target.value)}
                                 placeholder="—"
                             />
-                            <p className="field-hint">Placed after each member’s field.</p>
+                            <p className="field-hint">{t('groupEditor.joinSuffixHint')}</p>
                         </div>
                     </div>
                 ) : (
-                    <p className="text-footnote leading-relaxed text-muted">
-                        CatCup generates one reply per turn. Each reply uses the speaking member’s own card.
-                    </p>
+                    <p className="text-footnote leading-relaxed text-muted">{t('groupEditor.swapExplain')}</p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-4">
@@ -449,18 +465,18 @@ export function GroupEditor({ open, group, characters, onClose, onSaved, onDelet
                             disabled={deleteMutation.isPending || saving}
                         >
                             {deleteMutation.isPending ? <Spinner size={14} /> : <Trash2 size={14} />}
-                            Delete group
+                            {t('groupEditor.deleteGroup')}
                         </button>
                     ) : (
                         <span />
                     )}
                     <div className="ml-auto flex items-center gap-2">
                         <button type="button" className="btn-ghost" onClick={onClose}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                         <button type="button" className="btn-primary" onClick={handleSave} disabled={!canSave}>
                             {saving ? <Spinner size={15} /> : null}
-                            {group ? 'Save changes' : 'Create group'}
+                            {t(group ? 'groupEditor.saveChanges' : 'groupEditor.createGroup')}
                         </button>
                     </div>
                 </div>

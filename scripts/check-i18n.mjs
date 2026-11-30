@@ -39,10 +39,7 @@ const SRC = join(ROOT, 'apps', 'web', 'src');
  * Only ever shortened. A file taken off this list that gains an English string
  * later fails again, which is the point.
  */
-export const PENDING = new Set([
-    'apps/web/src/components/GroupEditor.tsx',
-    'apps/web/src/components/QuickReplySettings.tsx',
-]);
+export const PENDING = new Set(['apps/web/src/components/QuickReplySettings.tsx']);
 
 /** Brand names and product terms that are the same in every language. */
 const BRAND = new Set([
