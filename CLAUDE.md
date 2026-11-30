@@ -48,7 +48,7 @@ cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml   # what CI runs, 
 cargo test  --manifest-path apps/desktop/src-tauri/Cargo.toml   # shell unit tests
 ```
 
-Releases are cut by landing a version bump on `main` as a normal squash-merged PR: `.github/workflows/release.yml` notices the untagged `package.json` version, creates the `v<version>` tag on that commit and attaches the Windows installer to the GitHub release. When `TAURI_SIGNING_PRIVATE_KEY` is in the repository secrets it also publishes the signed updater archive and `latest.json`, which is what lets an installed app update itself. The release body comes from that version's `CHANGELOG.md` section. See `CONTRIBUTING.md#releases`.
+Releases are cut by landing a version bump on `main` as a normal squash-merged PR: `.github/workflows/release.yml` notices the untagged `package.json` version, creates the `v<version>` tag on that commit and attaches the Windows installer to the GitHub release. When `TAURI_SIGNING_PRIVATE_KEY` is in the repository secrets it also publishes the signed updater archive and `latest.json`, which is what lets an installed app update itself. The release body is the version's `### Summary` block from `CHANGELOG.md` — a short paragraph and a few one-line bullets, read by `scripts/release-notes.mjs` — not the whole section. See `CONTRIBUTING.md#releases`.
 
 ## Layout
 

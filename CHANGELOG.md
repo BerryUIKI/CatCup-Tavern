@@ -2,14 +2,27 @@
 
 All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling.
 
+## Unreleased
+
+### Changed
+
+- **A release page carries a summary, not the whole changelog section.** The 0.6.0 page reproduced several thousand words of `CHANGELOG.md` verbatim, which is a record for someone bisecting a regression and not a page for someone deciding whether to update. A version section may now open with a `### Summary` block — a paragraph and a few one-line bullets — and `scripts/release-notes.mjs`, which the release workflow runs, publishes exactly that. A section without one falls back to its opening paragraph, which is what every release before this one has. The detailed entries stay where they were; they are simply no longer the release page. The 0.6.0 section is rewritten to show the shape.
+
 ## 0.6.0 — 2026-11-30
 
-A game can be installed as a package and played, and a model can change it. This is the first release of
-game mode: a `.catcup` whose manifest says `catcup.game` installs after every file and media id it names
-has been verified, a run is a folder under the profile with a namespaced state and full-copy
-checkpoints, the Games tab draws the pack's own views and completes its tasks, a conversation can be
-bound to a run from the conversation itself, and a model changes the state through a sentinel block
-with no tool calling anywhere in the path. A game is a file a person installs and carries no code.
+### Summary
+
+Game mode's first release. A game is now a file you install rather than a feature you configure: a
+`.catcup` whose manifest says `catcup.game` installs after every file and media id it names has been
+verified, and the Games tab draws the pack's own views and runs its tasks. A conversation can be bound
+to a run, and a model changes that run's state through a sentinel block — no tool calling anywhere in
+the path. Rollback, writing and the developer panel are still ahead.
+
+- **Install a game pack.** Library → Games → Install a pack, or drop in the sample the app ships.
+- **Play it without a provider.** Views, tasks, progress and gauges are all the pack's.
+- **Bind a chat to a run.** Tools → Game in the chat header; a model's reply can then change the state.
+- **See what a turn did.** Tools → Trace shows the proposed actions, every rejection and the state diff.
+- **Packs can be bigger.** 512 entries and 256 MB, so a pack can carry a picture per entity.
 
 ### Added
 
@@ -20,8 +33,6 @@ with no tool calling anywhere in the path. A game is a file a person installs an
 ### Changed
 
 - **A binding is refused at the point it could not work.** Binding a chat to a run whose pack is missing used to succeed and then quietly do nothing on every reply; it now answers with the pack's id and what to install.
-
-A game can be installed as a package and played, and a model can change it.
 
 ### Added
 
@@ -369,7 +380,7 @@ The appearance release. Every colour, typeface, size, radius and shadow in the i
 - ComfyUI image generation: paste an API-format workflow in Settings → Images and its `%prompt%`, `%negative_prompt%`, `%seed%`, `%width%`, `%height%`, `%steps%`, `%scale%`, `%sampler%`, `%scheduler%` and `%model%` placeholders are filled before the graph is posted to `/prompt`. The adapter polls `/history/<id>`, downloads the first image from `/view`, reports node tracebacks and validation details in errors, and posts `/interrupt` when the browser disconnects or the job times out. Interface-format workflows are rejected with a hint to use **Save (API Format)**; the default is SillyTavern's starter graph with `CatCup` as the filename prefix.
 - CharX import and export. A `.charx` package (RisuAI's ZIP format) is imported from the character library: the card becomes a PNG card when it has a PNG icon, or a JSON card otherwise, and every `assets/**` file is kept under `data/character-assets/<character>/`. The character editor exports a V3 `card.json` with the PNG image as its icon and the stored assets, so a package round-trips; Risu `module.risum` bundles and `.charx` embedded-JPEG files are not imported. ZIP entries are checked for path traversal and capped at 200 files, 25 MB per file and 60 MB in total.
 - Character library improvements: a star on every card toggles SillyTavern's `data.extensions.fav` flag (read from a legacy root `fav` on flat cards), a favorites-only filter and favorite-first sorting, tag chips with multi-select AND filtering, sorting by name A–Z/Z–A, recently changed, newest created and favorites, and a selection mode for bulk favorite/unfavorite, add/remove tag and delete. Bulk tag edits leave existing tag spelling untouched and skip redundant writes. New endpoints: `PATCH /api/characters/:id/favorite` and `POST /api/characters/bulk`. A card's first write stamps a V2/V3 `creation_date` when it has none, so the creation sort survives atomic file replacement; bulk delete keeps chat files on disk.
-- GitHub Actions builds the Windows installer when a merge into `main` carries an untagged version, or when a `v*` tag is pushed, and attaches it to the matching GitHub release, using that version's `CHANGELOG.md` section as the release body. Run the Release workflow manually with an existing tag to rebuild or republish an installer.
+- GitHub Actions builds the Windows installer when a merge into `main` carries an untagged version, or when a `v*` tag is pushed, and attaches it to the matching GitHub release, using that version's `CHANGELOG.md` summary as the release body. Run the Release workflow manually with an existing tag to rebuild or republish an installer.
 - `main` and `dev` are protected on GitHub: both only change through a pull request whose `Typecheck, lint, test and build` check passes, and neither accepts a force push or deletion. `main` additionally requires the branch to be up to date before merging. Branches are named by prefix (`feat/`, `fix/`, `docs/`, `ci/`, `chore/`, `release/`, `hotfix/`) and deleted once merged.
 - Releases are cut automatically from `main`. A merge into `main` whose `package.json` version has no tag yet creates the `v<version>` tag on that commit and runs the installer build and release publish in one pass, so tagging by hand is no longer part of the flow. A merge whose version is already tagged is skipped.
 - Settings and provider management were redesigned around the new `docs/DESIGN.md` system. Settings now uses a grouped left navigation (Model, Prompt, Chat, Media, About) at 768 px and wider, with a section select on narrow screens, so all eleven sections stay reachable. Providers is a master–detail panel: adding one starts from a type template, the list shows Active, Disabled and missing-key state, **Fetch models** and **Test connection** both run against the unsaved form, **Advanced** exposes custom request headers, and the provider actions are separated from the save bar. Unsaved provider and Generation edits are protected by a three-way guard (Save and continue, Discard changes, Keep editing) when switching provider, switching section or closing the dialog. Clearing a stored API key is staged and applied on save. New endpoint: `POST /api/providers/test`.
