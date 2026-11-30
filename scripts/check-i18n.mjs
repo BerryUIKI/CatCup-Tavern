@@ -47,7 +47,6 @@ export const PENDING = new Set([
     'apps/web/src/components/GroupChatView.tsx',
     'apps/web/src/components/GroupEditor.tsx',
     'apps/web/src/components/QuickReplySettings.tsx',
-    'apps/web/src/components/RegexSettings.tsx',
 ]);
 
 /** Brand names and product terms that are the same in every language. */
