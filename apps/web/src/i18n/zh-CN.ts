@@ -306,6 +306,43 @@ export const zhCNMessages: DeepMirror<Messages> = {
         languageHint: '随这个档案一起保存。它改变的是应用自己的文字——菜单、按钮、提示——而不是模型写出的内容。',
         languageChanged: '界面语言已切换为{language}。',
         languageFailed: '无法切换界面语言。',
+        skinIntro: '皮肤会改变颜色、字体、间距和阴影——也就是界面被绘制出来的一切，但不改变它的行为。',
+        skinMissing: '这个档案选择的皮肤已不再安装，因此显示的是内置主题。',
+        installedSkins: '已安装的皮肤',
+        builtInTheme: '内置主题',
+        builtInHint: '这个应用自带的酒馆账本外观。',
+        active: '使用中',
+        use: '使用',
+        preview: '预览',
+        editSkin: '编辑 {name}',
+        exportSkin: '将 {name} 导出为 .catcup',
+        remove: '移除',
+        newSkin: '新建皮肤',
+        installSkin: '安装皮肤…',
+        chooseSkinFile: '选择皮肤文件',
+        clearPreview: '只从这个窗口清掉皮肤，不改变已保存的选择',
+        showBuiltIn: '预览内置主题',
+        previewHeading: '预览 — {name}',
+        closePreview: '关闭预览',
+        surfaceHint:
+            '这个皮肤作用于某个界面，而不是整个窗口，所以它在这里演示，由请求它的视图来应用。这个方框之外不会有任何变化。',
+        sampleBody: '正文排在皮肤自己的底色上，使用它自己的字号体系。',
+        samplePrimary: '一个主要操作',
+        sampleSecondary: '一个次要操作',
+        installHeading: '安装 {name}？',
+        fieldFile: '文件',
+        fieldVersion: '版本',
+        fieldAppliesTo: '作用范围',
+        fieldTokens: '变量',
+        fieldLicence: '许可',
+        scopeWindow: '整个窗口',
+        scopeSurfaces: '只有应用指定的内容',
+        contrastWarning: '这不会阻止安装。放在这里，是为了让「一套不容易读的皮肤」是一个选择，而不是一个意外。',
+        unreadableColors: '有颜色对使用了检查器读不懂的写法，因此没有测量。',
+        installAndUse: '安装并使用',
+        scopedToView: ' · 仅限某个视图',
+        schemeTheme: '{scheme} 主题',
+        unreadableSuffix: '因此没有测量',
     },
     newCharacter: {
         title: '新建角色',
@@ -560,6 +597,12 @@ export const zhCNMessages: DeepMirror<Messages> = {
         countWorlds: '世界书',
         countPresets: '预设',
     },
+
+    scopeFilter: {
+        all: '全部',
+        profile: '本档案',
+        shared: '共享',
+    },
 };
 
 export const zhAboutText = {
@@ -679,5 +722,13 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     /** `importFromInstall`: what an alias run over one book would cost. */
     importRequests: {
         other: '{count} 次请求 · 约 {tokens} tokens',
+    },
+    /** `appearance`: contrast pairs in an installing skin that miss AA. */
+    contrastFailing: {
+        other: '{count} 组低于 4.5:1',
+    },
+    /** `appearance`: pairs whose colour syntax the checker skipped. */
+    unreadablePairs: {
+        other: '{count} 组颜色使用了检查器读不懂的写法',
     },
 };

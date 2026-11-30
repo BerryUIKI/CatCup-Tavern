@@ -101,7 +101,7 @@ async function readSkinFile(file: File): Promise<PendingSkin> {
 }
 
 export function AppearanceSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
-    const { t } = useI18n();
+    const { t, tp } = useI18n();
     const { setLocale } = useLocale();
     const settings = useSettings().data;
     const updateSettings = useUpdateSettings();
@@ -280,10 +280,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                 />
             </section>
 
-            <p className="text-sm leading-relaxed text-muted">
-                A skin changes colours, type, spacing and elevation — everything the interface is painted with, and
-                nothing about how it behaves.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('appearance.skinIntro')}</p>
 
             {missingReference ? (
                 <div
@@ -291,15 +288,13 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                     className="flex items-start gap-2 rounded-xl border border-danger/40 bg-wine/10 px-3 py-2 text-sm text-parchment-dim"
                 >
                     <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
-                    <span>
-                        The skin this profile selected is no longer installed, so the built-in theme is showing.
-                    </span>
+                    <span>{t('appearance.skinMissing')}</span>
                 </div>
             ) : null}
 
             <section aria-labelledby="skin-list-heading">
                 <h3 id="skin-list-heading" className="mb-2 text-sm font-medium text-parchment">
-                    Installed skins
+                    {t('appearance.installedSkins')}
                 </h3>
 
                 <ul className="space-y-2">
@@ -313,13 +308,13 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                             <Paintbrush size={16} aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm text-parchment">Built-in theme</p>
-                            <p className="truncate text-footnote text-muted">The tavern ledger this app ships with.</p>
+                            <p className="truncate text-sm text-parchment">{t('appearance.builtInTheme')}</p>
+                            <p className="truncate text-footnote text-muted">{t('appearance.builtInHint')}</p>
                         </div>
                         {active === null ? (
                             <span className="flex items-center gap-1 text-xs text-amber">
                                 <Check size={13} aria-hidden="true" />
-                                Active
+                                {t('appearance.active')}
                             </span>
                         ) : (
                             <button
@@ -328,7 +323,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                 onClick={() => void choose(null)}
                                 disabled={updateSettings.isPending}
                             >
-                                Use
+                                {t('appearance.use')}
                             </button>
                         )}
                     </li>
@@ -356,14 +351,14 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate text-sm text-parchment">{skin.name}</p>
                                     <p className="truncate text-footnote text-muted">
-                                        {skin.description ?? `${skin.colorScheme} theme`}
-                                        {skin.scope === 'surface' ? ' · scoped to a view' : ''}
+                                        {skin.description ?? t('appearance.schemeTheme', { scheme: skin.colorScheme })}
+                                        {skin.scope === 'surface' ? t('appearance.scopedToView') : ''}
                                     </p>
                                 </div>
                                 {isActive ? (
                                     <span className="flex items-center gap-1 text-xs text-amber">
                                         <Check size={13} aria-hidden="true" />
-                                        Active
+                                        {t('appearance.active')}
                                     </span>
                                 ) : (
                                     <button
@@ -372,14 +367,14 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                         onClick={() => void choose(skin)}
                                         disabled={updateSettings.isPending}
                                     >
-                                        {skin.scope === 'surface' ? 'Preview' : 'Use'}
+                                        {t(skin.scope === 'surface' ? 'appearance.preview' : 'appearance.use')}
                                     </button>
                                 )}
                                 <button
                                     type="button"
                                     className="icon-btn"
-                                    title={`Edit ${skin.name}`}
-                                    aria-label={`Edit ${skin.name}`}
+                                    title={t('appearance.editSkin', { name: skin.name })}
+                                    aria-label={t('appearance.editSkin', { name: skin.name })}
                                     onClick={() => setEditing(skin)}
                                 >
                                     <Pencil size={14} />
@@ -388,8 +383,8 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                     className="icon-btn"
                                     href={`/api/skins/${encodeURIComponent(skin.id)}/export`}
                                     download
-                                    title={`Export ${skin.name} as a .catcup`}
-                                    aria-label={`Export ${skin.name}`}
+                                    title={t('appearance.exportSkin', { name: skin.name })}
+                                    aria-label={t('appearance.exportSkin', { name: skin.name })}
                                 >
                                     <Download size={14} />
                                 </a>
@@ -398,7 +393,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                     className="btn-ghost px-2 py-1 text-xs hover:border-danger/50 hover:text-danger"
                                     onClick={() => void remove(skin)}
                                 >
-                                    Remove
+                                    {t('appearance.remove')}
                                 </button>
                             </li>
                         );
@@ -408,7 +403,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button type="button" className="btn-primary" onClick={() => setEditing(null)}>
                         <Plus size={15} />
-                        New skin
+                        {t('appearance.newSkin')}
                     </button>
                     <button
                         type="button"
@@ -421,14 +416,14 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                         ) : (
                             <Upload size={15} />
                         )}
-                        Install a skin…
+                        {t('appearance.installSkin')}
                     </button>
                     <input
                         ref={fileRef}
                         type="file"
                         accept=".catcup,.json,application/json"
                         className="hidden"
-                        aria-label="Choose a skin file"
+                        aria-label={t('appearance.chooseSkinFile')}
                         onChange={(event) => {
                             const file = event.target.files?.[0];
                             event.target.value = '';
@@ -443,10 +438,10 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                 applySkin(null);
                                 setActive(null);
                             }}
-                            title="Clear the skin from this window without changing what is saved"
+                            title={t('appearance.clearPreview')}
                         >
                             <RotateCcw size={15} />
-                            Preview the built-in theme
+                            {t('appearance.showBuiltIn')}
                         </button>
                     ) : null}
                 </div>
@@ -456,27 +451,22 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                 <section aria-labelledby="skin-preview-heading">
                     <div className="mb-2 flex items-center justify-between gap-2">
                         <h3 id="skin-preview-heading" className="text-sm font-medium text-parchment">
-                            Preview — {preview.name}
+                            {t('appearance.previewHeading', { name: preview.name })}
                         </h3>
                         <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setPreview(null)}>
-                            Close preview
+                            {t('appearance.closePreview')}
                         </button>
                     </div>
-                    <p className="mb-2 text-footnote leading-relaxed text-muted">
-                        This skin is scoped to a surface rather than the window, so it is shown here and applied by
-                        whatever view asks for it. Nothing outside this box changes.
-                    </p>
+                    <p className="mb-2 text-footnote leading-relaxed text-muted">{t('appearance.surfaceHint')}</p>
                     <SkinSurface skin={preview} className="rounded-xl border border-line bg-surface p-4">
                         <p className="font-display text-lg text-parchment">{preview.name}</p>
-                        <p className="mt-1 text-sm text-parchment-dim">
-                            Body text sits on the skin&rsquo;s own surface, inside its own type scale.
-                        </p>
+                        <p className="mt-1 text-sm text-parchment-dim">{t('appearance.sampleBody')}</p>
                         <div className="mt-3 flex items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-sm font-semibold text-ink">
-                                A primary action
+                                {t('appearance.samplePrimary')}
                             </span>
                             <span className="rounded-lg border border-line px-3 py-1.5 text-sm text-parchment-dim">
-                                A secondary one
+                                {t('appearance.sampleSecondary')}
                             </span>
                         </div>
                     </SkinSurface>
@@ -489,22 +479,26 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                     className="rounded-xl border border-line bg-surface-2/60 p-4"
                 >
                     <h3 id="skin-review-heading" className="font-display text-base text-parchment">
-                        Install {pending.manifest.name}?
+                        {t('appearance.installHeading', { name: pending.manifest.name })}
                     </h3>
                     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                        <dt className="text-muted">File</dt>
+                        <dt className="text-muted">{t('appearance.fieldFile')}</dt>
                         <dd className="truncate text-parchment-dim">{pending.fileName}</dd>
-                        <dt className="text-muted">Version</dt>
+                        <dt className="text-muted">{t('appearance.fieldVersion')}</dt>
                         <dd className="text-parchment-dim">{pending.manifest.version}</dd>
-                        <dt className="text-muted">Applies to</dt>
+                        <dt className="text-muted">{t('appearance.fieldAppliesTo')}</dt>
                         <dd className="text-parchment-dim">
-                            {pending.manifest.scope === 'app' ? 'The whole window' : 'Only content the app scopes'}
+                            {t(
+                                pending.manifest.scope === 'app'
+                                    ? 'appearance.scopeWindow'
+                                    : 'appearance.scopeSurfaces',
+                            )}
                         </dd>
-                        <dt className="text-muted">Tokens</dt>
+                        <dt className="text-muted">{t('appearance.fieldTokens')}</dt>
                         <dd className="text-parchment-dim">{Object.keys(pending.installed.properties).length}</dd>
                         {pending.manifest.license ? (
                             <>
-                                <dt className="text-muted">Licence</dt>
+                                <dt className="text-muted">{t('appearance.fieldLicence')}</dt>
                                 <dd className="truncate text-parchment-dim">{pending.manifest.license}</dd>
                             </>
                         ) : null}
@@ -514,9 +508,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                         <div className="mt-3">
                             <p className="flex items-center gap-1.5 text-sm text-amber">
                                 <AlertTriangle size={14} aria-hidden="true" />
-                                {pending.warnings.length === 1
-                                    ? 'One pair falls under 4.5:1'
-                                    : `${pending.warnings.length} pairs fall under 4.5:1`}
+                                {tp('contrastFailing', pending.warnings.length)}
                             </p>
                             <ul className="mt-1 space-y-0.5 text-footnote text-muted">
                                 {pending.warnings.map((warning) => (
@@ -526,27 +518,23 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                                 ))}
                             </ul>
                             <p className="mt-1.5 text-footnote leading-relaxed text-muted">
-                                This does not stop the install. It is here so a skin that is hard to read is a choice
-                                rather than a surprise.
+                                {t('appearance.contrastWarning')}
                             </p>
                         </div>
                     ) : null}
 
                     {pending.unreadable.length > 0 ? (
                         <p className="mt-2 text-footnote leading-relaxed text-muted">
-                            {pending.unreadable.length === 1
-                                ? 'One pair uses a colour syntax the checker cannot read'
-                                : `${pending.unreadable.length} pairs use a colour syntax the checker cannot read`}
-                            , so they were not measured.
+                            {tp('unreadablePairs', pending.unreadable.length)}, {t('appearance.unreadableSuffix')}
                         </p>
                     ) : null}
 
                     <div className="mt-4 flex items-center justify-end gap-2">
                         <button type="button" className="btn-ghost" onClick={() => setPending(null)}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                         <button type="button" className="btn-primary" onClick={() => void accept()}>
-                            Install and use
+                            {t('appearance.installAndUse')}
                         </button>
                     </div>
                 </section>

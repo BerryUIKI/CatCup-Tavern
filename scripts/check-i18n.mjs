@@ -40,7 +40,6 @@ const SRC = join(ROOT, 'apps', 'web', 'src');
  * later fails again, which is the point.
  */
 export const PENDING = new Set([
-    'apps/web/src/components/AppearanceSettings.tsx',
     'apps/web/src/components/BookDistillDialog.tsx',
     'apps/web/src/components/CharacterEditor.tsx',
     'apps/web/src/components/CharacterLibrary.tsx',

@@ -2,11 +2,7 @@ import type { ScopeFilter } from '@catcup/shared';
 import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 
-const OPTIONS: { value: ScopeFilter; label: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'profile', label: 'This profile' },
-    { value: 'shared', label: 'Shared' },
-];
+const OPTIONS: ScopeFilter[] = ['all', 'profile', 'shared'];
 
 /**
  * The scope filter that joins the library's existing filter row.
@@ -38,26 +34,26 @@ export function ScopeFilterRow({
         <fieldset className="flex items-center gap-1">
             <legend className="sr-only">{t('shared.whichItemsToShow')}</legend>
             {OPTIONS.map((option) => {
-                const count = option.value === 'all' ? undefined : counts?.[option.value];
+                const count = option === 'all' ? undefined : counts?.[option];
                 return (
                     <label
                         className={cn(
                             'cursor-pointer rounded-full border px-2 py-0.5 text-caption transition',
-                            value === option.value
+                            value === option
                                 ? 'border-amber/50 bg-amber/15 text-amber'
                                 : 'border-line/70 text-muted hover:text-parchment',
                         )}
-                        key={option.value}
+                        key={option}
                     >
                         <input
-                            checked={value === option.value}
+                            checked={value === option}
                             className="sr-only"
                             name="library-scope"
-                            onChange={() => onChange(option.value)}
+                            onChange={() => onChange(option)}
                             type="radio"
-                            value={option.value}
+                            value={option}
                         />
-                        {option.label}
+                        {t(`scopeFilter.${option}`)}
                         {count ? ` (${count})` : ''}
                     </label>
                 );

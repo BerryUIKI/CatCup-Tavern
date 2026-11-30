@@ -311,6 +311,45 @@ export const en = {
             'Saved with this profile. It changes the app’s own words — menus, buttons, hints — and not what the model writes.',
         languageChanged: 'The interface language is now {language}.',
         languageFailed: 'Could not change the interface language.',
+        skinIntro:
+            'A skin changes colours, type, spacing and elevation — everything the interface is painted with, and nothing about how it behaves.',
+        skinMissing: 'The skin this profile selected is no longer installed, so the built-in theme is showing.',
+        installedSkins: 'Installed skins',
+        builtInTheme: 'Built-in theme',
+        builtInHint: 'The tavern ledger this app ships with.',
+        active: 'Active',
+        use: 'Use',
+        preview: 'Preview',
+        editSkin: 'Edit {name}',
+        exportSkin: 'Export {name} as a .catcup',
+        remove: 'Remove',
+        newSkin: 'New skin',
+        installSkin: 'Install a skin…',
+        chooseSkinFile: 'Choose a skin file',
+        clearPreview: 'Clear the skin from this window without changing what is saved',
+        showBuiltIn: 'Preview the built-in theme',
+        previewHeading: 'Preview — {name}',
+        closePreview: 'Close preview',
+        surfaceHint:
+            'This skin is scoped to a surface rather than the window, so it is shown here and applied by whatever view asks for it. Nothing outside this box changes.',
+        sampleBody: 'Body text sits on the skin’s own surface, inside its own type scale.',
+        samplePrimary: 'A primary action',
+        sampleSecondary: 'A secondary one',
+        installHeading: 'Install {name}?',
+        fieldFile: 'File',
+        fieldVersion: 'Version',
+        fieldAppliesTo: 'Applies to',
+        fieldTokens: 'Tokens',
+        fieldLicence: 'Licence',
+        scopeWindow: 'The whole window',
+        scopeSurfaces: 'Only content the app scopes',
+        contrastWarning:
+            'This does not stop the install. It is here so a skin that is hard to read is a choice rather than a surprise.',
+        unreadableColors: 'Colour pairs use a syntax the checker cannot read, so they were not measured.',
+        installAndUse: 'Install and use',
+        scopedToView: ' · scoped to a view',
+        schemeTheme: '{scheme} theme',
+        unreadableSuffix: 'so they were not measured',
     },
     newCharacter: {
         title: 'New character',
@@ -576,6 +615,12 @@ export const en = {
         countWorlds: 'World info',
         countPresets: 'Presets',
     },
+
+    scopeFilter: {
+        all: 'All',
+        profile: 'This profile',
+        shared: 'Shared',
+    },
 } as const;
 
 export const aboutText = {
@@ -663,6 +708,16 @@ export const enPlurals = {
     importRequests: {
         one: '{count} request · ~{tokens} tokens',
         other: '{count} requests · ~{tokens} tokens',
+    },
+    /** `appearance`: contrast pairs in an installing skin that miss AA. */
+    contrastFailing: {
+        one: 'One pair falls under 4.5:1',
+        other: '{count} pairs fall under 4.5:1',
+    },
+    /** `appearance`: pairs whose colour syntax the checker skipped. */
+    unreadablePairs: {
+        one: 'One colour pair uses a syntax the checker cannot read',
+        other: '{count} colour pairs use a syntax the checker cannot read',
     },
 } as const;
 
