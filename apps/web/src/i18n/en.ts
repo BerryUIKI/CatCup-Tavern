@@ -815,6 +815,43 @@ export const en = {
         notPolling: 'Not polling.',
         connected: ' Connected to @{username}.',
     },
+
+    memorySettings: {
+        saved: 'Memory settings saved.',
+        saveFailed: 'Could not save memory settings.',
+        intro: 'The summary is stored in the chat file on the message it covers, so it travels with the chat. Automatic updates run after a reply when the update interval is reached; you can always summarize or edit the summary from the Memory button in a chat.',
+        autoUpdate: 'Update the summary automatically after replies',
+        triggersZero: 'Both update triggers are 0, so automatic updates will not run until one is raised.',
+        appendOnly: 'Keep every summary, and never rewrite an older one',
+        appendOnlyHint:
+            'Off (the default) is what the other client does: each summary replaces the last, so detail that does not fit the word limit is lost for good. On, each summary covers a settled range and is kept, and the prompt carries the newest plus the opening — a long chat forgets its middle rather than its beginning.',
+        appendOnlyPromptNote:
+            'The stock prompt asks the model to build on the previous summary, which append-only mode does not send. It is swapped for a version that does not; write your own prompt above to override that.',
+        summaryPrompt: 'Summary prompt',
+        promptHint: 'Sent to the model. {macro} becomes the target length; other macros expand as usual.',
+        default: 'Default',
+        targetLength: 'Target summary length (words)',
+        updateEveryMessages: 'Update every N messages',
+        messagesZero: '0 disables the message interval.',
+        updateEveryWords: 'Update every N words',
+        wordsZero: '0 disables the word trigger. Both triggers may be active.',
+        messagesPerRequest: 'Messages per summary request',
+        messagesPerRequestZero: '0 sends as much as the context budget allows.',
+        template: 'Injection template',
+        templateHint: '{macro} is replaced with the stored summary.',
+        position: 'Injection position',
+        positionNone: 'None (not injected)',
+        positionBeforeMain: 'Before the main prompt',
+        positionAfterMain: 'After the main prompt',
+        positionInChat: 'In chat at depth',
+        role: 'Role',
+        roleSystem: 'System',
+        roleUser: 'User',
+        roleAssistant: 'Assistant',
+        depth: 'Depth',
+        scan: 'Include the summary in World Info scanning',
+        save: 'Save memory settings',
+    },
 } as const;
 
 export const aboutText = {

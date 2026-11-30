@@ -1,24 +1,26 @@
 import { DEFAULT_MEMORY_PROMPT, memorySettingsSchema } from '@catcup/shared';
 import { RotateCcw, Save } from 'lucide-react';
-
 import { useSettings, useUpdateSettings } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { type RegisterSettingsDraft, useSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
 
 const POSITIONS = [
-    { value: -1, label: 'None (not injected)' },
-    { value: 2, label: 'Before the main prompt' },
-    { value: 0, label: 'After the main prompt' },
-    { value: 1, label: 'In chat at depth' },
-];
+    { value: -1, label: 'memorySettings.positionNone' },
+    { value: 2, label: 'memorySettings.positionBeforeMain' },
+    { value: 0, label: 'memorySettings.positionAfterMain' },
+    { value: 1, label: 'memorySettings.positionInChat' },
+] as const;
 
 const ROLES = [
-    { value: 0, label: 'System' },
-    { value: 1, label: 'User' },
-    { value: 2, label: 'Assistant' },
-];
+    { value: 0, label: 'memorySettings.roleSystem' },
+    { value: 1, label: 'memorySettings.roleUser' },
+    { value: 2, label: 'memorySettings.roleAssistant' },
+] as const;
 
 /**
  * Summary memory settings, mirroring SillyTavern's Memory extension.
@@ -27,6 +29,8 @@ const ROLES = [
  * the numeric controls are the same knobs the extension exposes.
  */
 export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settings = useSettings().data;
     const updateSettings = useUpdateSettings();
     const pushToast = useAppStore((state) => state.pushToast);
@@ -42,10 +46,10 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
         try {
             await updateSettings.mutateAsync({ memory: form });
             markSaved();
-            pushToast('Memory settings saved.', 'success');
+            pushToast(t('memorySettings.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save memory settings.', 'error');
+            pushErrorToast('memorySettings.saveFailed', error);
             return false;
         }
     };
@@ -58,11 +62,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
 
     return (
         <div className="space-y-5 p-5">
-            <p className="text-sm leading-relaxed text-muted">
-                The summary is stored in the chat file on the message it covers, so it travels with the chat. Automatic
-                updates run after a reply when the update interval is reached; you can always summarize or edit the
-                summary from the Memory button in a chat.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('memorySettings.intro')}</p>
 
             <label className="flex items-center gap-2 text-sm text-parchment-dim">
                 <input
@@ -71,12 +71,10 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                     onChange={(event) => set('enabled', event.target.checked)}
                     className="size-4 accent-amber"
                 />
-                Update the summary automatically after replies
+                {t('memorySettings.autoUpdate')}
             </label>
             {form.enabled && form.promptInterval <= 0 && form.promptForceWords <= 0 ? (
-                <p className="text-footnote text-amber">
-                    Both update triggers are 0, so automatic updates will not run until one is raised.
-                </p>
+                <p className="text-footnote text-amber">{t('memorySettings.triggersZero')}</p>
             ) : null}
 
             <div className="rounded-xl border border-line-soft bg-surface/40 px-3 py-2.5">
@@ -88,27 +86,22 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         onChange={(event) => set('appendOnly', event.target.checked)}
                     />
                     <span>
-                        Keep every summary, and never rewrite an older one
+                        {t('memorySettings.appendOnly')}
                         <span className="mt-0.5 block text-footnote leading-relaxed text-muted">
-                            Off (the default) is what the other client does: each summary replaces the last, so detail
-                            that does not fit the word limit is lost for good. On, each summary covers a settled range
-                            and is kept, and the prompt carries the newest plus the opening — a long chat forgets its
-                            middle rather than its beginning.
+                            {t('memorySettings.appendOnlyHint')}
                         </span>
                     </span>
                 </label>
                 {form.appendOnly && form.prompt === DEFAULT_MEMORY_PROMPT ? (
                     <p className="mt-2 text-footnote leading-relaxed text-muted">
-                        The stock prompt asks the model to build on the previous summary, which append-only mode does
-                        not send. It is swapped for a version that does not; write your own prompt above to override
-                        that.
+                        {t('memorySettings.appendOnlyPromptNote')}
                     </p>
                 ) : null}
             </div>
 
             <div>
                 <label className="label-text" htmlFor="memory-prompt">
-                    Summary prompt
+                    {t('memorySettings.summaryPrompt')}
                 </label>
                 <textarea
                     id="memory-prompt"
@@ -118,8 +111,10 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                 />
                 <div className="mt-1 flex items-center justify-between text-footnote text-muted">
                     <span>
-                        Sent to the model. <code>{'{{words}}'}</code> becomes the target length; other macros expand as
-                        usual.
+                        <RichMessage
+                            message={t('memorySettings.promptHint')}
+                            slots={{ macro: <code>{'{{words}}'}</code> }}
+                        />
                     </span>
                     <button
                         type="button"
@@ -127,7 +122,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         onClick={() => set('prompt', DEFAULT_MEMORY_PROMPT)}
                     >
                         <RotateCcw size={12} />
-                        Default
+                        {t('memorySettings.default')}
                     </button>
                 </div>
             </div>
@@ -135,7 +130,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label className="label-text" htmlFor="memory-words">
-                        Target summary length (words)
+                        {t('memorySettings.targetLength')}
                     </label>
                     <input
                         id="memory-words"
@@ -149,7 +144,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                 </div>
                 <div>
                     <label className="label-text" htmlFor="memory-interval">
-                        Update every N messages
+                        {t('memorySettings.updateEveryMessages')}
                     </label>
                     <input
                         id="memory-interval"
@@ -160,11 +155,11 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         value={form.promptInterval}
                         onChange={(event) => set('promptInterval', Number(event.target.value))}
                     />
-                    <p className="mt-1 text-footnote text-muted">0 disables the message interval.</p>
+                    <p className="mt-1 text-footnote text-muted">{t('memorySettings.messagesZero')}</p>
                 </div>
                 <div>
                     <label className="label-text" htmlFor="memory-force-words">
-                        Update every N words
+                        {t('memorySettings.updateEveryWords')}
                     </label>
                     <input
                         id="memory-force-words"
@@ -175,13 +170,11 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         value={form.promptForceWords}
                         onChange={(event) => set('promptForceWords', Number(event.target.value))}
                     />
-                    <p className="mt-1 text-footnote text-muted">
-                        0 disables the word trigger. Both triggers may be active.
-                    </p>
+                    <p className="mt-1 text-footnote text-muted">{t('memorySettings.wordsZero')}</p>
                 </div>
                 <div>
                     <label className="label-text" htmlFor="memory-max-messages">
-                        Messages per summary request
+                        {t('memorySettings.messagesPerRequest')}
                     </label>
                     <input
                         id="memory-max-messages"
@@ -192,14 +185,14 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         value={form.maxMessages}
                         onChange={(event) => set('maxMessages', Number(event.target.value))}
                     />
-                    <p className="mt-1 text-footnote text-muted">0 sends as much as the context budget allows.</p>
+                    <p className="mt-1 text-footnote text-muted">{t('memorySettings.messagesPerRequestZero')}</p>
                 </div>
             </div>
 
             <div className="border-t border-line-soft pt-4">
                 <div>
                     <label className="label-text" htmlFor="memory-template">
-                        Injection template
+                        {t('memorySettings.template')}
                     </label>
                     <input
                         id="memory-template"
@@ -208,7 +201,10 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         onChange={(event) => set('template', event.target.value)}
                     />
                     <p className="mt-1 text-footnote text-muted">
-                        <code>{'{{summary}}'}</code> is replaced with the stored summary.
+                        <RichMessage
+                            message={t('memorySettings.templateHint')}
+                            slots={{ macro: <code>{'{{summary}}'}</code> }}
+                        />
                     </p>
                 </div>
 
@@ -216,12 +212,12 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                     <div>
                         <Select<string>
                             id="memory-position"
-                            label="Injection position"
+                            label={t('memorySettings.position')}
                             value={String(form.position)}
                             onChange={(value) => set('position', Number(value))}
                             options={POSITIONS.map((position) => ({
                                 value: String(position.value),
-                                label: position.label,
+                                label: t(position.label),
                             }))}
                         />
                     </div>
@@ -229,7 +225,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         {form.position === 1 ? (
                             <div>
                                 <label className="label-text" htmlFor="memory-depth">
-                                    Depth
+                                    {t('memorySettings.depth')}
                                 </label>
                                 <input
                                     id="memory-depth"
@@ -245,12 +241,12 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         <div>
                             <Select<string>
                                 id="memory-role"
-                                label="Role"
+                                label={t('memorySettings.role')}
                                 value={String(form.role)}
                                 onChange={(value) => set('role', Number(value))}
                                 options={ROLES.map((role) => ({
                                     value: String(role.value),
-                                    label: role.label,
+                                    label: t(role.label),
                                 }))}
                             />
                         </div>
@@ -264,12 +260,12 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                         onChange={(event) => set('scan', event.target.checked)}
                         className="size-4 accent-amber"
                     />
-                    Include the summary in World Info scanning
+                    {t('memorySettings.scan')}
                 </label>
             </div>
 
             <div className="flex items-center justify-end gap-3">
-                <p className="text-footnote text-muted">{dirty ? 'Unsaved changes.' : 'Saved.'}</p>
+                <p className="text-footnote text-muted">{t(dirty ? 'shared.unsaved' : 'shared.saved')}</p>
                 <button
                     type="button"
                     className="btn-primary"
@@ -277,7 +273,7 @@ export function MemorySettings({ registerDraft }: { registerDraft?: RegisterSett
                     disabled={updateSettings.isPending || !dirty}
                 >
                     {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                    Save memory settings
+                    {t('memorySettings.save')}
                 </button>
             </div>
         </div>

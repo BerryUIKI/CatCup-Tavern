@@ -790,6 +790,43 @@ export const zhCNMessages: DeepMirror<Messages> = {
         notPolling: '未在轮询。',
         connected: ' 已连接到 @{username}。',
     },
+
+    memorySettings: {
+        saved: '记忆设置已保存。',
+        saveFailed: '无法保存记忆设置。',
+        intro: '摘要保存在聊天文件里、它所概括的那条消息上，因此会跟着聊天一起走。达到更新间隔后，每次回复之后都会自动更新；你也可以随时从聊天里的「记忆」按钮总结或编辑摘要。',
+        autoUpdate: '回复后自动更新摘要',
+        triggersZero: '两个更新触发条件都是 0，在把其中一个调高之前，自动更新不会运行。',
+        appendOnly: '保留每一份摘要，永不改写旧的',
+        appendOnlyHint:
+            '关闭（默认）是另一个客户端的做法：每份摘要替换上一份，超出字数限制的细节就永久丢失了。开启后，每份摘要覆盖一段已经稳定的区间并保留下来，提示词里会带上最新的和开头的——长聊会忘掉中段，而不是开头。',
+        appendOnlyPromptNote:
+            '默认提示词要求模型在上一份摘要的基础上续写，而追加模式不会发送上一份。这里会换成一个不这样要求的版本；如果你自己在上方写了提示词，则以你的为准。',
+        summaryPrompt: '摘要提示词',
+        promptHint: '发送给模型。{macro} 会替换为目标字数；其他宏照常展开。',
+        default: '恢复默认',
+        targetLength: '摘要目标字数',
+        updateEveryMessages: '每 N 条消息更新',
+        messagesZero: '0 表示关闭按消息数触发。',
+        updateEveryWords: '每 N 个字更新',
+        wordsZero: '0 表示关闭按字数触发。两个触发条件可以同时生效。',
+        messagesPerRequest: '每次摘要请求的消息数',
+        messagesPerRequestZero: '0 表示在上下文预算允许的范围内尽量多送。',
+        template: '注入模板',
+        templateHint: '{macro} 会被替换成已保存的摘要。',
+        position: '注入位置',
+        positionNone: '不注入',
+        positionBeforeMain: '主提示词之前',
+        positionAfterMain: '主提示词之后',
+        positionInChat: '聊天中指定深度处',
+        role: '角色',
+        roleSystem: '系统',
+        roleUser: '用户',
+        roleAssistant: '助手',
+        depth: '深度',
+        scan: '让摘要参与世界书扫描',
+        save: '保存记忆设置',
+    },
 };
 
 export const zhAboutText = {
