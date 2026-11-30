@@ -1139,6 +1139,49 @@ export const en = {
         loadFailed: 'Settings could not be loaded',
         noSettingsReturned: 'The server did not return the settings.',
     },
+    skinEditor: {
+        titleEdit: 'Edit skin — {name}',
+        titleNew: 'New skin',
+        name: 'Name',
+        id: 'Id',
+        idHintInstalled: 'A skin keeps the id it was installed under.',
+        idHintNew: 'The file name it is stored under. Follows the name until you type one.',
+        description: 'Description',
+        descriptionPlaceholder: 'One sentence, shown in the list',
+        version: 'Version',
+        appliesTo: 'Applies to',
+        scopeApp: 'The whole window',
+        scopeAppHint: 'Every view wears it, Settings included.',
+        scopeSurface: 'Content the app scopes',
+        scopeSurfaceHint: 'Shown in a preview box, and wherever a view asks for it.',
+        colourScheme: 'Colour scheme',
+        schemeDark: 'Dark',
+        schemeLight: 'Light',
+        schemeLightHint: 'Recorded for later; nothing reads it yet.',
+        tokens: 'Tokens',
+        nothingSet: 'Nothing set — this skin changes nothing yet',
+        preview: 'Preview',
+        sampleBody: 'Body text sits on the skin’s surface, in its own type scale.',
+        sampleQuiet: 'A quiet line, for a hint or a timestamp.',
+        sampleCaption: 'A caption, the smallest thing the app prints.',
+        samplePrimary: 'A primary action',
+        sampleSecondary: 'A secondary one',
+        sampleRaisedBefore: 'A raised panel, with ',
+        sampleRaisedEmphasis: 'emphasis',
+        sampleRaisedAfter: ' in it.',
+        previewHint:
+            'This box wears the draft and nothing outside it changes. A token left unset inherits the built-in theme, which is why an empty skin looks exactly like the app does now.',
+        contrast: 'Contrast',
+        contrastPass: 'Every measured pair reaches {floor}:1.',
+        contrastWarning:
+            'A warning does not stop a save. It is here so a skin that is hard to read is a choice rather than a surprise.',
+        unreadableSuffix: 'so they were not measured',
+        exportSkin: 'Export .catcup',
+        exportHint: 'Download this skin as a .catcup',
+        saveFirst: 'Save the skin first',
+        close: 'Close',
+        save: 'Save skin',
+    },
 } as const;
 
 export const aboutText = {
@@ -1261,6 +1304,20 @@ export const enPlurals = {
     worldEntries: {
         one: '{count} entry',
         other: '{count} entries',
+    },
+    /** A skin draft's token count in the editor's heading. */
+    skinTokens: {
+        one: '{count} value set',
+        other: '{count} values set',
+    },
+    /** The editor's contrast panel, at its own floor. */
+    skinContrastFailing: {
+        one: 'One pair falls under {floor}:1',
+        other: '{count} pairs fall under {floor}:1',
+    },
+    skinUnreadablePairs: {
+        one: 'One pair uses a colour syntax the checker cannot read',
+        other: '{count} pairs use a colour syntax the checker cannot read',
     },
 } as const;
 

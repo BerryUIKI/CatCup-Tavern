@@ -1106,6 +1106,48 @@ export const zhCNMessages: DeepMirror<Messages> = {
         loadFailed: '设置无法加载',
         noSettingsReturned: '服务器没有返回设置。',
     },
+    skinEditor: {
+        titleEdit: '编辑皮肤 — {name}',
+        titleNew: '新建皮肤',
+        name: '名称',
+        id: '标识',
+        idHintInstalled: '已安装的皮肤会保留安装时的标识。',
+        idHintNew: '这是它保存时使用的文件名。在你手动输入之前，会跟着名称走。',
+        description: '描述',
+        descriptionPlaceholder: '一句话，显示在列表里',
+        version: '版本',
+        appliesTo: '作用范围',
+        scopeApp: '整个窗口',
+        scopeAppHint: '每个界面都会套用，包括设置。',
+        scopeSurface: '应用指定的内容',
+        scopeSurfaceHint: '在预览框里展示，也用在请求它的视图里。',
+        colourScheme: '配色方案',
+        schemeDark: '深色',
+        schemeLight: '浅色',
+        schemeLightHint: '仅作记录，目前还没有地方读取它。',
+        tokens: '变量',
+        nothingSet: '没有设置任何值——这套皮肤还不会改变什么',
+        preview: '预览',
+        sampleBody: '正文排在皮肤自己的底色上，使用它自己的字号体系。',
+        sampleQuiet: '一行安静的小字，用于提示或时间戳。',
+        sampleCaption: '说明文字，应用里最小的字。',
+        samplePrimary: '一个主要操作',
+        sampleSecondary: '一个次要操作',
+        sampleRaisedBefore: '一块抬起的面板，里面有',
+        sampleRaisedEmphasis: '强调',
+        sampleRaisedAfter: '。',
+        previewHint:
+            '这个方框穿的是草稿，方框之外不会有任何变化。没有设置的变量会继承内置主题，所以一套空皮肤看上去和现在一模一样。',
+        contrast: '对比度',
+        contrastPass: '所有测量过的颜色对都达到 {floor}:1。',
+        contrastWarning: '警告不会阻止保存。放在这里，是为了让「一套不容易读的皮肤」是一个选择，而不是一个意外。',
+        unreadableSuffix: '因此没有测量',
+        exportSkin: '导出 .catcup',
+        exportHint: '把这套皮肤下载为 .catcup',
+        saveFirst: '请先保存皮肤',
+        close: '关闭',
+        save: '保存皮肤',
+    },
 };
 
 export const zhAboutText = {
@@ -1248,5 +1290,14 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     },
     worldEntries: {
         other: '{count} 条词条',
+    },
+    skinTokens: {
+        other: '已设置 {count} 个值',
+    },
+    skinContrastFailing: {
+        other: '{count} 组低于 {floor}:1',
+    },
+    skinUnreadablePairs: {
+        other: '{count} 组颜色使用了检查器读不懂的写法',
     },
 };
