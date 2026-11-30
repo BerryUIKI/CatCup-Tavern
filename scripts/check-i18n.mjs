@@ -2,14 +2,15 @@
 // moved into the message deck.
 //
 //     node scripts/check-i18n.mjs
-//     node scripts/check-i18n.mjs --list   # print every hit, with file and line
 //
-// i18n is being landed one surface at a time (see docs/DEVELOPMENT.md), so the
-// tree is partly English on purpose for now. A checker that simply failed would
-// be red until the last file moved, which is a checker nobody runs. This one is
-// a ratchet: `PENDING` names the files that still hold English, and a string in
-// a file that is not on it fails the build. Every merged slice deletes a name
-// from that list, and the count printed at the end is the progress bar.
+// Every `.tsx` under `apps/web/src` is expected to be free of English, and a
+// string in any of them fails the build. Brand names and file-format names are
+// exempted in `BRAND` below rather than at the call site, so the exemption is
+// visible in one place.
+//
+// The extraction is finished, but `PENDING` stays: a surface that has to ship in
+// English first can add itself to that set for one change, and the set only ever
+// shortens again. An empty set means the rule is absolute.
 //
 // What counts as a string:
 //   - a JSX text node with at least two letters (`>Rename<`, but not `>` or `>·<`)
@@ -17,15 +18,16 @@
 //     `description`, `emptyLabel`, `confirmLabel`, `cancelLabel` or
 //     `alternateLabel` — CatCup's own components take the last six as props
 //   - a literal first argument to `pushToast(`, which is the same text on screen
+//   - either branch of a `cond ? 'a' : 'b'`, and the fallback of a `?? 'a'` —
+//     which reach the screen without being written in the JSX
 //
 // Deliberately not counted: `className`, `id`, `href`, `accept`, `role`, `type`
-// and the rest — none of them are read by a person. A string that is a brand
-// name is listed in `BRAND` below rather than exempted at the call site, so the
-// exemption is visible in one place.
+// and the rest — none of them are read by a person — and a ternary between two
+// sets of class names.
 //
 // It is a scanner, not a parser. That is the right trade here: a false negative
 // just means one string is caught by review instead, and a false positive costs
-// a line in `BRAND` or a character in `CODE` with a reason beside it.
+// a line in `BRAND` or a rule with a reason beside it.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -34,12 +36,13 @@ const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '
 const SRC = join(ROOT, 'apps', 'web', 'src');
 
 /**
- * Files that may still hold English, one per surface not yet extracted.
+ * Files that may still hold English.
  *
- * Only ever shortened. A file taken off this list that gains an English string
- * later fails again, which is the point.
+ * Empty, and kept empty: the extraction is finished. The set exists so a surface
+ * that genuinely has to ship in English first can name itself for one change,
+ * and so the rule is a list rather than a special case in the scan.
  */
-export const PENDING = new Set(['apps/web/src/components/QuickReplySettings.tsx']);
+export const PENDING = new Set();
 
 /** Brand names and product terms that are the same in every language. */
 const BRAND = new Set([
