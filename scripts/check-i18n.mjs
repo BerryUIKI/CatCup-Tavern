@@ -40,7 +40,6 @@ const SRC = join(ROOT, 'apps', 'web', 'src');
  * later fails again, which is the point.
  */
 export const PENDING = new Set([
-    'apps/web/src/components/CharacterEditor.tsx',
     'apps/web/src/components/CharacterLibrary.tsx',
     'apps/web/src/components/ChatView.tsx',
     'apps/web/src/components/GroupChatView.tsx',
@@ -60,6 +59,9 @@ const BRAND = new Set([
     // An HTTP header name, shown in `<code>` as the header it is. A translated
     // header name would not be a header.
     'HTTP-Referer',
+    // File formats on an export button. The button says what file you get.
+    'JSON',
+    'PNG',
 ]);
 
 /** Attributes and props whose literal value a person reads. */

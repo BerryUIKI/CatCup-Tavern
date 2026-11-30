@@ -9,7 +9,9 @@ import {
     useSettings,
     useUpdateCharacter,
 } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -131,6 +133,8 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
     const deleteCharacterMutation = useDeleteCharacter();
     const importBook = useImportCharacterBook(characterId);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settings = useSettings().data;
     const [draft, setDraft] = useState<Draft | null>(null);
     const [portraitOpen, setPortraitOpen] = useState(false);
@@ -179,10 +183,10 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
 
         try {
             await updateCharacter.mutateAsync({ id: character.id, patch });
-            pushToast('Character saved.', 'success');
+            pushToast(t('characterEditor.saved'), 'success');
             onClose();
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save the character.', 'error');
+            pushErrorToast('characterEditor.saveFailed', error);
         }
     };
 
@@ -202,10 +206,10 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
         }
         try {
             await deleteCharacterMutation.mutateAsync(character.id);
-            pushToast('Character deleted.', 'success');
+            pushToast(t('characterEditor.deleted'), 'success');
             onClose();
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not delete the character.', 'error');
+            pushErrorToast('characterEditor.deleteFailed', error);
         }
     };
 
@@ -222,12 +226,17 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                 'success',
             );
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not import the lorebook.', 'error');
+            pushErrorToast('characterEditor.loreFailed', error);
         }
     };
 
     return (
-        <Modal open={characterId !== null} onClose={onClose} title="Edit character" widthClassName="max-w-3xl">
+        <Modal
+            open={characterId !== null}
+            onClose={onClose}
+            title={t('characterEditor.title')}
+            widthClassName="max-w-3xl"
+        >
             {characterQuery.isLoading || !character || !draft ? (
                 <div className="flex justify-center p-12">
                     <Spinner size={20} className="text-muted" />
@@ -250,10 +259,10 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                             type="button"
                             className="btn-ghost"
                             onClick={() => setPortraitOpen(true)}
-                            title="Draft a portrait prompt from this card and make the result its picture"
+                            title={t('characterEditor.portraitHint')}
                         >
                             <ImagePlus size={15} />
-                            Portrait
+                            {t('characterEditor.portrait')}
                         </button>
                         {character.format === 'png' ? (
                             <a className="btn-ghost" href={api.characters.exportUrl(character.id, 'png')} download>
@@ -261,7 +270,10 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                                 PNG
                             </a>
                         ) : (
-                            <span className="btn-ghost cursor-not-allowed opacity-50" title="This card has no image">
+                            <span
+                                className="btn-ghost cursor-not-allowed opacity-50"
+                                title={t('characterEditor.noImage')}
+                            >
                                 <Download size={15} />
                                 PNG
                             </span>
@@ -280,14 +292,13 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                                 className="btn-ghost"
                                 onClick={() => void importLorebook()}
                                 disabled={importBook.isPending || Boolean(linkedWorld)}
-                                title={
-                                    linkedWorld
-                                        ? `Linked to the "${linkedWorld}" lorebook`
-                                        : "Import the card's embedded lorebook"
-                                }
+                                title={t(
+                                    linkedWorld ? 'characterEditor.loreLinked' : 'characterEditor.loreImportHint',
+                                    { name: linkedWorld ?? '' },
+                                )}
                             >
                                 {importBook.isPending ? <Spinner size={15} /> : <BookOpen size={15} />}
-                                {linkedWorld ? 'Lore linked' : 'Import lore'}
+                                {t(linkedWorld ? 'characterEditor.loreLinkedShort' : 'characterEditor.loreImport')}
                             </button>
                         ) : null}
                         <button
@@ -297,23 +308,31 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                             disabled={deleteCharacterMutation.isPending}
                         >
                             {deleteCharacterMutation.isPending ? <Spinner size={15} /> : <Trash2 size={15} />}
-                            Delete
+                            {t('common.delete')}
                         </button>
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-3">
-                        <Field label="Name" value={draft.name} onChange={(value) => update('name', value)} />
-                        <Field label="Creator" value={draft.creator} onChange={(value) => update('creator', value)} />
                         <Field
-                            label="Version"
+                            label={t('characterEditor.name')}
+                            value={draft.name}
+                            onChange={(value) => update('name', value)}
+                        />
+                        <Field
+                            label={t('characterEditor.creator')}
+                            value={draft.creator}
+                            onChange={(value) => update('creator', value)}
+                        />
+                        <Field
+                            label={t('characterEditor.version')}
                             value={draft.character_version}
                             onChange={(value) => update('character_version', value)}
                         />
                     </div>
 
                     <Field
-                        label="Tags"
-                        hint="Comma separated."
+                        label={t('characterEditor.tags')}
+                        hint={t('characterEditor.tagsHint')}
                         value={draft.tags}
                         onChange={(value) => update('tags', value)}
                     />
@@ -321,57 +340,65 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                     <div>
                         <Select
                             id="character-model"
-                            label="Model"
+                            label={t('characterEditor.model')}
                             value={draft.model}
                             options={[
                                 {
                                     value: '',
-                                    label: `Default${activeProvider?.defaultModel ? ` (${activeProvider.defaultModel})` : ''}`,
-                                    description: 'Follow the provider default.',
+                                    label: activeProvider?.defaultModel
+                                        ? t('characterEditor.modelDefault', {
+                                              model: activeProvider.defaultModel,
+                                          })
+                                        : t('characterEditor.modelDefaultPlain'),
+                                    description: t('characterEditor.modelDefaultHint'),
                                 },
                                 ...providerModels.map((model) => ({ value: model, label: model })),
                                 ...(draft.model && !providerModels.includes(draft.model)
-                                    ? [{ value: draft.model, label: `${draft.model} — not on this provider` }]
+                                    ? [
+                                          {
+                                              value: draft.model,
+                                              label: t('characterEditor.modelNotServed', { model: draft.model }),
+                                          },
+                                      ]
                                     : []),
                             ]}
                             onChange={(model) => update('model', model)}
                         />
                         <p className="field-hint">
                             {activeProvider
-                                ? `From ${activeProvider.name}. A model this provider does not serve falls back to its default, and the chat header says so.`
-                                : 'No active provider yet; the model choice applies once one is set.'}
+                                ? t('characterEditor.modelHint', { name: activeProvider.name })
+                                : t('characterEditor.modelNoProvider')}
                         </p>
                     </div>
 
                     <Field
-                        label="Description"
+                        label={t('characterEditor.description')}
                         rows={5}
                         value={draft.description}
                         onChange={(value) => update('description', value)}
                     />
                     <Field
-                        label="Personality"
+                        label={t('characterEditor.personality')}
                         rows={3}
                         value={draft.personality}
                         onChange={(value) => update('personality', value)}
                     />
                     <Field
-                        label="Scenario"
+                        label={t('characterEditor.scenario')}
                         rows={3}
                         value={draft.scenario}
                         onChange={(value) => update('scenario', value)}
                     />
                     <Field
-                        label="First message"
+                        label={t('characterEditor.firstMessage')}
                         rows={5}
                         value={draft.first_mes}
                         onChange={(value) => update('first_mes', value)}
                     />
                     <div>
-                        <span className="label-text">Alternate greetings</span>
+                        <span className="label-text">{t('characterEditor.alternateGreetings')}</span>
                         <p className="mb-1 text-footnote leading-relaxed text-muted">
-                            Each one is offered when starting a chat. They are separate entries, so a greeting that
-                            spans paragraphs stays one greeting.
+                            {t('characterEditor.alternateGreetingsHint')}
                         </p>
                         <div className="space-y-2">
                             {draft.alternate_greetings.map((greeting, index) => (
@@ -403,7 +430,9 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                                                     : current,
                                             )
                                         }
-                                        aria-label={`Remove greeting ${index + 1}`}
+                                        aria-label={t('characterEditor.removeGreeting', {
+                                            number: index + 1,
+                                        })}
                                     >
                                         <Trash2 size={14} />
                                     </button>
@@ -425,30 +454,30 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                             }
                         >
                             <Plus size={15} />
-                            Add greeting
+                            {t('characterEditor.addGreeting')}
                         </button>
                     </div>
                     <Field
-                        label="Example messages"
+                        label={t('characterEditor.exampleMessages')}
                         rows={5}
                         value={draft.mes_example}
                         onChange={(value) => update('mes_example', value)}
                     />
                     <Field
-                        label="System prompt"
-                        hint="Overrides the preset's main prompt when set."
+                        label={t('characterEditor.systemPrompt')}
+                        hint={t('characterEditor.systemPromptHint')}
                         rows={3}
                         value={draft.system_prompt}
                         onChange={(value) => update('system_prompt', value)}
                     />
                     <Field
-                        label="Post-history instructions"
+                        label={t('characterEditor.postHistory')}
                         rows={3}
                         value={draft.post_history_instructions}
                         onChange={(value) => update('post_history_instructions', value)}
                     />
                     <Field
-                        label="Creator notes"
+                        label={t('characterEditor.creatorNotes')}
                         rows={3}
                         value={draft.creator_notes}
                         onChange={(value) => update('creator_notes', value)}
@@ -462,10 +491,10 @@ export function CharacterEditor({ characterId, onClose }: { characterId: string 
                             disabled={updateCharacter.isPending}
                         >
                             {updateCharacter.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                            Save character
+                            {t('characterEditor.save')}
                         </button>
                         <button type="button" className="btn-ghost" onClick={onClose}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                     </div>
                 </div>
