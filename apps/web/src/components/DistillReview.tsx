@@ -1,7 +1,10 @@
 import type { DistillCharacterDraft, DistillEntryDraft, ItemScope } from '@catcup/shared';
 import { BookOpen, Check, ChevronDown, Merge, UserRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
 
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { Select } from './Select';
 
@@ -26,6 +29,7 @@ export interface ReviewState {
 type Tab = 'entries' | 'characters';
 
 function ConfidenceMark({ confidence }: { confidence: 'high' | 'low' }) {
+    const { t } = useI18n();
     return (
         <span
             className={cn(
@@ -33,7 +37,7 @@ function ConfidenceMark({ confidence }: { confidence: 'high' | 'low' }) {
                 confidence === 'high' ? 'bg-sage/20 text-sage' : 'bg-surface-3 text-muted',
             )}
         >
-            {confidence === 'high' ? 'High' : 'Low'}
+            {t(confidence === 'high' ? 'distill.confidenceHigh' : 'distill.confidenceLow')}
         </span>
     );
 }
@@ -95,11 +99,12 @@ function EntryFields({
     entry: DistillEntryDraft;
     onChange: (patch: Partial<DistillEntryDraft>) => void;
 }) {
+    const { t } = useI18n();
     return (
         <>
             <div>
                 <label className="label-text" htmlFor={`entry-comment-${entry.comment}-${entry.chapter}`}>
-                    Comment
+                    {t('distill.comment')}
                 </label>
                 <input
                     className="input-shell py-2 text-sm"
@@ -110,7 +115,7 @@ function EntryFields({
             </div>
             <div>
                 <label className="label-text" htmlFor={`entry-keys-${entry.comment}-${entry.chapter}`}>
-                    Keys
+                    {t('distill.keys')}
                 </label>
                 <input
                     className="input-shell py-2 text-sm"
@@ -123,14 +128,14 @@ function EntryFields({
                                 .filter(Boolean),
                         })
                     }
-                    placeholder="comma separated"
+                    placeholder={t('distill.keysPlaceholder')}
                     value={entry.key.join(', ')}
                 />
-                <p className="field-hint">What someone would type in play to bring this up.</p>
+                <p className="field-hint">{t('distill.keysHint')}</p>
             </div>
             <div>
                 <label className="label-text" htmlFor={`entry-content-${entry.comment}-${entry.chapter}`}>
-                    Content
+                    {t('distill.content')}
                 </label>
                 <textarea
                     className="input-shell min-h-40 py-2 font-mono text-xs leading-relaxed"
@@ -150,12 +155,13 @@ function CharacterFields({
     character: DistillCharacterDraft;
     onChange: (patch: Partial<DistillCharacterDraft>) => void;
 }) {
-    const fields: Array<{ key: keyof DistillCharacterDraft; label: string; rows?: number }> = [
-        { key: 'description', label: 'Description', rows: 5 },
-        { key: 'personality', label: 'Personality', rows: 3 },
-        { key: 'scenario', label: 'Scenario', rows: 3 },
-        { key: 'first_mes', label: 'First message', rows: 4 },
-        { key: 'mes_example', label: 'Example messages', rows: 3 },
+    const { t } = useI18n();
+    const fields: Array<{ key: keyof DistillCharacterDraft; label: PathNames<Messages>; rows?: number }> = [
+        { key: 'description', label: 'distill.fieldDescription', rows: 5 },
+        { key: 'personality', label: 'distill.fieldPersonality', rows: 3 },
+        { key: 'scenario', label: 'distill.fieldScenario', rows: 3 },
+        { key: 'first_mes', label: 'distill.fieldFirstMessage', rows: 4 },
+        { key: 'mes_example', label: 'distill.fieldExampleMessages', rows: 3 },
     ];
 
     return (
@@ -163,7 +169,7 @@ function CharacterFields({
             {fields.map((field) => (
                 <div key={field.key}>
                     <label className="label-text" htmlFor={`character-${field.key}-${character.name}`}>
-                        {field.label}
+                        {t(field.label)}
                     </label>
                     <textarea
                         className="input-shell py-2 text-sm leading-relaxed"
@@ -193,6 +199,7 @@ export function ReviewSheet({
     scope: ItemScope;
     onScopeChange: (value: ItemScope) => void;
 }) {
+    const { t } = useI18n();
     const [tab, setTab] = useState<Tab>('entries');
     const [selected, setSelected] = useState<Set<number>>(new Set());
 
@@ -203,11 +210,11 @@ export function ReviewSheet({
     const groups = useMemo(() => {
         const byChapter = new Map<string, number[]>();
         draft.entries.forEach((entry, index) => {
-            const chapter = entry.chapter || 'Unfiled';
+            const chapter = entry.chapter || t('distill.unfiled');
             byChapter.set(chapter, [...(byChapter.get(chapter) ?? []), index]);
         });
         return [...byChapter.entries()];
-    }, [draft.entries]);
+    }, [draft.entries, t]);
 
     /**
      * Rows with a key that survives an edit.
@@ -311,7 +318,7 @@ export function ReviewSheet({
             <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-52 flex-1">
                     <label className="label-text" htmlFor="distill-world-name">
-                        World info book name
+                        {t('distill.worldName')}
                     </label>
                     <input
                         className="input-shell py-2 text-sm"
@@ -323,12 +330,12 @@ export function ReviewSheet({
                 <div>
                     <Select<ItemScope>
                         id="distill-scope"
-                        label="Write to"
+                        label={t('distill.writeTo')}
                         value={scope}
                         onChange={onScopeChange}
                         options={[
-                            { value: 'profile', label: 'This profile' },
-                            { value: 'shared', label: 'Shared — every profile' },
+                            { value: 'profile', label: t('distill.scopeProfile') },
+                            { value: 'shared', label: t('distill.scopeShared') },
                         ]}
                     />
                 </div>
@@ -337,8 +344,8 @@ export function ReviewSheet({
             <div className="flex items-center gap-1 border-b border-line-soft pb-2" role="tablist">
                 {(
                     [
-                        ['entries', `World info (${kept})`, BookOpen],
-                        ['characters', `Characters (${keptCharacters})`, UserRound],
+                        ['entries', t('distill.tabWorldInfo', { count: kept }), BookOpen],
+                        ['characters', t('distill.tabCharacters', { count: keptCharacters }), UserRound],
                     ] as const
                 ).map(([value, label, Icon]) => (
                     <button
@@ -362,12 +369,12 @@ export function ReviewSheet({
                 <div className="space-y-4">
                     {draft.entries.length === 0 ? (
                         <p className="rounded-xl border border-line-soft bg-surface/40 px-4 py-6 text-center text-sm text-muted">
-                            This run found no entries.
+                            {t('distill.noEntries')}
                         </p>
                     ) : (
                         <div className="flex items-center justify-between gap-2">
                             <p className="text-xs text-muted">
-                                {draft.entries.length} found, {kept} kept. Unticked rows are not written.
+                                {t('distill.foundKept', { found: draft.entries.length, kept })}
                             </p>
                             <button
                                 className="btn-ghost py-1.5 text-xs"
@@ -376,7 +383,7 @@ export function ReviewSheet({
                                 type="button"
                             >
                                 <Merge className="size-3.5" />
-                                Merge into first
+                                {t('distill.mergeIntoFirst')}
                             </button>
                         </div>
                     )}
@@ -394,13 +401,15 @@ export function ReviewSheet({
                                     return (
                                         <Row
                                             checked={entry.accepted}
-                                            header={entry.comment || '(untitled)'}
+                                            header={entry.comment || t('distill.untitled')}
                                             key={row.key}
                                             meta={
                                                 <>
                                                     <ConfidenceMark confidence={entry.confidence} />
                                                     {selected.has(index) ? (
-                                                        <span className="text-caption text-amber">selected</span>
+                                                        <span className="text-caption text-amber">
+                                                            {t('distill.selected')}
+                                                        </span>
                                                     ) : null}
                                                 </>
                                             }
@@ -413,7 +422,7 @@ export function ReviewSheet({
                                                     onChange={() => toggleSelected(index)}
                                                     type="checkbox"
                                                 />
-                                                Include in a merge
+                                                {t('distill.includeInMerge')}
                                             </label>
                                             {entry.evidence ? (
                                                 <blockquote className="border-l-2 border-ember/60 pl-3 text-xs italic leading-relaxed text-parchment-dim">
@@ -432,7 +441,7 @@ export function ReviewSheet({
                 <div className="space-y-2">
                     {draft.characters.length === 0 ? (
                         <p className="rounded-xl border border-line-soft bg-surface/40 px-4 py-6 text-center text-sm text-muted">
-                            This run drafted no characters.
+                            {t('distill.noCharacters')}
                         </p>
                     ) : (
                         <ul className="space-y-2">
@@ -446,7 +455,7 @@ export function ReviewSheet({
                                             <ConfidenceMark confidence={character.confidence} />
                                             {character.aliases.length > 0 ? (
                                                 <span className="truncate text-footnote text-muted">
-                                                    also {character.aliases.join(', ')}
+                                                    {t('distill.alsoKnownAs', { names: character.aliases.join(', ') })}
                                                 </span>
                                             ) : null}
                                         </>
@@ -471,7 +480,7 @@ export function ReviewSheet({
 
             <p className="flex items-center gap-2 text-xs text-muted">
                 <Check className="size-3.5 text-sage" />
-                Nothing is written until you accept.
+                {t('distill.nothingWritten')}
             </p>
         </div>
     );
