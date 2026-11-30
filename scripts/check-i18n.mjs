@@ -46,7 +46,6 @@ export const PENDING = new Set([
     'apps/web/src/components/ChatView.tsx',
     'apps/web/src/components/GroupChatView.tsx',
     'apps/web/src/components/GroupEditor.tsx',
-    'apps/web/src/components/ProviderSettings.tsx',
     'apps/web/src/components/QuickReplySettings.tsx',
     'apps/web/src/components/RegexSettings.tsx',
     'apps/web/src/components/SettingsDialog.tsx',
@@ -56,7 +55,18 @@ export const PENDING = new Set([
 ]);
 
 /** Brand names and product terms that are the same in every language. */
-const BRAND = new Set(['CatCup Tavern', 'CatCup', 'Telegram', 'OpenAI', 'ComfyUI', 'Automatic1111', 'CharX']);
+const BRAND = new Set([
+    'CatCup Tavern',
+    'CatCup',
+    'Telegram',
+    'OpenAI',
+    'ComfyUI',
+    'Automatic1111',
+    'CharX',
+    // An HTTP header name, shown in `<code>` as the header it is. A translated
+    // header name would not be a header.
+    'HTTP-Referer',
+]);
 
 /** Attributes and props whose literal value a person reads. */
 const ATTRIBUTES = [
