@@ -267,14 +267,16 @@ export function AliasGenerateDialog({
                             <p className="mt-1 text-xs text-muted">
                                 {onlyUid === undefined ? t('aliases.everyEntry') : t('aliases.onlyEntry')}
                                 {estimate
-                                    ? ` · ${estimate.requests} request${estimate.requests === 1 ? '' : 's'} · about ${estimate.promptTokens.toLocaleString()} prompt tokens`
+                                    ? t('aliases.cost', {
+                                          requests: tp('importRequests', estimate.requests),
+                                          tokens: estimate.promptTokens.toLocaleString(),
+                                      })
                                     : ''}
                             </p>
                             <p className="mt-2 text-xs leading-relaxed text-muted">{t('aliases.explain')}</p>
                             {estimate && estimate.empty > 0 ? (
                                 <p className="mt-1 text-footnote text-muted">
-                                    {estimate.empty} empty {estimate.empty === 1 ? 'entry is' : 'entries are'} skipped,
-                                    because there is nothing for the model to read.
+                                    {tp('aliasesEmptySkipped', estimate.empty)}
                                 </p>
                             ) : null}
                         </section>

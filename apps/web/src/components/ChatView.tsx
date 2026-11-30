@@ -539,11 +539,11 @@ export function ChatView({
               },
               {
                   id: 'memory',
-                  label: 'Memory',
+                  label: t('chatActions.memory'),
                   icon: Brain,
                   onSelect: () => setMemoryOpen(true),
                   disabled: !selectedChatId || messages.length === 0,
-                  hint: !selectedChatId ? disabledReason : 'This chat has no messages to summarize yet.',
+                  hint: !selectedChatId ? disabledReason : t('chatActions.memoryHint'),
               },
               {
                   id: 'inspect',
@@ -977,7 +977,7 @@ export function ChatView({
                     character && selectedChatId ? { kind: 'character', id: character.id, chatId: selectedChatId } : null
                 }
                 messages={messages}
-                title={character?.name ?? 'Memory'}
+                title={character?.name ?? t('chatActions.memory')}
             />
 
             {imageDialog && imageTarget ? (
@@ -997,13 +997,15 @@ export function ChatView({
             <ConfirmDialog
                 open={pendingDelete !== null}
                 tone="danger"
-                title={pendingDelete?.kind === 'chat' ? 'Delete this chat?' : 'Delete this message?'}
-                description={
-                    pendingDelete?.kind === 'chat'
-                        ? 'The chat file is removed from disk. The character and every other chat are kept.'
-                        : 'The message is removed from the chat file. Messages after it move up one place, and swipes and branches that pointed at it are unchanged.'
-                }
-                confirmLabel={pendingDelete?.kind === 'chat' ? 'Delete chat' : 'Delete message'}
+                title={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChatTitle' : 'chatActions.deleteMessageTitle',
+                )}
+                description={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChatBody' : 'chatActions.deleteMessageBody',
+                )}
+                confirmLabel={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChat' : 'chatActions.deleteMessage',
+                )}
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {

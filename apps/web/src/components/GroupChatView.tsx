@@ -311,7 +311,7 @@ export function GroupChatView({
         : lastMessage
           ? speakerOf(lastMessage)
           : (enabledMembers[0] ?? null);
-    const streamingName = streamingMember?.name ?? 'The group';
+    const streamingName = streamingMember?.name ?? t('groupChatView.theGroup');
     const streamingAvatar = streamingMember?.avatarUrl ?? null;
 
     useFollowTranscript(scrollToBottom, {
@@ -1087,13 +1087,19 @@ export function GroupChatView({
             <ConfirmDialog
                 open={pendingDelete !== null}
                 tone="danger"
-                title={pendingDelete?.kind === 'chat' ? 'Delete this group chat?' : 'Delete this message?'}
-                description={
+                title={t(
                     pendingDelete?.kind === 'chat'
-                        ? 'The group chat file is removed from disk. The group and its other chats are kept.'
-                        : 'The message is removed from the group chat file. Messages after it move up one place.'
-                }
-                confirmLabel={pendingDelete?.kind === 'chat' ? 'Delete chat' : 'Delete message'}
+                        ? 'chatActions.deleteGroupChatTitle'
+                        : 'chatActions.deleteMessageTitle',
+                )}
+                description={t(
+                    pendingDelete?.kind === 'chat'
+                        ? 'chatActions.deleteGroupChatBody'
+                        : 'chatActions.deleteGroupMessageBody',
+                )}
+                confirmLabel={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChat' : 'chatActions.deleteMessage',
+                )}
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {

@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { isTopFocusLayer, pushFocusLayer } from '../lib/focus';
 
@@ -77,6 +78,7 @@ export function Select<T extends string>({
     trailingSlot,
     emptyLabel,
 }: SelectProps<T>) {
+    const { t } = useI18n();
     const generatedId = useId();
     const controlId = id ?? `${generatedId}-select`;
     const listId = `${controlId}-list`;
@@ -340,7 +342,7 @@ export function Select<T extends string>({
                             {leadingIcon}
                         </span>
                     ) : null}
-                    {selected?.label ?? emptyLabel ?? 'Choose…'}
+                    {selected?.label ?? emptyLabel ?? t('select.choose')}
                 </span>
                 {trailingSlot ?? (
                     <ChevronDown

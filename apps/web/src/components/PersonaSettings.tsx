@@ -170,7 +170,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                     description: persona.description,
                     scope: 'profile',
                 });
-                pushToast(`"${persona.name}" was copied into this profile.`, 'success');
+                pushToast(t('personaSettings.copied', { name: persona.name }), 'success');
             } else {
                 await createPersona.mutateAsync({
                     name: persona.name,
@@ -178,7 +178,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                     scope: 'shared',
                 });
                 await updateSettings.mutateAsync({ personas: personas.filter((item) => item.id !== persona.id) });
-                pushToast(`"${persona.name}" is now shared.`, 'success');
+                pushToast(t('personaSettings.shared', { name: persona.name }), 'success');
             }
             if (draft?.id === persona.id) {
                 cancel();

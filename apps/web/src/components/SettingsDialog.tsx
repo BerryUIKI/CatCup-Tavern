@@ -336,7 +336,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             const preset = JSON.parse(await file.text()) as unknown;
             const result = await importPreset.mutateAsync({ fileName: file.name, preset });
             await updateSettings.mutateAsync({ activePresetId: result.preset.id });
-            pushToast(`Imported and activated "${result.preset.id}".`, 'success');
+            pushToast(t('settingsPanels.presetActivated', { id: result.preset.id }), 'success');
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not import the preset.', 'error');
         }
@@ -349,7 +349,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         }
         try {
             await deletePreset.mutateAsync(id);
-            pushToast(`Deleted preset "${id}".`, 'success');
+            pushToast(t('settingsPanels.presetDeleted', { id }), 'success');
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not delete the preset.', 'error');
         }
@@ -385,7 +385,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             await updateSettings.mutateAsync({
                 worldInfo: { globalBooks: [...new Set([...globalBooks, result.world.id])] },
             });
-            pushToast(`Imported and enabled "${result.world.id}".`, 'success');
+            pushToast(t('settingsPanels.bookImported', { id: result.world.id }), 'success');
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not import the world info book.', 'error');
         }
@@ -404,7 +404,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         }
         try {
             await deleteWorldMutation.mutateAsync(id);
-            pushToast(`Deleted "${id}".`, 'success');
+            pushToast(t('settingsPanels.bookDeleted', { id }), 'success');
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not delete the book.', 'error');
         }
@@ -571,7 +571,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                         onClick={() => void handleShare('presets', activePreset, activePreset.id)}
                     >
                         <Globe size={14} />
-                        {activePreset.scope === 'shared' ? 'Take into this profile' : 'Reusable in every profile'}
+                        {t(
+                            activePreset.scope === 'shared'
+                                ? 'shared.takeIntoThisProfile'
+                                : 'shared.reusableInEveryProfile',
+                        )}
                     </button>
                 </div>
             ) : null}

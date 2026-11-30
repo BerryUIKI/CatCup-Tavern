@@ -98,7 +98,7 @@ function Row({
                 </button>
                 <button
                     aria-expanded={open}
-                    aria-label={open ? 'Hide details' : 'Show details'}
+                    aria-label={t(open ? 'shared.hideDetails' : 'shared.showDetails')}
                     className="icon-btn size-7 shrink-0"
                     onClick={() => setOpen((value) => !value)}
                     type="button"

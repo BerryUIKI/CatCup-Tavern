@@ -54,6 +54,7 @@ function TokenField({
     onChange: (next: string) => void;
     idPrefix: string;
 }) {
+    const { t } = useI18n();
     const id = `${idPrefix}-${field.variable.replace(/^--/, '')}`;
     const isSet = Boolean(value.trim());
 
@@ -79,15 +80,17 @@ function TokenField({
                     id={id}
                     className="input-shell font-mono text-code"
                     value={value}
-                    placeholder={field.control === 'color' ? `inherit (${pickerColor(field.variable, '')})` : 'inherit'}
+                    placeholder={t(field.control === 'color' ? 'skinEditor.inheritWithColor' : 'skinEditor.inherit', {
+                        color: pickerColor(field.variable, ''),
+                    })}
                     spellCheck={false}
                     onChange={(event) => onChange(event.target.value)}
                 />
                 <button
                     type="button"
                     className="icon-btn shrink-0"
-                    title={isSet ? 'Clear, and inherit the built-in value' : 'Inheriting the built-in value'}
-                    aria-label={`Clear ${field.label}`}
+                    title={t(isSet ? 'skinEditor.clearToken' : 'skinEditor.inheritedToken')}
+                    aria-label={t('skinEditor.clearNamed', { name: field.label })}
                     disabled={!isSet}
                     onClick={() => onChange('')}
                 >
@@ -165,11 +168,11 @@ interface Draft {
     values: SkinDraftValues;
 }
 
-function draftFor(base: SkinManifest | null, taken: string[]): Draft {
+function draftFor(base: SkinManifest | null, taken: string[], defaultName: string): Draft {
     return {
         meta: {
-            id: base?.id ?? uniqueSkinId('My skin', taken),
-            name: base?.name ?? 'My skin',
+            id: base?.id ?? uniqueSkinId(defaultName, taken),
+            name: base?.name ?? defaultName,
             description: base?.description ?? '',
             version: base?.version ?? '1.0.0',
             author: base?.author ?? '',
@@ -231,7 +234,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
 
     /** The form as it was last saved or loaded — what `dirty` compares against. */
     const [savedDraft, setSavedDraft] = useState<Draft | null>(null);
-    const [draft, setDraft] = useState<Draft>(() => draftFor(null, []));
+    const [draft, setDraft] = useState<Draft>(() => draftFor(null, [], t('skinEditor.defaultName')));
     const [error, setError] = useState<string | null>(null);
     /** Once someone types an id, the name stops rewriting it. */
     const idEdited = useRef(false);
@@ -276,7 +279,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                 return;
             }
             loadedFrom.current = base.id;
-            load(draftFor(base, taken));
+            load(draftFor(base, taken, t('skinEditor.defaultName')));
             return;
         }
 
@@ -295,7 +298,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         savedDraftRef.current = next;
         setDraft(next);
         setSavedDraft(next);
-    }, [open, skin, base, taken, load]);
+    }, [open, skin, base, taken, load, t]);
 
     const dirty = savedDraft !== null && !sameDraft(draft, savedDraft);
 
@@ -356,7 +359,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
             // next save: without this the id would follow a renamed name and
             // the next Save would write a second copy under a new id.
             setSaved(stored);
-            load(draftFor(stored, taken));
+            load(draftFor(stored, taken, t('skinEditor.defaultName')));
             onSaved?.(stored.id);
             return true;
         } catch (cause) {
@@ -368,7 +371,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
     useSettingsDraftHandle(registerDraft, {
         isDirty: () => dirty,
         save,
-        discard: () => load(draftFor(base, taken)),
+        discard: () => load(draftFor(base, taken, t('skinEditor.defaultName'))),
     });
 
     const exportSkin = () => {

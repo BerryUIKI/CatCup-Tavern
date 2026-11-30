@@ -51,6 +51,21 @@ export const zhCNMessages: DeepMirror<Messages> = {
         noPasswordSession: '这个安装没有设置密码，因此没有可退出的登录状态。',
         dropCardTitle: '拖入角色卡',
         dropCardHint: 'PNG、JSON、CharX 或 CatCup 包',
+        sampleAdded: '已添加示例角色。',
+        sampleAlready: '示例角色已经在你的角色库里了。',
+        bulkFavorited: '已加入收藏。',
+        bulkUnfavorited: '已移出收藏。',
+        bulkTagged: '已添加标签「{tag}」。',
+        bulkUntagged: '已移除标签「{tag}」。',
+        switchGreeting: '更换开场白',
+        startNewChat: '开始新聊天',
+        switchGreetingBody: '替换开场消息。对话的其余部分会保留。',
+        chooseGreeting: '选择这段聊天以哪段开场白开始。备用开场白来自角色卡。',
+        firstMessage: '开场白',
+        alternateGreeting: '备用开场白 {index}',
+        switchedProfile: '已切换到 {name}。',
+        imported: '已导入 {cards}。',
+        deleted: '已删除 {cards}。',
     },
     auth: {
         subtitle: '一个安静的房间，用来讲故事、认识角色，慢慢聊。',
@@ -347,6 +362,7 @@ export const zhCNMessages: DeepMirror<Messages> = {
         scopedToView: ' · 仅限某个视图',
         schemeTheme: '{scheme} 主题',
         unreadableSuffix: '因此没有测量',
+        removed: '已移除「{name}」。',
     },
     newCharacter: {
         title: '新建角色',
@@ -371,6 +387,18 @@ export const zhCNMessages: DeepMirror<Messages> = {
         reasoning: '深度思考',
         you: '你',
         narrator: '系统',
+        deleteChatTitle: '删除这段聊天？',
+        deleteMessageTitle: '删除这条消息？',
+        deleteChatBody: '聊天文件会从磁盘上删除。角色和这个角色的其他聊天都会保留。',
+        deleteMessageBody: '这条消息会从聊天文件中删除。它之后的消息会上移一位，指向它的候选和分支不受影响。',
+        deleteChat: '删除聊天',
+        deleteMessage: '删除消息',
+        deleteGroupChatTitle: '删除这个群聊？',
+        deleteGroupChatBody: '群聊文件会从磁盘上删除。群组和它的其他聊天都会保留。',
+        deleteGroupMessageBody: '这条消息会从群聊文件中删除。它之后的消息会上移一位。',
+        memory: '记忆',
+        unknownError: '未知错误',
+        memoryHint: '这个聊天还没有可以总结的消息。',
     },
     shared: {
         askModelAgain: '这条已经改过，可以让模型重新生成',
@@ -396,6 +424,10 @@ export const zhCNMessages: DeepMirror<Messages> = {
         unsaved: '有未保存的改动。',
         saved: '已保存。',
         saveAndTest: '保存并测试',
+        hideDetails: '收起详情',
+        showDetails: '展开详情',
+        reading: '读取中…',
+        chooseExport: '选择一个导出文件',
     },
     aliases: {
         generateTitle: '生成别名',
@@ -425,6 +457,9 @@ export const zhCNMessages: DeepMirror<Messages> = {
         keepNone: '全部不要',
         keptOnly: '只看保留的',
         noAnswer: '这次运行结束时，没有任何一条得到可用的结果。',
+        noRoom: '没有位置再加一个别名了',
+        addHint: '添加一个这条词条会响应的名字或头衔',
+        cost: ' · {requests} · 约 {tokens} prompt tokens',
     },
     viewer: {
         closeImage: '关闭图片',
@@ -472,6 +507,7 @@ export const zhCNMessages: DeepMirror<Messages> = {
         chooseAnother: '选择其他文件',
         imported: '已将 {count} {messages}导入「{chat}」。',
         importAnother: '再导入一个',
+        importedCount: '已导入 {count} {messages}。',
     },
     gallery: {
         added: '图片已加入聊天。',
@@ -506,6 +542,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
         saveFailed: '无法保存摘要。',
         words: '{count} 字',
         target: '目标 {count} 字',
+        removed: '摘要已删除。',
+        removedPrevious: '摘要已删除；上一份摘要重新生效。',
     },
     about: {
         intro: '一个本地优先的角色扮演客户端，读写的是整个生态共用的格式。这是早期版本：左边列出的事情它做得好，没列出的事情它不假装能做。',
@@ -844,6 +882,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
         regenerate: '重新生成',
         regenerateHint: '重新生成回复',
         delete: '删除消息',
+        writing: '正在输入…',
+        justNow: '刚刚',
     },
     personaSettings: {
         nameRequired: '身份需要一个名字。',
@@ -876,6 +916,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
         exampleMessages: '示例对话',
         exampleHint: '你自己的台词，以 {user} 的身份写。角色以 {char} 回应，这样模型能学到你的语感，又不会替你说话。',
         savePersona: '保存身份',
+        copied: '「{name}」已复制到本档案。',
+        shared: '「{name}」现在是共享的。',
     },
     portrait: {
         title: '{name} 的头像',
@@ -1071,6 +1113,9 @@ export const zhCNMessages: DeepMirror<Messages> = {
             gemini: 'POST /models/{model}:streamGenerateContent，以 SSE 流式返回。Google 自家的接口，密钥放在查询参数里。',
             ollama: 'POST /api/chat，以 NDJSON 流式返回。本地 Ollama 服务，通常不需要密钥。',
         },
+        added: '已添加 {name}。',
+        addedNeedsKey: '已添加 {name}。如果它需要 API 密钥，请补上。',
+        nowActive: '现在使用 {name}。',
     },
     settingsPanels: {
         generationSaved: '生成设置已保存。',
@@ -1105,6 +1150,10 @@ export const zhCNMessages: DeepMirror<Messages> = {
         makeReusable: '让 {name} 可在所有档案中复用',
         loadFailed: '设置无法加载',
         noSettingsReturned: '服务器没有返回设置。',
+        presetActivated: '已导入并启用「{id}」。',
+        presetDeleted: '已删除预设「{id}」。',
+        bookImported: '已导入并启用「{id}」。',
+        bookDeleted: '已删除「{id}」。',
     },
     skinEditor: {
         titleEdit: '编辑皮肤 — {name}',
@@ -1147,6 +1196,12 @@ export const zhCNMessages: DeepMirror<Messages> = {
         saveFirst: '请先保存皮肤',
         close: '关闭',
         save: '保存皮肤',
+        clearToken: '清除，并继承内置值',
+        inheritedToken: '正在继承内置值',
+        clearNamed: '清除 {name}',
+        defaultName: '我的皮肤',
+        inherit: '继承',
+        inheritWithColor: '继承（{color}）',
     },
     ttsSettings: {
         saved: '语音朗读设置已保存。',
@@ -1507,6 +1562,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
             '它们的角色卡文件以及 CharX 素材都会被删除。聊天仍留在磁盘上，但不会再出现在角色库里。此操作无法撤销。',
         deleteOne: '删除角色',
         deleteMany: '删除 {count} 个角色',
+        enterSelection: '选择角色',
+        exitSelection: '退出多选',
     },
     chatView: {
         nothingToSpeak: '这条消息里没有可以朗读的内容。',
@@ -1584,6 +1641,7 @@ export const zhCNMessages: DeepMirror<Messages> = {
         autoStopped: '回复被中断，自动模式已停止。',
         allMuted: '所有成员都已静音，或者缺少角色卡',
         messageGroup: '给 {name} 发消息…',
+        theGroup: '群组',
     },
     groupEditor: {
         updated: '群组已更新。',
@@ -1703,6 +1761,19 @@ export const zhCNMessages: DeepMirror<Messages> = {
         messagePlaceholder: '消息，或 /command | /command',
         saveSet: '保存集',
         empty: '新建或导入一个集，就能开始添加按钮。',
+    },
+
+    aspectManifest: {
+        invalid: '角色卡清单无效',
+        tooLarge: '皮肤清单最大 256 KB。',
+        notJson: '这个文件不是有效的 JSON。',
+    },
+    select: {
+        choose: '请选择…',
+    },
+
+    combobox: {
+        noMatch: '没有匹配项。按 Enter 或点「添加」，就按你输入的 id 使用。',
     },
 };
 
@@ -1885,5 +1956,8 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     },
     groupMembersEnabled: {
         other: '{count} 位成员',
+    },
+    aliasesEmptySkipped: {
+        other: '跳过了 {count} 条空词条，因为没有内容可供模型阅读。',
     },
 };

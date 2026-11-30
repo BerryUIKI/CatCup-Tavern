@@ -75,6 +75,37 @@ const ATTRIBUTES = [
 const ATTRIBUTE = new RegExp(`\\b(?:${ATTRIBUTES.join('|')})="([^"]+)"`, 'g');
 const TOAST = /pushToast\('([^']+)'/g;
 
+/**
+ * A string chosen by a condition rather than written in the JSX text.
+ *
+ * `>Cancel<` is easy to see. `cond ? 'Delete chat' : 'Delete message'` is not,
+ * and neither is `?? 'unknown error'` — and both reach the screen. The first
+ * version of this check missed every one of them, which is how sixteen
+ * components could pass while still holding English in a ternary.
+ *
+ * `deckKey` tells a message path (`chatActions.deleteChat`) from a phrase: a
+ * deck key is dotted with lowercase segments, and a phrase is not.
+ */
+const LITERAL_CONDITIONAL = /\?\s*'([^'\\]{3,})'\s*:\s*'([^'\\]{3,})'/g;
+const LITERAL_FALLBACK = /\?\?\s*'([^'\\]{3,})'/g;
+
+function deckKey(value) {
+    return /^[a-z][A-Za-z0-9]*(\.[a-zA-Z][A-Za-z0-9]*)+$/.test(value.trim());
+}
+
+/**
+ * Whether a conditional's literal is a set of class names.
+ *
+ * `cond ? 'border-amber/40 bg-amber/5' : 'border-line bg-surface/50'` is a
+ * ternary too, and there are hundreds of them. A phrase a person reads has a
+ * capital or a mark of punctuation; a class list is all lowercase words joined
+ * by dashes, slashes and colons.
+ */
+function looksLikeClasses(value) {
+    const tokens = value.trim().split(/\s+/);
+    return tokens.every((token) => /^[a-z0-9][a-z0-9:/[\]().%-]*$/.test(token));
+}
+
 function walk(dir, out = []) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
@@ -132,6 +163,29 @@ export function scan(source) {
 
         for (const match of [...line.matchAll(ATTRIBUTE), ...line.matchAll(TOAST)]) {
             if (looksEnglish(match[1])) {
+                hits.push({ line: index + 1, text: match[1] });
+            }
+        }
+    });
+
+    // Strings chosen by a condition. These are read on the same line only, so a
+    // `?` from one statement and a `:` from the next cannot pair up, and a
+    // capture that is a deck path is a message the component already looked up.
+    source.split('\n').forEach((line, index) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+            return;
+        }
+
+        for (const match of line.matchAll(LITERAL_CONDITIONAL)) {
+            for (const candidate of [match[1], match[2]]) {
+                if (looksEnglish(candidate) && !deckKey(candidate) && !looksLikeClasses(candidate)) {
+                    hits.push({ line: index + 1, text: candidate });
+                }
+            }
+        }
+        for (const match of line.matchAll(LITERAL_FALLBACK)) {
+            if (looksEnglish(match[1]) && !deckKey(match[1]) && !looksLikeClasses(match[1])) {
                 hits.push({ line: index + 1, text: match[1] });
             }
         }

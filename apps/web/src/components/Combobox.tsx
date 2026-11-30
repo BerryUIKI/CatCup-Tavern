@@ -288,7 +288,7 @@ export function Combobox({
                       >
                           {matches.length === 0 ? (
                               <p id={hintId} className="px-2.5 py-2 text-xs leading-relaxed text-muted">
-                                  {emptyHint ?? 'No match. Press Enter or Add to use this id as typed.'}
+                                  {emptyHint ?? t('combobox.noMatch')}
                               </p>
                           ) : (
                               matches.map((option, index) => (

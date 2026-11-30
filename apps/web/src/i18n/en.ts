@@ -51,6 +51,21 @@ export const en = {
         noPasswordSession: 'This install has no password, so there is no session to sign out of.',
         dropCardTitle: 'Drop a character card',
         dropCardHint: 'PNG, JSON, CharX or CatCup package',
+        sampleAdded: 'Added the sample character.',
+        sampleAlready: 'The sample character is already in your library.',
+        bulkFavorited: 'Added to favorites.',
+        bulkUnfavorited: 'Removed from favorites.',
+        bulkTagged: 'Added the tag “{tag}”.',
+        bulkUntagged: 'Removed the tag “{tag}”.',
+        switchGreeting: 'Switch greeting',
+        startNewChat: 'Start a new chat',
+        switchGreetingBody: 'Replace the opening message. The rest of the conversation is kept.',
+        chooseGreeting: 'Choose the greeting this chat opens with. Alternate greetings come from the character card.',
+        firstMessage: 'First message',
+        alternateGreeting: 'Alternate greeting {index}',
+        switchedProfile: 'Switched to {name}.',
+        imported: 'Imported {cards}.',
+        deleted: 'Deleted {cards}.',
     },
     auth: {
         subtitle: 'A quiet room for stories, characters, and long conversations.',
@@ -354,6 +369,7 @@ export const en = {
         scopedToView: ' · scoped to a view',
         schemeTheme: '{scheme} theme',
         unreadableSuffix: 'so they were not measured',
+        removed: '“{name}” was removed.',
     },
     newCharacter: {
         title: 'New character',
@@ -379,6 +395,19 @@ export const en = {
         reasoning: 'Reasoning',
         you: 'You',
         narrator: 'System',
+        deleteChatTitle: 'Delete this chat?',
+        deleteMessageTitle: 'Delete this message?',
+        deleteChatBody: 'The chat file is removed from disk. The character and every other chat are kept.',
+        deleteMessageBody:
+            'The message is removed from the chat file. Messages after it move up one place, and swipes and branches that pointed at it are unchanged.',
+        deleteChat: 'Delete chat',
+        deleteMessage: 'Delete message',
+        deleteGroupChatTitle: 'Delete this group chat?',
+        deleteGroupChatBody: 'The group chat file is removed from disk. The group and its other chats are kept.',
+        deleteGroupMessageBody: 'The message is removed from the group chat file. Messages after it move up one place.',
+        memory: 'Memory',
+        unknownError: 'unknown error',
+        memoryHint: 'This chat has no messages to summarize yet.',
     },
     shared: {
         askModelAgain: 'Ask the model again, now that this entry has changed',
@@ -404,6 +433,10 @@ export const en = {
         unsaved: 'Unsaved changes.',
         saved: 'Saved.',
         saveAndTest: 'Save & test',
+        hideDetails: 'Hide details',
+        showDetails: 'Show details',
+        reading: 'Reading…',
+        chooseExport: 'Choose an export',
     },
     aliases: {
         generateTitle: 'Generate aliases',
@@ -435,6 +468,9 @@ export const en = {
         keepNone: 'Keep none',
         keptOnly: 'Kept only',
         noAnswer: 'The run finished without a usable answer for any entry.',
+        noRoom: 'No room for another alias',
+        addHint: 'Add a name or title this entry answers to',
+        cost: ' · {requests} · about {tokens} prompt tokens',
     },
     viewer: {
         closeImage: 'Close image',
@@ -484,6 +520,7 @@ export const en = {
         chooseAnother: 'Choose another file',
         imported: 'Imported {count} {messages} into “{chat}”.',
         importAnother: 'Import another',
+        importedCount: 'Imported {count} {messages}.',
     },
     gallery: {
         added: 'The image was added to the chat.',
@@ -520,6 +557,8 @@ export const en = {
         saveFailed: 'Could not save the summary.',
         words: '{count} words',
         target: 'Target {count} words',
+        removed: 'Summary removed.',
+        removedPrevious: 'Summary removed; the previous one is in effect.',
     },
     about: {
         intro: 'A local-first roleplay client that reads and writes the formats the rest of the ecosystem uses. This is early-access software: it does what is listed on the left well, and it does not pretend to do the rest.',
@@ -869,6 +908,8 @@ export const en = {
         regenerate: 'Regenerate',
         regenerateHint: 'Regenerate reply',
         delete: 'Delete message',
+        writing: 'writing…',
+        justNow: 'just now',
     },
     personaSettings: {
         nameRequired: 'A persona needs a name.',
@@ -903,6 +944,8 @@ export const en = {
         exampleHint:
             'Your own lines, written as {user}. The character answers as {char}, so the model learns your voice without taking your seat.',
         savePersona: 'Save persona',
+        copied: '“{name}” was copied into this profile.',
+        shared: '“{name}” is now shared.',
     },
     portrait: {
         title: 'Portrait of {name}',
@@ -1103,6 +1146,9 @@ export const en = {
             gemini: 'POST /models/{model}:streamGenerateContent, streamed as SSE. Google’s own API, with the key as a query parameter.',
             ollama: 'POST /api/chat, streamed as NDJSON. A local Ollama server; usually no key.',
         },
+        added: 'Added {name}.',
+        addedNeedsKey: 'Added {name}. Add its API key if it needs one.',
+        nowActive: '{name} is now active.',
     },
     settingsPanels: {
         generationSaved: 'Generation settings saved.',
@@ -1138,6 +1184,10 @@ export const en = {
         makeReusable: 'Make {name} reusable in every profile',
         loadFailed: 'Settings could not be loaded',
         noSettingsReturned: 'The server did not return the settings.',
+        presetActivated: 'Imported and activated “{id}”.',
+        presetDeleted: 'Deleted preset “{id}”.',
+        bookImported: 'Imported and enabled “{id}”.',
+        bookDeleted: 'Deleted “{id}”.',
     },
     skinEditor: {
         titleEdit: 'Edit skin — {name}',
@@ -1181,6 +1231,12 @@ export const en = {
         saveFirst: 'Save the skin first',
         close: 'Close',
         save: 'Save skin',
+        clearToken: 'Clear, and inherit the built-in value',
+        inheritedToken: 'Inheriting the built-in value',
+        clearNamed: 'Clear {name}',
+        defaultName: 'My skin',
+        inherit: 'inherit',
+        inheritWithColor: 'inherit ({color})',
     },
     ttsSettings: {
         saved: 'Text-to-speech settings saved.',
@@ -1549,6 +1605,8 @@ export const en = {
             'Their card files and any CharX assets are removed. Chats stay on disk but no longer appear in the library, and this cannot be undone.',
         deleteOne: 'Delete character',
         deleteMany: 'Delete {count} characters',
+        enterSelection: 'Select characters',
+        exitSelection: 'Exit selection mode',
     },
     chatView: {
         nothingToSpeak: 'This message has nothing to speak.',
@@ -1626,6 +1684,7 @@ export const en = {
         autoStopped: 'Auto mode stopped when the reply was interrupted.',
         allMuted: 'All members are muted or missing their cards',
         messageGroup: 'Message {name}…',
+        theGroup: 'The group',
     },
     groupEditor: {
         updated: 'Group updated.',
@@ -1749,6 +1808,19 @@ export const en = {
         messagePlaceholder: 'Message, or /command | /command',
         saveSet: 'Save set',
         empty: 'Create a set or import one to start adding buttons.',
+    },
+
+    aspectManifest: {
+        invalid: 'the manifest is not valid',
+        tooLarge: 'A skin manifest is capped at 256 KB.',
+        notJson: 'That file is not valid JSON.',
+    },
+    select: {
+        choose: 'Choose…',
+    },
+
+    combobox: {
+        noMatch: 'No match. Press Enter or Add to use this id as typed.',
     },
 } as const;
 
@@ -1936,6 +2008,11 @@ export const enPlurals = {
     groupMembersEnabled: {
         one: '{count} member',
         other: '{count} members',
+    },
+    /** An alias run: entries skipped because there is nothing to read. */
+    aliasesEmptySkipped: {
+        one: '{count} empty entry is skipped, because there is nothing for the model to read.',
+        other: '{count} empty entries are skipped, because there is nothing for the model to read.',
     },
 } as const;
 

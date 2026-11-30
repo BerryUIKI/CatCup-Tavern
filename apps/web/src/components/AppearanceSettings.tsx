@@ -2,6 +2,7 @@ import { checkSkin, SKIN_CONTRAST_PAIRS, type SkinManifest, skinManifestSchema }
 import { AlertTriangle, Check, Download, Paintbrush, Pencil, Plus, RotateCcw, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useImportSkin, useInstallSkin, useRemoveSkin, useSettings, useSkins, useUpdateSettings } from '../hooks/data';
+import type { Translator } from '../i18n/I18nProvider';
 import { useI18n, useLocale } from '../i18n/I18nProvider';
 import { LOCALES } from '../i18n/locales';
 import { cn } from '../lib/cn';
@@ -49,7 +50,7 @@ interface PendingSkin {
  * so a manifest refused here would be refused there, and the two paths cannot
  * drift about what a skin is.
  */
-async function readSkinFile(file: File): Promise<PendingSkin> {
+async function readSkinFile(file: File, t: Translator['t']): Promise<PendingSkin> {
     // A `.catcup` is a ZIP: the manifest is inside it and only the server can
     // read one. The review sheet still needs the manifest to show what will be
     // installed, so an archive is previewed after the upload rather than
@@ -69,14 +70,14 @@ async function readSkinFile(file: File): Promise<PendingSkin> {
 
     const text = await file.text();
     if (text.length > 256 * 1024) {
-        throw new Error('A skin manifest is capped at 256 KB.');
+        throw new Error(t('aspectManifest.tooLarge'));
     }
 
     let raw: unknown;
     try {
         raw = JSON.parse(text);
     } catch {
-        throw new Error('That file is not valid JSON.');
+        throw new Error(t('aspectManifest.notJson'));
     }
 
     const parsed = skinManifestSchema.safeParse(raw);
@@ -85,7 +86,7 @@ async function readSkinFile(file: File): Promise<PendingSkin> {
         // whitelist is that the author can act on the message.
         const issue = parsed.error.issues[0];
         const where = issue?.path.join('.') || 'manifest';
-        throw new Error(`${where}: ${issue?.message ?? 'the manifest is not valid'}`);
+        throw new Error(`${where}: ${issue?.message ?? t('aspectManifest.invalid')}`);
     }
 
     const installed = toInstalledSkin(parsed.data);
@@ -208,7 +209,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
                 await choose(null);
             }
             await removeSkin.mutateAsync(skin.id);
-            pushToast(`${skin.name} was removed.`, 'success');
+            pushToast(t('appearance.removed', { name: skin.name }), 'success');
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not remove the skin.', 'error');
         }
@@ -230,7 +231,7 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
         }
         setReading(true);
         try {
-            setPending(await readSkinFile(file));
+            setPending(await readSkinFile(file, t));
         } catch (error) {
             pushToast(error instanceof Error ? error.message : 'Could not read the skin.', 'error');
         } finally {

@@ -575,7 +575,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                     setShowKey(false);
                     flashSaved();
                 }
-                pushToast(`Added ${created.name}.`, 'success');
+                pushToast(t('providerSettings.added', { name: created.name }), 'success');
                 return true;
             }
 
@@ -770,7 +770,10 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
         setError(null);
         try {
             await updateSettings.mutateAsync({ activeProviderId: selectedId });
-            pushToast(`${form.name.trim() || 'Provider'} is now active.`, 'success');
+            pushToast(
+                t('providerSettings.nowActive', { name: form.name.trim() || t('providerSettings.provider') }),
+                'success',
+            );
         } catch (caught) {
             setError(errorMessage(caught, 'Could not change the active provider.'));
         }
@@ -797,7 +800,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
             setApiKey('');
             setRemoveKey(false);
             setShowKey(false);
-            pushToast(`Added ${created.name}. Add its API key if it needs one.`, 'success');
+            pushToast(t('providerSettings.addedNeedsKey', { name: created.name }), 'success');
         } catch (caught) {
             setError(errorMessage(caught, 'Could not duplicate the provider.'));
         }

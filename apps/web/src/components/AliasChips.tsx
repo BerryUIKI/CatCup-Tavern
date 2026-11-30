@@ -126,7 +126,7 @@ export function AliasChips({
                     id={inputId}
                     className="input-shell font-mono text-xs"
                     value={draft}
-                    placeholder={full ? 'No room for another alias' : 'Add a name or title this entry answers to'}
+                    placeholder={t(full ? 'aliases.noRoom' : 'aliases.addHint')}
                     disabled={busy || full}
                     aria-describedby={hintId}
                     onChange={(event) => setDraft(event.target.value)}

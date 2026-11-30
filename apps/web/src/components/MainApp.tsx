@@ -88,7 +88,7 @@ export function MainApp() {
     const sidebarOpen = useAppStore((state) => state.sidebarOpen);
     const setSidebarOpen = useAppStore((state) => state.setSidebarOpen);
     const pushToast = useAppStore((state) => state.pushToast);
-    const { t } = useI18n();
+    const { t, tp } = useI18n();
     const pushErrorToast = useErrorToast();
 
     const authStatus = useAuthStatus();
@@ -288,10 +288,7 @@ export function MainApp() {
         try {
             const result = await addSampleMutation.mutateAsync();
             selectCharacter(result.character.id);
-            pushToast(
-                result.created ? 'Added the sample character.' : 'The sample character is already in your library.',
-                'success',
-            );
+            pushToast(t(result.created ? 'app.sampleAdded' : 'app.sampleAlready'), 'success');
         } catch (error) {
             pushErrorToast('app.addSampleFailed', error);
         }
@@ -348,7 +345,7 @@ export function MainApp() {
             await activateProfile.mutateAsync(id);
             resetSelection();
             const name = profilesQuery.data?.profiles.find((profile) => profile.id === id)?.name ?? 'profile';
-            pushToast(`Switched to ${name}.`, 'success');
+            pushToast(t('app.switchedProfile', { name }), 'success');
         } catch (error) {
             pushErrorToast('app.switchProfileFailed', error);
         }
@@ -361,7 +358,7 @@ export function MainApp() {
         try {
             const result = await importMutation.mutateAsync({ files });
             if (result.imported.length > 0) {
-                pushToast(`Imported ${pluralize(result.imported.length, 'character')}.`, 'success');
+                pushToast(t('app.imported', { cards: tp('libraryCharacters', result.imported.length) }), 'success');
                 const first = result.imported[0];
                 if (first && !selectedCharacterId && !selectedGroupId) {
                     selectCharacter(first.id);
@@ -450,7 +447,7 @@ export function MainApp() {
             return;
         }
         pushToast(
-            `${pluralize(errors.length, 'character')} could not be updated: ${errors[0]?.message ?? 'unknown error'}`,
+            `${pluralize(errors.length, 'character')} could not be updated: ${errors[0]?.message ?? t('chatActions.unknownError')}`,
             'warning',
         );
     };
@@ -498,7 +495,8 @@ export function MainApp() {
                 onSuccess: (result) => {
                     if (result.characters.length > 0) {
                         pushToast(
-                            `${favorite ? 'Added' : 'Removed'} ${pluralize(result.characters.length, 'character')} ${favorite ? 'to' : 'from'} favorites.`,
+                            t(favorite ? 'app.bulkFavorited' : 'app.bulkUnfavorited') +
+                                ` (${tp('libraryCharacters', result.characters.length)})`,
                             'success',
                         );
                     }
@@ -516,7 +514,8 @@ export function MainApp() {
                 onSuccess: (result) => {
                     if (result.characters.length > 0) {
                         pushToast(
-                            `${mode === 'add' ? 'Added' : 'Removed'} the tag "${tag}" ${mode === 'add' ? 'to' : 'from'} ${pluralize(result.characters.length, 'character')}.`,
+                            t(mode === 'add' ? 'app.bulkTagged' : 'app.bulkUntagged', { tag }) +
+                                ` (${tp('libraryCharacters', result.characters.length)})`,
                             'success',
                         );
                     }
@@ -533,7 +532,10 @@ export function MainApp() {
             {
                 onSuccess: (result) => {
                     if (result.deleted.length > 0) {
-                        pushToast(`Deleted ${pluralize(result.deleted.length, 'character')}.`, 'success');
+                        pushToast(
+                            t('app.deleted', { cards: tp('libraryCharacters', result.deleted.length) }),
+                            'success',
+                        );
                     }
                     handleBulkErrors(result.errors);
                 },
@@ -798,14 +800,12 @@ export function MainApp() {
             <Modal
                 open={greetingMode !== null}
                 onClose={() => setGreetingMode(null)}
-                title={greetingMode === 'switch' ? 'Switch greeting' : 'Start a new chat'}
+                title={t(greetingMode === 'switch' ? 'app.switchGreeting' : 'app.startNewChat')}
                 widthClassName="max-w-2xl"
             >
                 <div className="max-h-[70vh] space-y-2 overflow-y-auto p-5">
                     <p className="text-sm leading-relaxed text-muted">
-                        {greetingMode === 'switch'
-                            ? 'Replace the opening message. The rest of the conversation is kept.'
-                            : 'Choose the greeting this chat opens with. Alternate greetings come from the character card.'}
+                        {t(greetingMode === 'switch' ? 'app.switchGreetingBody' : 'app.chooseGreeting')}
                     </p>
                     {greetings.map((greeting) => (
                         <button
@@ -820,7 +820,9 @@ export function MainApp() {
                             disabled={createChatMutation.isPending || setGreetingMutation.isPending}
                         >
                             <div className="mb-1 text-footnote uppercase tracking-wider text-muted">
-                                {greeting.index === 0 ? 'First message' : `Alternate greeting ${greeting.index}`}
+                                {greeting.index === 0
+                                    ? t('app.firstMessage')
+                                    : t('app.alternateGreeting', { index: greeting.index })}
                             </div>
                             <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">
                                 {macroContext ? substituteMacros(greeting.text, macroContext) : greeting.text}

@@ -410,8 +410,8 @@ export function CharacterLibrary({
                         type="button"
                         onClick={toggleSelectionMode}
                         aria-pressed={selecting}
-                        aria-label={selecting ? 'Exit selection mode' : 'Select characters'}
-                        title={selecting ? 'Exit selection mode' : 'Select characters'}
+                        aria-label={t(selecting ? 'library.exitSelection' : 'library.enterSelection')}
+                        title={t(selecting ? 'library.exitSelection' : 'library.enterSelection')}
                         className={cn(
                             'icon-btn size-[30px] shrink-0 rounded-lg border',
                             selecting

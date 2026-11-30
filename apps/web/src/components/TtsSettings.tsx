@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useCharacters, useSettings, useUpdateSettings } from '../hooks/data';
 import { useSystemVoices } from '../hooks/useTts';
+import type { Translator } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
@@ -19,9 +20,9 @@ const FORMATS: TtsSettingsValue['format'][] = ['mp3', 'opus', 'aac', 'flac', 'wa
 const PREVIEW = 'The lantern is lit. This is how this voice sounds.';
 
 /** Speak a short preview without touching the saved playback state. */
-async function previewSystem(form: TtsSettingsValue): Promise<void> {
+async function previewSystem(form: TtsSettingsValue, t: Translator['t']): Promise<void> {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        throw new Error('This browser does not support speech synthesis.');
+        throw new Error(t('ttsSettings.noSpeech'));
     }
     const synth = window.speechSynthesis;
     synth.cancel();
@@ -187,7 +188,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
             setApiKey('');
             setRemoveKey(false);
             if (form.backend === 'system') {
-                await previewSystem(form);
+                await previewSystem(form, t);
             } else {
                 await previewRemote(form, previewAudioRef);
             }

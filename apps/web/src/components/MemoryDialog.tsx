@@ -160,11 +160,7 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
             return;
         }
         clear.mutate(target, {
-            onSuccess: (remaining) =>
-                pushToast(
-                    remaining ? 'Summary removed; the previous one is in effect.' : 'Summary removed.',
-                    'success',
-                ),
+            onSuccess: (remaining) => pushToast(t(remaining ? 'memory.removedPrevious' : 'memory.removed'), 'success'),
             onError: (error) =>
                 pushToast(error instanceof Error ? error.message : 'Could not remove the summary.', 'error'),
         });

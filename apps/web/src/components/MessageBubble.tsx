@@ -489,7 +489,9 @@ export function StreamingBubble({ name, avatarUrl, text, reasoning, streaming }:
             <div className="flex min-w-0 max-w-[min(760px,86%)] flex-col items-start">
                 <header className="mb-1 flex items-center gap-2 px-1 text-xs">
                     <span className="font-medium text-parchment-dim">{name}</span>
-                    <span className="text-caption text-muted">{streaming ? 'writing…' : 'just now'}</span>
+                    <span className="text-caption text-muted">
+                        {t(streaming ? 'messageActions.writing' : 'messageActions.justNow')}
+                    </span>
                 </header>
 
                 {reasoning ? <ReasoningBlock text={reasoning} label={t('chatActions.reasoning')} /> : null}

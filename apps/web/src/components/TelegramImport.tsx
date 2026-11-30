@@ -75,7 +75,7 @@ export function TelegramImport() {
         try {
             const result = await api.importTelegramExport(raw, characterId, owner);
             setDone({ chatId: result.chat.chatId, imported: result.imported });
-            pushToast(`Imported ${result.imported} messages.`, 'success');
+            pushToast(t('telegramImport.importedCount', { count: tp('telegramMessages', result.imported) }), 'success');
         } catch (error) {
             pushToast(describe(error), 'error');
         } finally {
@@ -102,7 +102,7 @@ export function TelegramImport() {
                         type="button"
                     >
                         {busy ? <Spinner size={15} /> : <FileUp size={15} />}
-                        {busy ? 'Reading…' : 'Choose an export'}
+                        {t(busy ? 'shared.reading' : 'shared.chooseExport')}
                     </button>
                     <input
                         accept=".json,application/json"
