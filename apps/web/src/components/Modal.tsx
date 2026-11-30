@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { isTopFocusLayer, pushFocusLayer, trapTab } from '../lib/focus';
 
@@ -16,6 +17,7 @@ interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, children, widthClassName, bodyClassName }: ModalProps) {
+    const { t } = useI18n();
     const titleId = useId();
     const panelRef = useRef<HTMLDivElement>(null);
     const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -88,7 +90,7 @@ export function Modal({ open, onClose, title, children, widthClassName, bodyClas
                     <h2 id={titleId} className="font-display text-lg tracking-wide text-parchment">
                         {title}
                     </h2>
-                    <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+                    <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
                         <X size={18} />
                     </button>
                 </header>

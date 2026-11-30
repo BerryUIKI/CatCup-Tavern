@@ -1,5 +1,5 @@
 import type { ScopeFilter } from '@catcup/shared';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 
 const OPTIONS: { value: ScopeFilter; label: string }[] = [
@@ -33,9 +33,10 @@ export function ScopeFilterRow({
     onChange: (value: ScopeFilter) => void;
     counts?: { profile?: number; shared?: number };
 }) {
+    const { t } = useI18n();
     return (
         <fieldset className="flex items-center gap-1">
-            <legend className="sr-only">Which items to show</legend>
+            <legend className="sr-only">{t('shared.whichItemsToShow')}</legend>
             {OPTIONS.map((option) => {
                 const count = option.value === 'all' ? undefined : counts?.[option.value];
                 return (

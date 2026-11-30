@@ -11,6 +11,8 @@ import {
     useSettings,
     useSummarizeMemory,
 } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { Modal } from './Modal';
@@ -60,6 +62,8 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
     const save = useSaveMemory();
     const clear = useClearMemory();
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const queryClient = useQueryClient();
 
     const [draft, setDraft] = useState('');
@@ -120,13 +124,12 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
         summarize.mutate(target, {
             onSuccess: (result) => {
                 if (result.summary) {
-                    pushToast('Summary updated.', 'success');
+                    pushToast(t('memory.updated'), 'success');
                     return;
                 }
-                setNote(result.reason ?? 'There is nothing new to summarize yet.');
+                setNote(result.reason ?? t('memory.nothingNew'));
             },
-            onError: (error) =>
-                pushToast(error instanceof Error ? error.message : 'Could not summarize this chat.', 'error'),
+            onError: (error) => pushErrorToast('memory.summarizeFailed', error),
         });
     };
 
@@ -137,9 +140,8 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
         save.mutate(
             { target, text: draft.trim() },
             {
-                onSuccess: () => pushToast('Summary saved.', 'success'),
-                onError: (error) =>
-                    pushToast(error instanceof Error ? error.message : 'Could not save the summary.', 'error'),
+                onSuccess: () => pushToast(t('memory.saved'), 'success'),
+                onError: (error) => pushErrorToast('memory.saveFailed', error),
             },
         );
     };
@@ -169,14 +171,11 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
     };
 
     return (
-        <Modal open={open} onClose={onClose} title="Memory" widthClassName="max-w-2xl">
+        <Modal open={open} onClose={onClose} title={t('memory.title')} widthClassName="max-w-2xl">
             <div className="space-y-4 p-5">
                 <div>
                     <h3 className="font-display text-lg text-parchment">{title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted">
-                        A rolling summary of this chat, injected into the prompt and stored in the chat file on the
-                        message it covers.
-                    </p>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">{t('memory.explain')}</p>
                 </div>
 
                 <div className="rounded-xl border border-line-soft bg-ink-soft/50 px-3 py-2.5 text-xs leading-relaxed text-parchment-dim">
@@ -194,27 +193,23 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
 
                 <div>
                     <label className="label-text" htmlFor="memory-draft">
-                        Summary
+                        {t('memory.summary')}
                     </label>
                     <textarea
                         id="memory-draft"
                         className="input-shell min-h-40 resize-y font-normal leading-relaxed"
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}
-                        placeholder="Summarize the chat to create the first memory, or write one by hand."
+                        placeholder={t('memory.empty')}
                         disabled={!target || busy}
                     />
                     <div className="mt-1 flex items-center justify-between text-footnote text-muted">
-                        <span>{wordCount(draft)} words</span>
-                        {memory ? <span>Target {memory.promptWords} words</span> : null}
+                        <span>{t('memory.words', { count: wordCount(draft) })}</span>
+                        {memory ? <span>{t('memory.target', { count: memory.promptWords })}</span> : null}
                     </div>
                 </div>
 
-                {noMessages ? (
-                    <p className="text-sm text-amber">
-                        This chat has no messages yet. Start the conversation before creating a summary.
-                    </p>
-                ) : null}
+                {noMessages ? <p className="text-sm text-amber">{t('memory.noMessages')}</p> : null}
 
                 {note ? <p className="text-sm text-amber">{note}</p> : null}
 
@@ -243,10 +238,10 @@ export function MemoryDialog({ open, onClose, target, messages, title }: MemoryD
                             className="btn-primary"
                             onClick={handleSummarize}
                             disabled={!target || noMessages || busy}
-                            title="Summarize the conversation now"
+                            title={t('memory.summarizeNow')}
                         >
                             {summarize.isPending ? <Spinner size={15} /> : <RefreshCw size={15} />}
-                            Summarize now
+                            {t('memory.summarize')}
                         </button>
                     </div>
                 </div>

@@ -1,6 +1,7 @@
 import { Send, Square, UserRoundPen } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import TextareaAutosize from 'react-textarea-autosize';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface ComposerProps {
     placeholder: string;
@@ -32,6 +33,7 @@ export function Composer({
     impersonating = false,
 }: ComposerProps) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const { t } = useI18n();
 
     useEffect(() => {
         if (focusRequest) {
@@ -73,7 +75,7 @@ export function Composer({
                         placeholder={placeholder}
                         disabled={disabled}
                         className="max-h-56 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-body leading-relaxed text-parchment outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50"
-                        aria-label="Message"
+                        aria-label={t('composer.message')}
                     />
 
                     {onImpersonate ? (
@@ -82,8 +84,8 @@ export function Composer({
                             onClick={onImpersonate}
                             disabled={disabled || streaming}
                             className="icon-btn h-10 w-10 shrink-0"
-                            title={impersonating ? 'Writing as you…' : 'Write the next message as me'}
-                            aria-label="Write the next message as me"
+                            title={impersonating ? t('composer.writingAsYou') : t('composer.impersonate')}
+                            aria-label={t('composer.impersonate')}
                         >
                             <UserRoundPen size={16} />
                         </button>
@@ -96,7 +98,7 @@ export function Composer({
                             className="inline-flex h-10 items-center gap-2 rounded-xl bg-wine/80 px-3.5 text-sm font-medium text-parchment transition hover:bg-wine"
                         >
                             <Square size={14} fill="currentColor" />
-                            Stop
+                            {t('composer.stop')}
                         </button>
                     ) : (
                         <button
@@ -106,14 +108,14 @@ export function Composer({
                             className="btn-primary h-10 px-3.5"
                         >
                             <Send size={16} />
-                            Send
+                            {t('composer.send')}
                         </button>
                     )}
                 </div>
 
                 <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-footnote text-muted">
-                    <span>Enter to send · Shift+Enter for a new line</span>
-                    <span className="hidden sm:inline">Model output can be inaccurate. Characters are fictional.</span>
+                    <span>{t('composer.enterToSend')}</span>
+                    <span className="hidden sm:inline">{t('composer.disclaimer')}</span>
                 </div>
             </div>
         </div>

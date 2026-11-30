@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nProvider';
 import { Modal } from './Modal';
 import { Spinner } from './Spinner';
 
@@ -27,12 +28,13 @@ interface RenameChatDialogProps {
 }
 
 export function RenameChatDialog({ open, id, value, onChange, onCancel, onConfirm, pending }: RenameChatDialogProps) {
+    const { t } = useI18n();
     return (
-        <Modal open={open} onClose={onCancel} title="Rename chat">
+        <Modal open={open} onClose={onCancel} title={t('chatActions.renameTitle')}>
             <div className="space-y-4 p-5">
                 <div>
                     <label className="label-text" htmlFor={id}>
-                        Chat name
+                        {t('shared.chatName')}
                     </label>
                     <input
                         id={id}
@@ -45,13 +47,11 @@ export function RenameChatDialog({ open, id, value, onChange, onCancel, onConfir
                             }
                         }}
                     />
-                    <p className="mt-1 text-xs text-parchment-dim">
-                        The chat is stored as a file, so renaming moves it. A name already in use gets a numeric suffix.
-                    </p>
+                    <p className="mt-1 text-xs text-parchment-dim">{t('shared.renameHint')}</p>
                 </div>
                 <div className="flex justify-end gap-2">
                     <button type="button" className="btn-ghost" onClick={onCancel}>
-                        Cancel
+                        {t('common.cancel')}
                     </button>
                     <button
                         type="button"

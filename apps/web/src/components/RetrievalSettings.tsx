@@ -1,5 +1,6 @@
 import type { WorldInfoConfig } from '@catcup/shared';
 import { useEffect, useId, useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider';
 
 /**
  * The world info retrieval controls, in the World Info settings panel.
@@ -33,13 +34,16 @@ interface RetrievalSettingsProps {
 }
 
 export function RetrievalSettings({ config, onChange, busy }: RetrievalSettingsProps) {
+    const { t } = useI18n();
     const toggleId = useId();
     const limitId = useId();
     const trimId = useId();
 
     return (
         <details className="rounded-xl border border-line-soft bg-surface/40 px-3 py-2" open={config.lexicalMatch}>
-            <summary className="cursor-pointer select-none text-xs text-parchment-dim">Retrieval</summary>
+            <summary className="cursor-pointer select-none text-xs text-parchment-dim">
+                {t('retrieval.heading')}
+            </summary>
 
             <div className="mt-3 space-y-4">
                 <div>
@@ -52,37 +56,34 @@ export function RetrievalSettings({ config, onChange, busy }: RetrievalSettingsP
                             disabled={busy}
                             onChange={(event) => onChange({ lexicalMatch: event.target.checked })}
                         />
-                        <span className="text-sm leading-snug text-parchment">Match by meaning, not only keywords</span>
+                        <span className="text-sm leading-snug text-parchment">{t('retrieval.enable')}</span>
                     </label>
-                    <p className="mt-1 pl-6 text-footnote leading-relaxed text-muted">
-                        Adds entries whose keywords the chat never used but whose text is on the same subject. It only
-                        ever adds — nothing a keyword matched is removed.
-                    </p>
+                    <p className="mt-1 pl-6 text-footnote leading-relaxed text-muted">{t('retrieval.enableHint')}</p>
                 </div>
 
                 <div className={config.lexicalMatch ? undefined : 'opacity-50'}>
                     <RangeField
                         id={limitId}
-                        label="Entries per turn"
+                        label={t('retrieval.perTurn')}
                         value={config.lexicalLimit}
                         min={1}
                         max={50}
                         step={1}
                         format={(value) => String(value)}
-                        hint="How many extra entries one turn may add, on top of the ones the keywords found."
+                        hint={t('retrieval.perTurnHint')}
                         disabled={!config.lexicalMatch || busy}
                         onCommit={(value) => onChange({ lexicalLimit: value })}
                     />
 
                     <RangeField
                         id={trimId}
-                        label="Trim weak matches"
+                        label={t('retrieval.trim')}
                         value={Math.round(config.lexicalThreshold * 100)}
                         min={0}
                         max={100}
                         step={5}
                         format={(value) => `${value}%`}
-                        hint="Keeps matches scoring within this much of this turn's best hit. Higher is more selective, but even at 100% the best hit is still added — use the checkbox above to turn the pass off."
+                        hint={t('retrieval.trimHint')}
                         disabled={!config.lexicalMatch || busy}
                         onCommit={(value) => onChange({ lexicalThreshold: value / 100 })}
                     />
