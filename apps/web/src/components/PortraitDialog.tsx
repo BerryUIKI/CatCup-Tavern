@@ -1,10 +1,11 @@
 import type { GeneratedImage } from '@catcup/shared';
 import { Copy, ImagePlus, UserRound, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
-
 import { useSettings } from '../hooks/data';
 import { useDraftPortraitPrompt, useGenerateImage, useSetPortrait } from '../hooks/useImages';
+import { useI18n } from '../i18n/I18nProvider';
 import { galleryImageUrl } from '../lib/api';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
@@ -14,10 +15,6 @@ interface PortraitDialogProps {
     characterId: string;
     characterName: string;
     onClose: () => void;
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback;
 }
 
 /**
@@ -38,6 +35,8 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
     const draftPortrait = useDraftPortraitPrompt();
     const generateImage = useGenerateImage();
     const setPortrait = useSetPortrait();
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     const [prompt, setPrompt] = useState('');
     const [image, setImage] = useState<GeneratedImage | null>(null);
@@ -50,29 +49,29 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
         try {
             setPrompt(await draftPortrait.mutateAsync(characterId));
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not draft a portrait prompt.'), 'error');
+            pushErrorToast('portrait.draftFailed', error);
         }
     };
 
     const handleGenerate = async () => {
         const trimmed = prompt.trim();
         if (!trimmed) {
-            pushToast('Draft or describe the portrait first.', 'info');
+            pushToast(t('portrait.emptyPrompt'), 'info');
             return;
         }
         try {
             setImage(await generateImage.mutateAsync({ characterId, prompt: trimmed }));
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not generate the image.'), 'error');
+            pushErrorToast('portrait.generateFailed', error);
         }
     };
 
     const handleCopy = async () => {
         try {
             await navigator.clipboard.writeText(prompt.trim());
-            pushToast('Prompt copied.', 'success');
+            pushToast(t('portrait.copied'), 'success');
         } catch {
-            pushToast('Could not copy. Select the text and copy it yourself.', 'error');
+            pushToast(t('portrait.copyFailed'), 'error');
         }
     };
 
@@ -82,47 +81,46 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
         }
         try {
             await setPortrait.mutateAsync({ characterId, file: image.file });
-            pushToast(`${characterName} has a new portrait.`, 'success');
+            pushToast(t('portrait.set', { name: characterName }), 'success');
             setConfirm(false);
             onClose();
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not set the portrait.'), 'error');
+            pushErrorToast('portrait.setFailed', error);
         }
     };
 
     return (
-        <Modal open onClose={onClose} title={`Portrait of ${characterName}`} widthClassName="max-w-2xl">
+        <Modal open onClose={onClose} title={t('portrait.title', { name: characterName })} widthClassName="max-w-2xl">
             <div className="space-y-4 p-5">
                 {!enabled ? (
                     <p className="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-sm text-parchment-dim">
-                        No image backend is set up. The prompt below still works — copy it into your own image tool, or
-                        enable one in Settings → Images.
+                        {t('portrait.noBackend')}
                     </p>
                 ) : null}
 
                 <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="label-text">Prompt</span>
+                        <span className="label-text">{t('portrait.prompt')}</span>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
                                 className="btn-ghost px-2 py-1 text-xs"
                                 onClick={() => void handleDraft()}
                                 disabled={busy}
-                                title="Describe this character's appearance from their card"
+                                title={t('portrait.draftHint')}
                             >
                                 {draftPortrait.isPending ? <Spinner size={13} /> : <WandSparkles size={13} />}
-                                Draft from card
+                                {t('portrait.draftFromCard')}
                             </button>
                             <button
                                 type="button"
                                 className="btn-ghost px-2 py-1 text-xs"
                                 onClick={() => void handleCopy()}
                                 disabled={!prompt.trim()}
-                                title="Copy the prompt to use in another image tool"
+                                title={t('portrait.copyHint')}
                             >
                                 <Copy size={13} />
-                                Copy
+                                {t('portrait.copy')}
                             </button>
                         </div>
                     </div>
@@ -130,12 +128,9 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
                         className="input-shell min-h-28 w-full resize-y"
                         value={prompt}
                         onChange={(event) => setPrompt(event.target.value)}
-                        placeholder="Appearance, build, face, hair, clothing, expression…"
+                        placeholder={t('portrait.promptPlaceholder')}
                     />
-                    <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        Built from the card's description and personality, not from a chat — so it works before the
-                        character has said anything.
-                    </p>
+                    <p className="mt-1 text-footnote leading-relaxed text-muted">{t('portrait.promptHint')}</p>
                 </div>
 
                 {image ? (
@@ -153,7 +148,7 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
                                 disabled={busy}
                             >
                                 {generateImage.isPending ? <Spinner size={14} /> : <WandSparkles size={14} />}
-                                Regenerate
+                                {t('imageGenerate.regenerate')}
                             </button>
                             <button
                                 type="button"
@@ -162,7 +157,7 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
                                 disabled={busy}
                             >
                                 <UserRound size={14} />
-                                Use as portrait
+                                {t('portrait.useAsPortrait')}
                             </button>
                         </div>
                     </div>
@@ -174,23 +169,24 @@ export function PortraitDialog({ characterId, characterName, onClose }: Portrait
                         disabled={!enabled || busy || !prompt.trim()}
                     >
                         {generateImage.isPending ? <Spinner size={15} /> : <ImagePlus size={15} />}
-                        Generate portrait
+                        {t('portrait.generate')}
                     </button>
                 )}
             </div>
 
             <ConfirmDialog
                 open={confirm}
-                title={`Make this ${characterName}'s portrait?`}
+                title={t('portrait.confirmTitle', { name: characterName })}
                 description={
                     <span>
-                        It appears in the library and in every chat.
-                        <strong className="mt-1 block text-parchment">The previous picture is not kept.</strong>A
-                        card&apos;s picture and its data are one file, so this rewrites the card — the text fields are
-                        untouched.
+                        {t('portrait.confirmBody')}
+                        <strong className="mt-1 block text-parchment">
+                            {t('imageGenerate.portraitConfirmWarning')}
+                        </strong>
+                        {t('imageGenerate.portraitConfirmRewrite')}
                     </span>
                 }
-                confirmLabel="Use as portrait"
+                confirmLabel={t('portrait.useAsPortrait')}
                 tone="danger"
                 busy={setPortrait.isPending}
                 onConfirm={() => void handleApply()}

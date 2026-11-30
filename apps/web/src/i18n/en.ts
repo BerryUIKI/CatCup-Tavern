@@ -904,6 +904,30 @@ export const en = {
             'Your own lines, written as {user}. The character answers as {char}, so the model learns your voice without taking your seat.',
         savePersona: 'Save persona',
     },
+    portrait: {
+        title: 'Portrait of {name}',
+        emptyPrompt: 'Draft or describe the portrait first.',
+        draftFailed: 'Could not draft a portrait prompt.',
+        generateFailed: 'Could not generate the image.',
+        copied: 'Prompt copied.',
+        copyFailed: 'Could not copy. Select the text and copy it yourself.',
+        set: '{name} has a new portrait.',
+        setFailed: 'Could not set the portrait.',
+        noBackend:
+            'No image backend is set up. The prompt below still works — copy it into your own image tool, or enable one in Settings → Images.',
+        prompt: 'Prompt',
+        draftFromCard: 'Draft from card',
+        draftHint: 'Describe this character’s appearance from their card',
+        copy: 'Copy',
+        copyHint: 'Copy the prompt to use in another image tool',
+        promptPlaceholder: 'Appearance, build, face, hair, clothing, expression…',
+        promptHint:
+            'Built from the card’s description and personality, not from a chat — so it works before the character has said anything.',
+        useAsPortrait: 'Use as portrait',
+        generate: 'Generate portrait',
+        confirmTitle: 'Make this {name}’s portrait?',
+        confirmBody: 'It appears in the library and in every chat.',
+    },
 } as const;
 
 export const aboutText = {

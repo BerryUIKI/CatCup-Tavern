@@ -877,6 +877,29 @@ export const zhCNMessages: DeepMirror<Messages> = {
         exampleHint: '你自己的台词，以 {user} 的身份写。角色以 {char} 回应，这样模型能学到你的语感，又不会替你说话。',
         savePersona: '保存身份',
     },
+    portrait: {
+        title: '{name} 的头像',
+        emptyPrompt: '先起草或描述这张头像。',
+        draftFailed: '无法起草头像提示词。',
+        generateFailed: '无法生成图片。',
+        copied: '提示词已复制。',
+        copyFailed: '无法复制。请选中文字自己复制。',
+        set: '{name} 换上了新的头像。',
+        setFailed: '无法设置头像。',
+        noBackend:
+            '还没有配置图像后端。下面的提示词仍然可用——把它复制到你自己的绘图工具里，或者在「设置 → 图像」中启用一个。',
+        prompt: '提示词',
+        draftFromCard: '从角色卡起草',
+        draftHint: '根据角色卡描述这个角色的外貌',
+        copy: '复制',
+        copyHint: '复制提示词，拿到其他绘图工具里使用',
+        promptPlaceholder: '外貌、体型、面孔、发型、衣着、表情…',
+        promptHint: '根据角色卡的描述和性格生成，与聊天无关——所以在角色还没说过任何话之前就能用。',
+        useAsPortrait: '设为头像',
+        generate: '生成头像',
+        confirmTitle: '把这张图设为 {name} 的头像？',
+        confirmBody: '它会出现在角色库和每一个聊天里。',
+    },
 };
 
 export const zhAboutText = {
