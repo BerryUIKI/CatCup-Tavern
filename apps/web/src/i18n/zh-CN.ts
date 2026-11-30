@@ -1363,6 +1363,52 @@ export const zhCNMessages: DeepMirror<Messages> = {
         placementWorldInfo: '世界书',
         placementReasoning: '推理',
     },
+    bookDistill: {
+        steps: '提炼步骤',
+        stepChoose: '选择',
+        stepRun: '运行',
+        stepReview: '检查',
+        stopped: '这次运行已停止，没有写入任何内容。',
+        runFailed: '运行失败',
+        badExtension: '只能使用 .txt、.md 或 .epub 文件。',
+        readFailed: '无法读取这本书',
+        writeFailed: '无法写入草稿',
+        wrote: '写入了 {entries}和 {characters}。',
+        chaptersProgress: '{total} 章中的 {done} 章',
+        title: '从书里提炼',
+        reattach: '回到正在运行的书',
+        uploadSection: '上传一本书',
+        dropHere: '把书拖到这里，或者选择文件。',
+        dropHint: '.txt、.md 或 .epub 文件，最大 20 MB。',
+        reading: '读取中…',
+        chooseFile: '选择文件',
+        alreadyUploaded: '已上传',
+        chapters: '章',
+        deleteBook: '删除 {name}',
+        elsewhere: '换个地方提炼',
+        elsewhereHint:
+            '把这套流程下载成一个 Claude Skill：同样的提示词和输出约定，可以在 Claude Code 里提炼一本书，无需运行服务器。',
+        skill: 'Skill',
+        skillHint: '把提示词和输出约定下载为 Claude Skill',
+        about: ' · 约 {requests}，{tokens} prompt tokens',
+        sectionsExplain: '「仅按章节」会为每一章直接生成一条世界书词条，不调用模型。不产生费用，而且立刻完成。',
+        modelExplain:
+            '模型草稿会读完整本书，合并找到的内容，并把每个反复出现的角色写成一张角色卡。每章一次请求，每个反复出现的实体再一次。',
+        mode: '模式',
+        modeSections: '仅按章节',
+        modeSectionsHint: '免费、即时，每章一条词条',
+        modeModel: '模型草稿',
+        modeModelHint: '读完整本书，写出它找到的内容',
+        model: '模型',
+        providerDefault: '服务商默认',
+        noProvider: '模型草稿需要一个已启用、且至少有一个模型的服务商。请在「设置 → 服务商」中配置。',
+        modelOnce: '这个选择只对本次运行生效，不会被保存。',
+        stop: '停止',
+        start: '开始',
+        chooseAnother: '换一本书',
+        acceptSelected: '接受所选',
+        back: '返回',
+    },
 };
 
 export const zhAboutText = {
@@ -1526,5 +1572,17 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     },
     regexUnreadable: {
         other: '{count} 个读不出来',
+    },
+    bookChapters: {
+        other: '{count} 章',
+    },
+    distillRequests: {
+        other: '{count} 次请求',
+    },
+    distillEntries: {
+        other: '{count} 条词条',
+    },
+    distillCharacters: {
+        other: '{count} 个角色',
     },
 };

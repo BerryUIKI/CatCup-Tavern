@@ -9,6 +9,9 @@ import {
     useSettings,
     useUploadBook,
 } from '../hooks/data';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
 import { streamDistill } from '../lib/sse';
@@ -36,15 +39,16 @@ type Step = 'choose' | 'run' | 'review';
 const SOURCE_EXTENSIONS = /\.(txt|md|epub)$/i;
 
 function Stepper({ step }: { step: Step }) {
+    const { t } = useI18n();
     const steps: Array<[Step, string]> = [
-        ['choose', 'Choose'],
-        ['run', 'Run'],
-        ['review', 'Review'],
+        ['choose', 'bookDistill.stepChoose'],
+        ['run', 'bookDistill.stepRun'],
+        ['review', 'bookDistill.stepReview'],
     ];
     const active = steps.findIndex(([value]) => value === step);
 
     return (
-        <ol aria-label="Distillation steps" className="flex items-center gap-2 text-xs">
+        <ol aria-label={t('bookDistill.steps')} className="flex items-center gap-2 text-xs">
             {steps.map(([value, label], index) => (
                 <li className="flex items-center gap-2" key={value}>
                     <span
@@ -59,7 +63,9 @@ function Stepper({ step }: { step: Step }) {
                     >
                         {index + 1}
                     </span>
-                    <span className={index === active ? 'text-parchment' : 'text-muted'}>{label}</span>
+                    <span className={index === active ? 'text-parchment' : 'text-muted'}>
+                        {t(label as PathNames<Messages>)}
+                    </span>
                     {index < steps.length - 1 ? <span className="text-line">·</span> : null}
                 </li>
             ))}
@@ -90,6 +96,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
     const removeBook = useDeleteBook();
     const accept = useAcceptDistill(run?.id ?? null);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t, tp } = useI18n();
 
     const liveRun = runs.find((candidate) => candidate.status === 'running') ?? null;
 
@@ -172,7 +179,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                 setStep('review');
                             }
                             if (event.run.status === 'stopped') {
-                                pushToast('The run was stopped. Nothing was written.', 'info');
+                                pushToast(t('bookDistill.stopped'), 'info');
                             }
                         },
                         error: (event) => pushToast(event.message, 'error'),
@@ -181,14 +188,14 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                 );
             } catch (error) {
                 if (!controller.signal.aborted) {
-                    pushToast(error instanceof Error ? error.message : 'The run failed', 'error');
+                    pushToast(error instanceof Error ? error.message : t('bookDistill.runFailed'), 'error');
                 }
             } finally {
                 setBusy(false);
                 setRunningId(null);
             }
         },
-        [book?.id, book?.name, mode, pushToast],
+        [book?.id, book?.name, mode, pushToast, t],
     );
 
     const start = () => {
@@ -226,7 +233,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
             return;
         }
         if (!SOURCE_EXTENSIONS.test(file.name)) {
-            pushToast('Books must be .txt, .md or .epub files.', 'info');
+            pushToast(t('bookDistill.badExtension'), 'info');
             return;
         }
         try {
@@ -235,7 +242,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
             setEstimate(data.estimate);
             setStep('run');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'The book could not be read', 'error');
+            pushToast(error instanceof Error ? error.message : t('bookDistill.readFailed'), 'error');
         }
     };
 
@@ -252,28 +259,34 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                 linkWorld: true,
             });
             pushToast(
-                `Wrote ${draft.entries.filter((entry) => entry.accepted).length} entries and ${result.characterIds.length} characters.`,
+                t('bookDistill.wrote', {
+                    entries: tp('distillEntries', draft.entries.filter((entry) => entry.accepted).length),
+                    characters: tp('distillCharacters', result.characterIds.length),
+                }),
                 'success',
             );
             onClose();
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'The draft could not be written', 'error');
+            pushToast(error instanceof Error ? error.message : t('bookDistill.writeFailed'), 'error');
         }
     };
 
     const chunkSummary = run
-        ? `${run.chunks.filter((chunk) => chunk.state === 'done').length} of ${run.chunks.length} chapters`
+        ? t('bookDistill.chaptersProgress', {
+              done: run.chunks.filter((chunk) => chunk.state === 'done').length,
+              total: run.chunks.length,
+          })
         : '';
 
     return (
-        <Modal open={open} onClose={onClose} title="Distil from a book" widthClassName="max-w-4xl">
+        <Modal open={open} onClose={onClose} title={t('bookDistill.title')} widthClassName="max-w-4xl">
             <div className="space-y-4 p-5">
                 <div className="flex items-center justify-between gap-3">
                     <Stepper step={step} />
                     {liveRun ? (
                         <button className="btn-ghost py-1.5 text-xs" onClick={reattach} type="button">
                             <RotateCw className="size-3.5" />
-                            Reattach to a running book
+                            {t('bookDistill.reattach')}
                         </button>
                     ) : null}
                 </div>
@@ -281,7 +294,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                 {step === 'choose' ? (
                     <div className="space-y-4">
                         <section
-                            aria-label="Upload a book"
+                            aria-label={t('bookDistill.uploadSection')}
                             className={cn(
                                 'rounded-2xl border-2 border-dashed px-6 py-10 text-center transition',
                                 dropping ? 'border-amber/60 bg-amber/5' : 'border-line',
@@ -298,8 +311,8 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                             }}
                         >
                             <BookOpen className="mx-auto mb-3 size-8 text-muted" />
-                            <p className="text-sm text-parchment">Drop a book here, or choose one.</p>
-                            <p className="field-hint">A `.txt`, `.md` or `.epub` file, up to 20 MB.</p>
+                            <p className="text-sm text-parchment">{t('bookDistill.dropHere')}</p>
+                            <p className="field-hint">{t('bookDistill.dropHint')}</p>
                             <button
                                 className="btn-primary mt-4"
                                 disabled={upload.isPending}
@@ -307,7 +320,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                 type="button"
                             >
                                 {upload.isPending ? <Spinner size={15} /> : <Upload className="size-4" />}
-                                {upload.isPending ? 'Reading…' : 'Choose a file'}
+                                {t(upload.isPending ? 'bookDistill.reading' : 'bookDistill.chooseFile')}
                             </button>
                             <input
                                 accept=".txt,.md,.epub"
@@ -321,7 +334,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                         {books.length > 0 ? (
                             <section className="space-y-2">
                                 <h3 className="text-footnote uppercase tracking-[0.14em] text-muted">
-                                    Already uploaded
+                                    {t('bookDistill.alreadyUploaded')}
                                 </h3>
                                 <ul className="space-y-1">
                                     {books.map((item) => (
@@ -341,12 +354,11 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                             >
                                                 <span className="truncate">{item.name}</span>
                                                 <span className="ml-2 text-footnote text-muted">
-                                                    {item.sections.length} chapter
-                                                    {item.sections.length === 1 ? '' : 's'}
+                                                    {tp('bookChapters', item.sections.length)}
                                                 </span>
                                             </button>
                                             <button
-                                                aria-label={`Delete ${item.name}`}
+                                                aria-label={t('bookDistill.deleteBook', { name: item.name })}
                                                 className="icon-btn size-7 text-muted hover:text-danger"
                                                 onClick={() => removeBook.mutate(item.id)}
                                                 type="button"
@@ -362,20 +374,21 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                         <section className="rounded-xl border border-line-soft bg-surface/40 px-3 py-2.5">
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <p className="text-xs font-medium text-parchment-dim">Distil somewhere else</p>
+                                    <p className="text-xs font-medium text-parchment-dim">
+                                        {t('bookDistill.elsewhere')}
+                                    </p>
                                     <p className="mt-0.5 text-footnote leading-relaxed text-muted">
-                                        Download this pipeline as a Claude Skill: the same prompts and output contract,
-                                        for a book distilled in Claude Code with no server run.
+                                        {t('bookDistill.elsewhereHint')}
                                     </p>
                                 </div>
                                 <a
                                     className="btn-ghost shrink-0 px-2 py-1 text-xs"
                                     download="book-distill.zip"
                                     href={api.distill.skillUrl()}
-                                    title="Download the prompts and output contract as a Claude Skill"
+                                    title={t('bookDistill.skillHint')}
                                 >
                                     <Download size={13} />
-                                    Skill
+                                    {t('bookDistill.skill')}
                                 </a>
                             </div>
                         </section>
@@ -387,24 +400,25 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                         <div className="rounded-xl border border-line bg-surface/40 p-4">
                             <p className="text-sm text-parchment">{book.name}</p>
                             <p className="mt-1 text-xs text-muted">
-                                {book.sections.length} chapter{book.sections.length === 1 ? '' : 's'}
+                                {tp('bookChapters', book.sections.length)}
                                 {estimate
-                                    ? ` · about ${estimate.chunks} request${estimate.chunks === 1 ? '' : 's'} and ${estimate.promptTokens.toLocaleString()} prompt tokens`
+                                    ? t('bookDistill.about', {
+                                          requests: tp('distillRequests', estimate.chunks),
+                                          tokens: estimate.promptTokens.toLocaleString(),
+                                      })
                                     : ''}
                             </p>
                             <p className="mt-2 text-xs leading-relaxed text-muted">
-                                {mode === 'sections'
-                                    ? 'Sections only writes one world info entry per chapter, straight from the text, with no model call. It costs nothing and finishes immediately.'
-                                    : 'A model draft reads every chapter, merges what it finds and writes each recurring character up as a card. It costs one request per chapter plus one per recurring entity.'}
+                                {t(mode === 'sections' ? 'bookDistill.sectionsExplain' : 'bookDistill.modelExplain')}
                             </p>
                         </div>
 
                         <fieldset className="space-y-2">
-                            <legend className="label-text">Mode</legend>
+                            <legend className="label-text">{t('bookDistill.mode')}</legend>
                             {(
                                 [
-                                    ['sections', 'Sections only', 'Free, instant, one entry per chapter'],
-                                    ['model', 'Model draft', 'Reads the book and writes up what it finds'],
+                                    ['sections', 'bookDistill.modeSections', 'bookDistill.modeSectionsHint'],
+                                    ['model', 'bookDistill.modeModel', 'bookDistill.modeModelHint'],
                                 ] as const
                             ).map(([value, label, hint]) => (
                                 <label
@@ -425,8 +439,8 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                         value={value}
                                     />
                                     <span className="min-w-0">
-                                        <span className="block text-sm text-parchment">{label}</span>
-                                        <span className="block text-footnote text-muted">{hint}</span>
+                                        <span className="block text-sm text-parchment">{t(label)}</span>
+                                        <span className="block text-footnote text-muted">{t(hint)}</span>
                                     </span>
                                 </label>
                             ))}
@@ -436,22 +450,19 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                             <div>
                                 <Select<string>
                                     id="distill-model"
-                                    label="Model"
+                                    label={t('bookDistill.model')}
                                     disabled={!ready || models.length === 0}
                                     value={model}
                                     onChange={setModel}
                                     options={[
-                                        { value: '', label: 'Provider default' },
+                                        { value: '', label: t('bookDistill.providerDefault') },
                                         ...models.map((item) => ({ value: item, label: item })),
                                     ]}
                                 />
                                 {!ready || models.length === 0 ? (
-                                    <p className="field-hint text-danger">
-                                        The model draft needs an enabled provider with at least one model. Configure one
-                                        in Settings → Providers.
-                                    </p>
+                                    <p className="field-hint text-danger">{t('bookDistill.noProvider')}</p>
                                 ) : (
-                                    <p className="field-hint">The choice applies to this run only; it is not saved.</p>
+                                    <p className="field-hint">{t('bookDistill.modelOnce')}</p>
                                 )}
                             </div>
                         ) : null}
@@ -485,7 +496,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                             {runningId ? (
                                 <button className="btn-ghost" onClick={() => void stop()} type="button">
                                     <Square className="size-3.5" />
-                                    Stop
+                                    {t('bookDistill.stop')}
                                 </button>
                             ) : (
                                 <button
@@ -495,11 +506,11 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                     type="button"
                                 >
                                     <Play className="size-4" />
-                                    Start
+                                    {t('bookDistill.start')}
                                 </button>
                             )}
                             <button className="btn-ghost" onClick={() => setStep('choose')} type="button">
-                                Choose another book
+                                {t('bookDistill.chooseAnother')}
                             </button>
                         </div>
                     </div>
@@ -523,10 +534,10 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                 type="button"
                             >
                                 {accept.isPending ? <Spinner size={15} /> : null}
-                                Accept selected
+                                {t('bookDistill.acceptSelected')}
                             </button>
                             <button className="btn-ghost" onClick={() => setStep('run')} type="button">
-                                Back
+                                {t('bookDistill.back')}
                             </button>
                         </div>
                     </div>

@@ -1401,6 +1401,54 @@ export const en = {
         placementWorldInfo: 'World info',
         placementReasoning: 'Reasoning',
     },
+    bookDistill: {
+        steps: 'Distillation steps',
+        stepChoose: 'Choose',
+        stepRun: 'Run',
+        stepReview: 'Review',
+        stopped: 'The run was stopped. Nothing was written.',
+        runFailed: 'The run failed',
+        badExtension: 'Books must be .txt, .md or .epub files.',
+        readFailed: 'The book could not be read',
+        writeFailed: 'The draft could not be written',
+        wrote: 'Wrote {entries} and {characters}.',
+        chaptersProgress: '{done} of {total} chapters',
+        title: 'Distil from a book',
+        reattach: 'Reattach to a running book',
+        uploadSection: 'Upload a book',
+        dropHere: 'Drop a book here, or choose one.',
+        dropHint: 'A .txt, .md or .epub file, up to 20 MB.',
+        reading: 'Reading…',
+        chooseFile: 'Choose a file',
+        alreadyUploaded: 'Already uploaded',
+        chapters: 'chapter',
+        deleteBook: 'Delete {name}',
+        elsewhere: 'Distil somewhere else',
+        elsewhereHint:
+            'Download this pipeline as a Claude Skill: the same prompts and output contract, for a book distilled in Claude Code with no server run.',
+        skill: 'Skill',
+        skillHint: 'Download the prompts and output contract as a Claude Skill',
+        about: ' · about {requests} and {tokens} prompt tokens',
+        sectionsExplain:
+            'Sections only writes one world info entry per chapter, straight from the text, with no model call. It costs nothing and finishes immediately.',
+        modelExplain:
+            'A model draft reads every chapter, merges what it finds and writes each recurring character up as a card. It costs one request per chapter plus one per recurring entity.',
+        mode: 'Mode',
+        modeSections: 'Sections only',
+        modeSectionsHint: 'Free, instant, one entry per chapter',
+        modeModel: 'Model draft',
+        modeModelHint: 'Reads the book and writes up what it finds',
+        model: 'Model',
+        providerDefault: 'Provider default',
+        noProvider:
+            'The model draft needs an enabled provider with at least one model. Configure one in Settings → Providers.',
+        modelOnce: 'The choice applies to this run only; it is not saved.',
+        stop: 'Stop',
+        start: 'Start',
+        chooseAnother: 'Choose another book',
+        acceptSelected: 'Accept selected',
+        back: 'Back',
+    },
 } as const;
 
 export const aboutText = {
@@ -1557,6 +1605,26 @@ export const enPlurals = {
     regexUnreadable: {
         one: '{count} could not be read',
         other: '{count} could not be read',
+    },
+    /** A book's chapter count, in the upload list and the run card. */
+    bookChapters: {
+        one: '{count} chapter',
+        other: '{count} chapters',
+    },
+    /** A distilled book's estimated cost: how many requests a model draft makes. */
+    distillRequests: {
+        one: '{count} request',
+        other: '{count} requests',
+    },
+    /** The review step's report: how many world info entries were written. */
+    distillEntries: {
+        one: '{count} entry',
+        other: '{count} entries',
+    },
+    /** The same report: how many characters were written. */
+    distillCharacters: {
+        one: '{count} character',
+        other: '{count} characters',
     },
 } as const;
 
