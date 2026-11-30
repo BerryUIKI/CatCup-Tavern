@@ -9,6 +9,27 @@ Thanks for helping build CatCup Tavern. The project is English-first and AGPL-3.
 - For a feature, keep it inside the current milestone unless the scope is explicitly changed.
 - Never commit `data/`, `.ref/`, API keys, cookies or private chat content.
 
+## One PR, one concern
+
+A pull request does one thing. If the description needs the word "and" to say
+what it changes, it is probably two PRs.
+
+- **Split by what can ship and be reverted on its own.** Two fixes that happen to
+  touch adjacent files are two PRs. Three issues found in one sitting are three
+  branches, not one large diff — a reviewer should be able to judge a change
+  without holding an unrelated one in their head.
+- **A PR is one commit on `main`.** Merges are squash merges, so a PR that
+  bundles four changes produces a trunk commit nobody can read, attribute or
+  revert without taking the other three with it.
+- **What is genuinely inseparable stays together.** A schema field and the code
+  that reads it, a rename and its call sites, a behaviour change and the test
+  that pins it — those are one concern. "I was already in the file" is not.
+- **Doc and changelog edits follow the change they describe.** `CHANGELOG.md`
+  and the handbook pages for a fix belong in that fix's PR. A pure documentation
+  sweep is its own PR, titled `docs:`.
+- **A large PR is the one to question, not the one to approve quickly.** If a
+  change cannot be split, say why in the body. If it can, split it.
+
 ## Trunk-based development
 
 `main` is the trunk and the only long-lived branch. There is no integration
@@ -58,27 +79,6 @@ Up-to-date-before-merge is required because a release can be cut from any commit
 on the trunk, and a green check on a stale branch says nothing about the commit
 that would actually land. The cost is that a PR needs a rebase rather than a
 merge when another lands first; with short branches that is a small rebase.
-
-### One PR, one concern
-
-A pull request does one thing. If the description needs the word "and" to say
-what it changes, it is probably two PRs.
-
-- **Split by what can ship and be reverted on its own.** Two fixes that happen to
-  touch adjacent files are two PRs. Three issues found in one sitting are three
-  branches, not one large diff — a reviewer should be able to judge a change
-  without holding an unrelated one in their head.
-- **Squash merge makes this the history.** One PR is one commit on `main`, so a
-  PR that bundles four changes produces a trunk commit nobody can read, attribute
-  or revert without taking the other three with it.
-- **What is genuinely inseparable stays together.** A schema field and the code
-  that reads it, a rename and its call sites, a behaviour change and the test
-  that pins it — those are one concern. "I was already in the file" is not.
-- **Doc and changelog edits follow the change they describe.** `CHANGELOG.md`
-  and the handbook pages for a fix belong in that fix's PR. A pure documentation
-  sweep is its own PR, titled `docs:`.
-- **A large PR is the one to question, not the one to approve quickly.** If a
-  change cannot be split, say why in the body. If it can, split it.
 
 ### Stacked PRs
 
