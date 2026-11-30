@@ -222,3 +222,19 @@ describe('interpolation values', () => {
         expect(interpolate('{name}: {count}', values)).toBe('x: 2');
     });
 });
+
+describe('a message with interface elements inside it', () => {
+    it('names every placeholder in the order the sentence does', () => {
+        const message = 'The one that holds {characters}, {chats} and {worlds}. Nothing is copied.';
+        expect(placeholders(message)).toEqual(['characters', 'chats', 'worlds']);
+    });
+
+    it('lets a name be a prefix of another without colliding', () => {
+        // `RichMessage` orders its alternation longest first for exactly this.
+        expect(placeholders('{books} and {book}')).toEqual(['books', 'book']);
+    });
+
+    it('keeps a placeholder the caller gave no element for', () => {
+        expect(interpolate('{known} and {unknown}', { known: 'yes' })).toBe('yes and {unknown}');
+    });
+});

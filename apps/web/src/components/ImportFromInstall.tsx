@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { Translate } from '../i18n/core';
 import type { Messages } from '../i18n/en';
 import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
@@ -145,17 +146,14 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                     <TelegramImport />
 
                     <p className="text-sm leading-relaxed text-muted">
-                        {t('importFromInstall.intro')
-                            .split(/(\{(?:characters|chats|worlds)\})/)
-                            .map((part) =>
-                                part.startsWith('{') ? (
-                                    <code key={part} className="text-parchment-dim">
-                                        {part.slice(1, -1)}
-                                    </code>
-                                ) : (
-                                    part
-                                ),
-                            )}
+                        <RichMessage
+                            message={t('importFromInstall.intro')}
+                            slots={{
+                                characters: <code className="text-parchment-dim">characters</code>,
+                                chats: <code className="text-parchment-dim">chats</code>,
+                                worlds: <code className="text-parchment-dim">worlds</code>,
+                            }}
+                        />
                     </p>
 
                     <div>

@@ -1,10 +1,12 @@
 import { type ImageBackend, imageGenerationSettingsSchema } from '@catcup/shared';
 import { Save, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
-
 import { useSettings, useUpdateSettings } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { type RegisterSettingsDraft, useSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Combobox } from './Combobox';
 import { Select } from './Select';
@@ -120,10 +122,6 @@ function workflowProblem(workflow: string): string | null {
     return null;
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback;
-}
-
 function NumberField({
     id,
     label,
@@ -171,6 +169,8 @@ function NumberField({
  * a bearer token.
  */
 export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settingsQuery = useSettings();
     const settings = settingsQuery.data;
     const updateSettings = useUpdateSettings();
@@ -272,16 +272,13 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
             if (test) {
                 setTesting(true);
                 await api.images.test();
-                pushToast('The image backend answered.', 'success');
+                pushToast(t('imageSettings.backendAnswered'), 'success');
             } else {
-                pushToast('Image generation settings saved.', 'success');
+                pushToast(t('imageSettings.saved'), 'success');
             }
             return true;
         } catch (error) {
-            pushToast(
-                errorMessage(error, test ? 'Could not reach the image backend.' : 'Could not save the settings.'),
-                'error',
-            );
+            pushErrorToast(test ? 'imageSettings.backendFailed' : 'imageSettings.saveFailed', error);
             return false;
         } finally {
             setTesting(false);
@@ -313,9 +310,10 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
     return (
         <div className="space-y-5 p-5">
             <p className="text-sm leading-relaxed text-muted">
-                Generate illustrations from the chat with Automatic1111/Forge, a ComfyUI workflow or any
-                OpenAI-compatible <code>/images/generations</code> endpoint. Images are stored in the character or group
-                gallery and can be inserted into the chat.
+                <RichMessage
+                    message={t('imageSettings.intro')}
+                    slots={{ endpoint: <code>/images/generations</code> }}
+                />
             </p>
 
             <label className="flex items-center gap-2 text-sm text-parchment-dim">
@@ -325,27 +323,27 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     onChange={(event) => set('enabled', event.target.checked)}
                     className="size-4 accent-amber"
                 />
-                Enable image generation
+                {t('imageSettings.enable')}
             </label>
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <Select<ImageBackend>
                         id="image-backend"
-                        label="Backend"
+                        label={t('imageSettings.backend')}
                         value={form.backend}
                         onChange={changeBackend}
                         options={[
-                            { value: 'automatic1111', label: 'Automatic1111 / Forge (local)' },
-                            { value: 'comfyui', label: 'ComfyUI (local workflow)' },
-                            { value: 'openai-compatible', label: 'OpenAI-compatible endpoint' },
+                            { value: 'automatic1111', label: t('imageSettings.backendA1111') },
+                            { value: 'comfyui', label: t('imageSettings.backendComfy') },
+                            { value: 'openai-compatible', label: t('imageSettings.backendOpenAi') },
                         ]}
                     />
                 </div>
 
                 <div>
                     <label className="label-text" htmlFor="image-base-url">
-                        Base URL
+                        {t('imageSettings.baseUrl')}
                     </label>
                     <input
                         id="image-base-url"
@@ -355,37 +353,47 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                         placeholder={BACKEND_DEFAULTS[form.backend]}
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        {isOpenAi
-                            ? 'The API root, usually ending in /v1.'
-                            : isComfy
-                              ? 'The ComfyUI root, without /prompt.'
-                              : 'The A1111 or Forge root, without /sdapi/v1.'}
+                        {t(
+                            isOpenAi
+                                ? 'imageSettings.baseUrlOpenAi'
+                                : isComfy
+                                  ? 'imageSettings.baseUrlComfy'
+                                  : 'imageSettings.baseUrlA1111',
+                        )}
                     </p>
                 </div>
 
                 <div>
                     <label className="label-text" htmlFor="image-model">
-                        Model
+                        {t('imageSettings.model')}
                     </label>
                     <input
                         id="image-model"
                         className="input-shell"
                         value={form.model}
                         onChange={(event) => set('model', event.target.value)}
-                        placeholder={isOpenAi ? 'gpt-image-1' : isComfy ? 'checkpoint.safetensors' : 'Optional label'}
+                        placeholder={
+                            isOpenAi
+                                ? 'gpt-image-1'
+                                : isComfy
+                                  ? 'checkpoint.safetensors'
+                                  : t('imageSettings.modelOptional')
+                        }
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        {isOpenAi
-                            ? 'Required by the endpoint.'
-                            : isComfy
-                              ? 'Replaces %model% in the workflow; leave empty if the workflow names its own checkpoint.'
-                              : 'A1111 uses the checkpoint selected in its own interface.'}
+                        {t(
+                            isOpenAi
+                                ? 'imageSettings.modelOpenAi'
+                                : isComfy
+                                  ? 'imageSettings.modelComfy'
+                                  : 'imageSettings.modelA1111',
+                        )}
                     </p>
                 </div>
 
                 <div>
                     <label className="label-text" htmlFor="image-api-key">
-                        API key
+                        {t('imageSettings.apiKey')}
                     </label>
                     <input
                         id="image-api-key"
@@ -398,15 +406,17 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                                 setRemoveKey(false);
                             }
                         }}
-                        placeholder={
-                            hasKey ? 'A key is stored — type to replace' : isOpenAi ? 'Bearer token' : 'Optional'
-                        }
+                        placeholder={t(
+                            hasKey
+                                ? 'imageSettings.keyStored'
+                                : isOpenAi
+                                  ? 'imageSettings.keyBearer'
+                                  : 'imageSettings.keyOptional',
+                        )}
                         autoComplete="off"
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        {isOpenAi
-                            ? 'Sent as a bearer token. Only api.openai.com requires one.'
-                            : 'Sent as HTTP Basic credentials, as user:password.'}
+                        {t(isOpenAi ? 'imageSettings.keyOpenAi' : 'imageSettings.keyBasic')}
                     </p>{' '}
                     {hasKey ? (
                         <label className="mt-2 flex items-center gap-2 text-xs text-parchment-dim">
@@ -421,14 +431,14 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                                 }}
                                 className="size-4 accent-amber"
                             />
-                            Remove the stored key
+                            {t('imageSettings.removeKey')}
                         </label>
                     ) : null}
                 </div>
 
                 <NumberField
                     id="image-width"
-                    label="Width"
+                    label={t('imageSettings.width')}
                     value={form.width}
                     min={64}
                     max={2048}
@@ -437,7 +447,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                 />
                 <NumberField
                     id="image-height"
-                    label="Height"
+                    label={t('imageSettings.height')}
                     value={form.height}
                     min={64}
                     max={2048}
@@ -450,7 +460,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                 <div className="grid gap-4 sm:grid-cols-3">
                     <NumberField
                         id="image-steps"
-                        label="Steps"
+                        label={t('imageSettings.steps')}
                         value={form.steps}
                         min={1}
                         max={150}
@@ -458,7 +468,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     />
                     <NumberField
                         id="image-cfg"
-                        label="CFG scale"
+                        label={t('imageSettings.cfgScale')}
                         value={form.cfgScale}
                         min={1}
                         max={30}
@@ -466,34 +476,34 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                         onChange={(value) => set('cfgScale', value)}
                     />
                     <div>
-                        <span className="label-text">Sampler</span>
+                        <span className="label-text">{t('imageSettings.sampler')}</span>
                         <Combobox
                             id="image-sampler"
                             value={form.sampler}
                             onChange={(value) => set('sampler', value)}
                             options={(isComfy ? COMFY_SAMPLERS : SAMPLERS).map((sampler) => ({ value: sampler }))}
-                            emptyHint="A sampler the backend does not list can still be typed."
+                            emptyHint={t('imageSettings.samplerFreeform')}
                         />
                     </div>
                     {isComfy ? (
                         <div>
-                            <span className="label-text">Scheduler</span>
+                            <span className="label-text">{t('imageSettings.scheduler')}</span>
                             <Combobox
                                 id="image-scheduler"
                                 value={form.scheduler}
                                 onChange={(value) => set('scheduler', value)}
                                 options={SCHEDULERS.map((scheduler) => ({ value: scheduler }))}
-                                emptyHint="A scheduler the backend does not list can still be typed."
+                                emptyHint={t('imageSettings.schedulerFreeform')}
                             />
                         </div>
                     ) : null}
                     <NumberField
                         id="image-seed"
-                        label="Seed"
+                        label={t('imageSettings.seed')}
                         value={form.seed}
                         min={-1}
                         max={2 ** 32 - 1}
-                        hint="-1 picks a random seed."
+                        hint={t('imageSettings.seedHint')}
                         onChange={(value) => set('seed', value)}
                     />
                 </div>
@@ -502,7 +512,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
             {isComfy ? (
                 <div>
                     <label className="label-text" htmlFor="image-workflow">
-                        API workflow (JSON)
+                        {t('imageSettings.workflow')}
                     </label>
                     <textarea
                         id="image-workflow"
@@ -512,21 +522,26 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                         spellCheck={false}
                     />
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
-                        Export the workflow from ComfyUI with <strong>Save (API Format)</strong> and paste it here.
-                        Placeholders are replaced before the graph is sent: %prompt%, %negative_prompt%, %seed%,
-                        %width%, %height%, %steps%, %scale%, %sampler%, %scheduler% and %model%.
+                        <RichMessage
+                            message={t('imageSettings.workflowHint')}
+                            slots={{
+                                action: <strong>{t('imageSettings.workflowSaveAction')}</strong>,
+                            }}
+                        />
                     </p>
                     <p className="mt-1 text-footnote leading-relaxed text-muted">
                         {comfyPlaceholders.length > 0
-                            ? `Placeholders in use: ${comfyPlaceholders.map((name) => `%${name}%`).join(', ')}`
-                            : 'No placeholders found; this workflow uses its own fixed values.'}
+                            ? t('imageSettings.placeholdersInUse', {
+                                  names: comfyPlaceholders.map((name) => `%${name}%`).join(', '),
+                              })
+                            : t('imageSettings.noPlaceholders')}
                     </p>
                 </div>
             ) : null}
 
             <div>
                 <label className="label-text" htmlFor="image-prefix">
-                    Prompt prefix
+                    {t('imageSettings.promptPrefix')}
                 </label>
                 <textarea
                     id="image-prefix"
@@ -534,15 +549,13 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     value={form.promptPrefix}
                     onChange={(event) => set('promptPrefix', event.target.value)}
                 />
-                <p className="mt-1 text-footnote leading-relaxed text-muted">
-                    Added before every prompt, after the comma-separated tags.
-                </p>
+                <p className="mt-1 text-footnote leading-relaxed text-muted">{t('imageSettings.promptPrefixHint')}</p>
             </div>
 
             {isOpenAi ? null : (
                 <div>
                     <label className="label-text" htmlFor="image-negative">
-                        Negative prompt
+                        {t('imageSettings.negativePrompt')}
                     </label>
                     <textarea
                         id="image-negative"
@@ -555,7 +568,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
 
             <div>
                 <label className="label-text" htmlFor="image-template">
-                    Draft-from-chat instruction
+                    {t('imageSettings.draftInstruction')}
                 </label>
                 <textarea
                     id="image-template"
@@ -564,14 +577,13 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     onChange={(event) => set('promptTemplate', event.target.value)}
                 />
                 <p className="mt-1 text-footnote leading-relaxed text-muted">
-                    Sent to the active chat provider when you press “Draft from chat”; it should ask for only visible
-                    details.
+                    {t('imageSettings.draftInstructionHint')}
                 </p>
             </div>
 
             <div>
                 <label className="label-text" htmlFor="image-portrait-template">
-                    Portrait instruction
+                    {t('imageSettings.portraitInstruction')}
                 </label>
                 <textarea
                     id="image-portrait-template"
@@ -580,23 +592,24 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     onChange={(event) => set('portraitPromptTemplate', event.target.value)}
                 />
                 <p className="mt-1 text-footnote leading-relaxed text-muted">
-                    Sent when you draft a portrait from a character card — the card's description and personality, with
-                    no chat involved. It should ask for appearance and bearing, not a scene.
+                    {t('imageSettings.portraitInstructionHint')}
                 </p>
             </div>
 
             <NumberField
                 id="image-context"
-                label="Context messages"
+                label={t('imageSettings.contextMessages')}
                 value={form.contextMessages}
                 min={1}
                 max={50}
-                hint="How many recent messages are sent to the chat model when drafting."
+                hint={t('imageSettings.contextMessagesHint')}
                 onChange={(value) => set('contextMessages', value)}
             />
 
             <div className="flex flex-wrap items-center justify-end gap-2">
-                <p className="mr-auto text-footnote text-muted">{dirty || keyDirty ? 'Unsaved changes.' : 'Saved.'}</p>
+                <p className="mr-auto text-footnote text-muted">
+                    {t(dirty || keyDirty ? 'shared.unsaved' : 'shared.saved')}
+                </p>
                 <button
                     type="button"
                     className="btn-ghost"
@@ -604,7 +617,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     disabled={updateSettings.isPending || testing}
                 >
                     {testing ? <Spinner size={15} /> : <WandSparkles size={15} />}
-                    Save &amp; test
+                    {t('shared.saveAndTest')}
                 </button>
                 <button
                     type="button"
@@ -613,7 +626,7 @@ export function ImageSettings({ registerDraft }: { registerDraft?: RegisterSetti
                     disabled={updateSettings.isPending || testing || !(dirty || keyDirty)}
                 >
                     {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                    Save
+                    {t('common.save')}
                 </button>
             </div>
         </div>
