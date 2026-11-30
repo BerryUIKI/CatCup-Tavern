@@ -538,6 +538,28 @@ export const zhCNMessages: DeepMirror<Messages> = {
         counterClaude: '计数使用 Anthropic 的 Claude 词表，与参考客户端内置的是同一份。',
         counterExact: '计数使用当前模型对应的精确 tiktoken 编码，每条消息另加四个 token。',
     },
+
+    importFromInstall: {
+        title: '从其他应用导入',
+        intro: '指向另一个角色扮演客户端的用户文件夹——其中有 {characters}、{chats} 和 {worlds} 的那个。在你确认扫描结果之前，不会复制任何内容。',
+        dataFolder: '数据文件夹',
+        scan: '扫描',
+        notImported: '群聊、背景、主题以及另一个应用自己的设置不会导入。',
+        importThese: '导入这些',
+        finished: '导入完成。',
+        aliasOffer: '给导入的书补充更多名称？',
+        aliasWhy:
+            '一本书只有在聊天中重复出现它的某个关键词时才会触发。让当前模型补出每条词条的其他叫法，可以覆盖聊天里换了说法的情况——而现在做最划算，因为你正在看的就是这本书。',
+        counting: '正在计算请求数…',
+        generate: '生成',
+        aliasCost: '除非你主动开始，否则不会运行；大部头的书花费不低——上面的数量就是它会花掉的。',
+        failed: '导入失败',
+        imported: '已导入 {characters} 个角色和 {chats} 个聊天。',
+        countCharacters: '角色',
+        countChats: '聊天',
+        countWorlds: '世界书',
+        countPresets: '预设',
+    },
 };
 
 export const zhAboutText = {
@@ -645,5 +667,17 @@ export const zhCNPlurals: PluralMirror<Plurals> = {
     },
     gameRuns: {
         other: '{count} 次游玩',
+    },
+    /** `importFromInstall` scan: how many user folders the plan read. */
+    importFolders: {
+        other: '来自 {count} 个文件夹',
+    },
+    /** `importFromInstall`: chats whose character was not in the same import. */
+    importSkippedChats: {
+        other: '有 {count} 个聊天文件无法匹配到已导入的角色，已跳过。',
+    },
+    /** `importFromInstall`: what an alias run over one book would cost. */
+    importRequests: {
+        other: '{count} 次请求 · 约 {tokens} tokens',
     },
 };

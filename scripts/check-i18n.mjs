@@ -52,7 +52,6 @@ export const PENDING = new Set([
     'apps/web/src/components/ImageGenerationDialog.tsx',
     'apps/web/src/components/ImageSettings.tsx',
     'apps/web/src/components/ImSettings.tsx',
-    'apps/web/src/components/ImportFromInstall.tsx',
     'apps/web/src/components/MemorySettings.tsx',
     'apps/web/src/components/MessageBubble.tsx',
     'apps/web/src/components/PersonaSettings.tsx',

@@ -553,6 +553,29 @@ export const en = {
         counterClaude: "Counts use Anthropic's Claude vocabulary, the same one the reference client ships.",
         counterExact: 'Counts use the exact tiktoken encoding for the active model, plus four tokens per message.',
     },
+
+    importFromInstall: {
+        title: 'Import from another app',
+        intro: 'Point at a user folder from another roleplay client — the one that holds {characters}, {chats} and {worlds}. Nothing is copied until you confirm the scan.',
+        dataFolder: 'Data folder',
+        scan: 'Scan',
+        notImported: "Group chats, backgrounds, themes and the other app's own settings are not imported.",
+        importThese: 'Import these',
+        finished: 'Import finished.',
+        aliasOffer: 'Give the imported books more names?',
+        aliasWhy:
+            'A book fires when a chat repeats one of its keywords. Asking the active model for the other names each entry answers to closes the gap where the chat says something else — and it is cheapest to do now, while the book is still the thing you are looking at.',
+        counting: 'Counting the requests…',
+        generate: 'Generate',
+        aliasCost:
+            'Nothing runs unless you ask, and a large book is a real bill — the count above is what it would spend.',
+        failed: 'Import failed',
+        imported: 'Imported {characters} characters and {chats} chats.',
+        countCharacters: 'Characters',
+        countChats: 'Chats',
+        countWorlds: 'World info',
+        countPresets: 'Presets',
+    },
 } as const;
 
 export const aboutText = {
@@ -625,6 +648,21 @@ export const enPlurals = {
     gameRuns: {
         one: '{count} run',
         other: '{count} runs',
+    },
+    /** `importFromInstall` scan: how many user folders the plan read. */
+    importFolders: {
+        one: 'From {count} folder',
+        other: 'From {count} folders',
+    },
+    /** `importFromInstall`: chats whose character was not in the same import. */
+    importSkippedChats: {
+        one: '{count} chat file could not be matched to an imported character and was skipped.',
+        other: '{count} chat files could not be matched to an imported character and were skipped.',
+    },
+    /** `importFromInstall`: what an alias run over one book would cost. */
+    importRequests: {
+        one: '{count} request · ~{tokens} tokens',
+        other: '{count} requests · ~{tokens} tokens',
     },
 } as const;
 

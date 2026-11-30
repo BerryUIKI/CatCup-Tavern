@@ -3,22 +3,32 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FolderInput, Import, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import type { Translate } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { AliasGenerateDialog } from './AliasGenerateDialog';
 import { Modal } from './Modal';
 import { Spinner } from './Spinner';
 import { TelegramImport } from './TelegramImport';
 
-function Counts({ counts }: { counts: { characters: number; chats: number; worlds: number; presets: number } }) {
+function Counts({
+    counts,
+    t,
+}: {
+    counts: { characters: number; chats: number; worlds: number; presets: number };
+    t: Translate<Messages>;
+}) {
     return (
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {(
                 [
-                    ['Characters', counts.characters],
-                    ['Chats', counts.chats],
-                    ['World info', counts.worlds],
-                    ['Presets', counts.presets],
+                    [t('importFromInstall.countCharacters'), counts.characters],
+                    [t('importFromInstall.countChats'), counts.chats],
+                    [t('importFromInstall.countWorlds'), counts.worlds],
+                    [t('importFromInstall.countPresets'), counts.presets],
                 ] as const
             ).map(([label, value]) => (
                 <div key={label} className="rounded-lg border border-line-soft bg-surface/60 px-3 py-2">
@@ -53,6 +63,8 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
     const [generating, setGenerating] = useState<string | null>(null);
     const queryClient = useQueryClient();
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t, tp } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     useEffect(() => {
         if (!open) {
@@ -66,8 +78,6 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
         }
     }, [open]);
 
-    const describe = (error: unknown) => (error instanceof Error ? error.message : 'Import failed');
-
     const scan = async () => {
         if (!path.trim()) {
             return;
@@ -80,7 +90,7 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                 setResult(null);
             }
         } catch (error) {
-            pushToast(describe(error), 'error');
+            pushErrorToast('importFromInstall.failed', error);
         } finally {
             setBusy(false);
         }
@@ -98,7 +108,10 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                 void queryClient.invalidateQueries({ queryKey: ['worlds'] });
                 void queryClient.invalidateQueries({ queryKey: ['presets'] });
                 pushToast(
-                    `Imported ${data.result.imported.characters} characters and ${data.result.imported.chats} chats.`,
+                    t('importFromInstall.imported', {
+                        characters: data.result.imported.characters,
+                        chats: data.result.imported.chats,
+                    }),
                     'success',
                 );
 
@@ -119,7 +132,7 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                 }
             }
         } catch (error) {
-            pushToast(describe(error), 'error');
+            pushErrorToast('importFromInstall.failed', error);
         } finally {
             setBusy(false);
         }
@@ -127,21 +140,27 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
 
     return (
         <>
-            <Modal open={open} onClose={onClose} title="Import from another app" widthClassName="max-w-2xl">
+            <Modal open={open} onClose={onClose} title={t('importFromInstall.title')} widthClassName="max-w-2xl">
                 <div className="space-y-4 p-5">
                     <TelegramImport />
 
                     <p className="text-sm leading-relaxed text-muted">
-                        Point at a user folder from another roleplay client — the one that holds{' '}
-                        <code className="text-parchment-dim">characters</code>,{' '}
-                        <code className="text-parchment-dim">chats</code> and{' '}
-                        <code className="text-parchment-dim">worlds</code>. Nothing is copied until you confirm the
-                        scan.
+                        {t('importFromInstall.intro')
+                            .split(/(\{(?:characters|chats|worlds)\})/)
+                            .map((part) =>
+                                part.startsWith('{') ? (
+                                    <code key={part} className="text-parchment-dim">
+                                        {part.slice(1, -1)}
+                                    </code>
+                                ) : (
+                                    part
+                                ),
+                            )}
                     </p>
 
                     <div>
                         <label className="label-text" htmlFor="import-path">
-                            Data folder
+                            {t('importFromInstall.dataFolder')}
                         </label>
                         <div className="flex gap-2">
                             <input
@@ -158,19 +177,19 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                                 disabled={busy || !path.trim()}
                             >
                                 {busy && !plan ? <Spinner size={15} /> : <FolderInput size={15} />}
-                                Scan
+                                {t('importFromInstall.scan')}
                             </button>
                         </div>
                         <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            Group chats, backgrounds, themes and the other app&apos;s own settings are not imported.
+                            {t('importFromInstall.notImported')}
                         </p>
                     </div>
 
                     {plan ? (
                         <div className="space-y-3 rounded-xl border border-line bg-surface/40 p-4">
-                            <Counts counts={plan} />
+                            <Counts counts={plan} t={t} />
                             <p className="text-footnote leading-relaxed text-muted">
-                                From {plan.sources.length} folder{plan.sources.length === 1 ? '' : 's'}
+                                {tp('importFolders', plan.sources.length)}
                                 {plan.sources.length > 0 ? `: ${plan.sources.join(', ')}` : ''}
                             </p>
                             {plan.errors.length > 0 ? (
@@ -182,20 +201,18 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                             ) : null}
                             <button type="button" className="btn-primary" onClick={() => void run()} disabled={busy}>
                                 {busy ? <Spinner size={15} /> : <Import size={15} />}
-                                Import these
+                                {t('importFromInstall.importThese')}
                             </button>
                         </div>
                     ) : null}
 
                     {result ? (
                         <div className="space-y-3 rounded-xl border border-sage/40 bg-sage/10 p-4">
-                            <p className="text-sm text-parchment">Import finished.</p>
-                            <Counts counts={result.imported} />
+                            <p className="text-sm text-parchment">{t('importFromInstall.finished')}</p>
+                            <Counts counts={result.imported} t={t} />
                             {result.skippedChats.length > 0 ? (
                                 <p className="text-xs leading-relaxed text-parchment-dim">
-                                    {result.skippedChats.length} chat file
-                                    {result.skippedChats.length === 1 ? '' : 's'} could not be matched to an imported
-                                    character and {result.skippedChats.length === 1 ? 'was' : 'were'} skipped.
+                                    {tp('importSkippedChats', result.skippedChats.length)}
                                 </p>
                             ) : null}
                             {result.errors.length > 0 ? (
@@ -209,19 +226,16 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                             {result.worldIds.length > 0 ? (
                                 <div className="border-t border-sage/30 pt-3">
                                     <p className="text-xs font-medium text-parchment-dim">
-                                        Give the imported books more names?
+                                        {t('importFromInstall.aliasOffer')}
                                     </p>
                                     <p className="mt-0.5 text-footnote leading-relaxed text-muted">
-                                        A book fires when a chat repeats one of its keywords. Asking the active model
-                                        for the other names each entry answers to closes the gap where the chat says
-                                        something else — and it is cheapest to do now, while the book is still the thing
-                                        you are looking at.
+                                        {t('importFromInstall.aliasWhy')}
                                     </p>
 
                                     {estimating ? (
                                         <p className="mt-2 flex items-center gap-2 text-footnote text-muted">
                                             <Spinner size={12} />
-                                            Counting the requests…
+                                            {t('importFromInstall.counting')}
                                         </p>
                                     ) : null}
 
@@ -239,9 +253,9 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                                                         </span>
                                                         {estimate ? (
                                                             <span className="shrink-0 text-footnote text-muted">
-                                                                {estimate.requests} request
-                                                                {estimate.requests === 1 ? '' : 's'} · ~
-                                                                {estimate.promptTokens.toLocaleString()} tokens
+                                                                {tp('importRequests', estimate.requests, {
+                                                                    tokens: estimate.promptTokens.toLocaleString(),
+                                                                })}
                                                             </span>
                                                         ) : null}
                                                         <button
@@ -250,7 +264,7 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                                                             type="button"
                                                         >
                                                             <Sparkles size={11} />
-                                                            Generate
+                                                            {t('importFromInstall.generate')}
                                                         </button>
                                                     </li>
                                                 );
@@ -258,10 +272,7 @@ export function ImportFromInstall({ open, onClose }: { open: boolean; onClose: (
                                         </ul>
                                     ) : null}
 
-                                    <p className="mt-1 text-footnote text-muted">
-                                        Nothing runs unless you ask, and a large book is a real bill — the count above
-                                        is what it would spend.
-                                    </p>
+                                    <p className="mt-1 text-footnote text-muted">{t('importFromInstall.aliasCost')}</p>
                                 </div>
                             ) : null}
                         </div>
