@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { confirm } from '../store/confirm';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -30,12 +33,12 @@ import { Spinner } from './Spinner';
 type SortKey = 'name' | 'name-desc' | 'updated' | 'created' | 'favorite';
 type TagAction = 'add' | 'remove';
 
-const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
-    { value: 'name', label: 'Name (A–Z)' },
-    { value: 'name-desc', label: 'Name (Z–A)' },
-    { value: 'updated', label: 'Recently changed' },
-    { value: 'created', label: 'Newest created' },
-    { value: 'favorite', label: 'Favorites first' },
+const SORT_OPTIONS: Array<{ value: SortKey; label: PathNames<Messages> }> = [
+    { value: 'name', label: 'library.sortNameAsc' },
+    { value: 'name-desc', label: 'library.sortNameDesc' },
+    { value: 'updated', label: 'library.sortUpdated' },
+    { value: 'created', label: 'library.sortCreated' },
+    { value: 'favorite', label: 'library.sortFavorite' },
 ];
 
 const SORT_STORAGE_KEY = 'catcup.library.sort';
@@ -132,6 +135,7 @@ export function CharacterLibrary({
     onNewCharacter,
     busy,
 }: CharacterLibraryProps) {
+    const { t, tp } = useI18n();
     const [sort, setSort] = useState<SortKey>(() => {
         const stored = readStorage(SORT_STORAGE_KEY);
         return isSortKey(stored) ? stored : 'name';
@@ -235,12 +239,12 @@ export function CharacterLibrary({
         shared: characters.filter((character) => character.scope === 'shared').length,
     };
     const hasFilters = Boolean(normalizedQuery || favoritesOnly || tagFilters.size > 0 || scope !== 'all');
-    const emptyMessage =
+    const emptyMessage: PathNames<Messages> =
         favoritesOnly && tagFilters.size === 0 && !normalizedQuery
-            ? 'No favorites yet. Use the star on a character to keep it here.'
+            ? 'library.emptyFavorites'
             : tagFilters.size > 0 && !favoritesOnly && !normalizedQuery
-              ? 'No characters have all of these tags.'
-              : 'No characters match these filters.';
+              ? 'library.emptyTags'
+              : 'library.emptyFilters';
     const allSelected = sorted.length > 0 && sorted.every((character) => selectedIds.has(character.id));
     const actionsReady = selectedIds.size > 0 && !busy;
 
@@ -326,10 +330,9 @@ export function CharacterLibrary({
         }
         const count = selectedIds.size;
         const confirmed = await confirm({
-            title: `Delete ${count} ${count === 1 ? 'character' : 'characters'}?`,
-            description:
-                'Their card files and any CharX assets are removed. Chats stay on disk but no longer appear in the library, and this cannot be undone.',
-            confirmLabel: count === 1 ? 'Delete character' : `Delete ${count} characters`,
+            title: t(count === 1 ? 'library.deleteTitleOne' : 'library.deleteTitleMany', { count }),
+            description: t('library.deleteBody'),
+            confirmLabel: t(count === 1 ? 'library.deleteOne' : 'library.deleteMany', { count }),
             tone: 'danger',
         });
         if (!confirmed) {
@@ -358,15 +361,15 @@ export function CharacterLibrary({
                     draggable={false}
                     className="mx-auto mb-4 w-52"
                 />
-                <p>No characters yet. Create one here, or import a PNG, JSON or CharX card to open the first door.</p>
+                <p>{t('library.nothingYet')}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                     <button type="button" className="btn-primary" onClick={onNewCharacter}>
                         <UserPlus size={15} />
-                        New character
+                        {t('library.newCharacter')}
                     </button>
                     <button type="button" className="btn-ghost" onClick={onAddSample} disabled={addingSample}>
                         {addingSample ? <Spinner size={15} /> : <Sparkles size={15} />}
-                        Add the sample character
+                        {t('library.addSample')}
                     </button>
                 </div>
             </div>
@@ -378,12 +381,12 @@ export function CharacterLibrary({
             <div className="sticky top-0 z-10 -mx-1 mb-1 bg-ink-soft/95 px-1 pb-1 backdrop-blur">
                 <div className="flex items-center gap-1">
                     <Select<SortKey>
-                        label="Sort characters"
+                        label={t('library.sort')}
                         hideLabel
                         size="sm"
                         className="min-w-0 flex-1"
                         value={sort}
-                        options={SORT_OPTIONS}
+                        options={SORT_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
                         onChange={setSort}
                         leadingIcon={<ArrowUpDown size={12} />}
                     />
@@ -391,8 +394,8 @@ export function CharacterLibrary({
                         type="button"
                         onClick={() => setFavoritesOnly((current) => !current)}
                         aria-pressed={favoritesOnly}
-                        aria-label={favoritesOnly ? 'Show all characters' : 'Show favorites only'}
-                        title={favoritesOnly ? 'Show all characters' : 'Show favorites only'}
+                        aria-label={t(favoritesOnly ? 'library.showAll' : 'library.showFavorites')}
+                        title={t(favoritesOnly ? 'library.showAll' : 'library.showFavorites')}
                         className={cn(
                             'flex h-[30px] shrink-0 items-center gap-1 rounded-lg border px-2 text-footnote transition',
                             favoritesOnly
@@ -461,12 +464,12 @@ export function CharacterLibrary({
                 <div className="mt-1 flex items-center justify-between gap-2 text-caption text-muted">
                     <span aria-live="polite">
                         {hasFilters
-                            ? `${sorted.length} of ${characters.length}`
-                            : `${characters.length} ${characters.length === 1 ? 'character' : 'characters'}`}
+                            ? t('library.shownOf', { shown: sorted.length, total: characters.length })
+                            : tp('libraryCharacters', characters.length)}
                     </span>
                     {hasFilters ? (
                         <button type="button" onClick={clearFilters} className="text-amber/80 hover:text-amber">
-                            Clear filters
+                            {t('library.clearFilters')}
                         </button>
                     ) : null}
                 </div>
@@ -474,7 +477,9 @@ export function CharacterLibrary({
                 {selecting ? (
                     <div className="mt-1 rounded-xl border border-amber/25 bg-amber/5 p-2">
                         <div className="flex items-center justify-between gap-2 text-footnote">
-                            <span className="font-medium text-parchment-dim">{selectedIds.size} selected</span>
+                            <span className="font-medium text-parchment-dim">
+                                {t('library.selected', { count: selectedIds.size })}
+                            </span>
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
@@ -482,14 +487,14 @@ export function CharacterLibrary({
                                     onClick={allSelected ? clearSelected : selectAll}
                                     disabled={sorted.length === 0}
                                 >
-                                    {allSelected ? 'None' : 'All'}
+                                    {t(allSelected ? 'library.selectNone' : 'library.selectAll')}
                                 </button>
                                 <button
                                     type="button"
                                     className="text-muted transition hover:text-parchment"
                                     onClick={toggleSelectionMode}
                                 >
-                                    Done
+                                    {t('library.done')}
                                 </button>
                             </div>
                         </div>
@@ -501,7 +506,7 @@ export function CharacterLibrary({
                                 disabled={!actionsReady}
                             >
                                 <Star size={12} aria-hidden="true" />
-                                Favorite
+                                {t('library.favorite')}
                             </button>
                             <button
                                 type="button"
@@ -510,7 +515,7 @@ export function CharacterLibrary({
                                 disabled={!actionsReady}
                             >
                                 <StarOff size={12} aria-hidden="true" />
-                                Unfavorite
+                                {t('library.unfavorite')}
                             </button>
                             <button
                                 type="button"
@@ -519,7 +524,7 @@ export function CharacterLibrary({
                                 disabled={!actionsReady}
                             >
                                 <Tag size={12} aria-hidden="true" />
-                                Add tag
+                                {t('library.addTag')}
                             </button>
                             <button
                                 type="button"
@@ -528,7 +533,7 @@ export function CharacterLibrary({
                                 disabled={!actionsReady}
                             >
                                 <Tag size={12} aria-hidden="true" />
-                                Remove tag
+                                {t('library.removeTag')}
                             </button>
                             <button
                                 type="button"
@@ -540,7 +545,7 @@ export function CharacterLibrary({
                                 disabled={!actionsReady}
                             >
                                 <Trash2 size={12} aria-hidden="true" />
-                                Delete selected
+                                {t('library.deleteSelected')}
                             </button>
                         </div>
                     </div>
@@ -549,9 +554,9 @@ export function CharacterLibrary({
 
             {sorted.length === 0 ? (
                 <div className="px-4 py-8 text-center text-sm leading-relaxed text-muted">
-                    <p>{emptyMessage}</p>
+                    <p>{t(emptyMessage)}</p>
                     <button type="button" className="btn-ghost mx-auto mt-3" onClick={clearFilters}>
-                        Clear filters
+                        {t('library.clearFilters')}
                     </button>
                 </div>
             ) : (
@@ -602,7 +607,7 @@ export function CharacterLibrary({
                                                 <Star
                                                     size={11}
                                                     className="shrink-0 fill-current text-amber"
-                                                    aria-label="Favorite"
+                                                    aria-label={t('library.favoriteBadge')}
                                                 />
                                             ) : null}
                                             {!selecting ? <ScopeMarks item={character} /> : null}
@@ -610,7 +615,7 @@ export function CharacterLibrary({
                                                 <BookOpen
                                                     size={12}
                                                     className="shrink-0 text-sage/80"
-                                                    aria-label="Has a character book"
+                                                    aria-label={t('library.hasBook')}
                                                 />
                                             ) : null}
                                         </span>
@@ -620,7 +625,7 @@ export function CharacterLibrary({
                                                       .slice(0, 2)
                                                       .map((tag) => tag.trim())
                                                       .join(' · ')
-                                                : character.creator || 'No tags'}
+                                                : character.creator || t('library.noTags')}
                                         </span>
                                     </span>
                                     {!selecting && active ? (
@@ -632,13 +637,14 @@ export function CharacterLibrary({
                                         <button
                                             type="button"
                                             onClick={() => onToggleFavorite(character)}
-                                            aria-label={
+                                            aria-label={t(
                                                 character.fav
-                                                    ? `Remove ${character.name} from favorites`
-                                                    : `Add ${character.name} to favorites`
-                                            }
+                                                    ? 'library.removeFromFavorites'
+                                                    : 'library.addToFavorites',
+                                                { name: character.name },
+                                            )}
                                             aria-pressed={character.fav}
-                                            title={character.fav ? 'Remove from favorites' : 'Add to favorites'}
+                                            title={t(character.fav ? 'library.dropFavorites' : 'library.makeFavorites')}
                                             disabled={busy}
                                             className={cn(
                                                 'icon-btn size-7 shrink-0 disabled:opacity-40',
@@ -651,16 +657,17 @@ export function CharacterLibrary({
                                             <button
                                                 type="button"
                                                 onClick={() => onShare(character, 'move')}
-                                                aria-label={
+                                                aria-label={t(
                                                     character.scope === 'shared'
-                                                        ? `Take ${character.name} out of the shared scope`
-                                                        : `Make ${character.name} reusable in every profile`
-                                                }
-                                                title={
+                                                        ? 'library.takeOutOfShared'
+                                                        : 'library.makeReusable',
+                                                    { name: character.name },
+                                                )}
+                                                title={t(
                                                     character.scope === 'shared'
-                                                        ? 'Take into this profile'
-                                                        : 'Reusable in every profile'
-                                                }
+                                                        ? 'shared.takeIntoThisProfile'
+                                                        : 'shared.reusableInEveryProfile',
+                                                )}
                                                 disabled={busy}
                                                 className="icon-btn size-7 shrink-0 text-muted hover:text-parchment disabled:opacity-40"
                                             >
@@ -671,8 +678,8 @@ export function CharacterLibrary({
                                             <button
                                                 type="button"
                                                 onClick={() => onPlayAs(character)}
-                                                aria-label={`Play as ${character.name}`}
-                                                title="Play as this character"
+                                                aria-label={t('library.playAs', { name: character.name })}
+                                                title={t('library.playAsHint')}
                                                 disabled={busy}
                                                 className="icon-btn size-7 shrink-0 text-muted hover:text-parchment disabled:opacity-40"
                                             >
@@ -682,7 +689,7 @@ export function CharacterLibrary({
                                         <button
                                             type="button"
                                             onClick={() => onEdit(character.id)}
-                                            aria-label={`Edit ${character.name}`}
+                                            aria-label={t('library.edit', { name: character.name })}
                                             className="icon-btn mr-1.5 size-7 shrink-0 text-muted hover:text-parchment"
                                         >
                                             <Pencil size={13} />
@@ -698,16 +705,20 @@ export function CharacterLibrary({
             <Modal
                 open={tagDialogOpen && selectedIds.size > 0}
                 onClose={() => setTagDialogOpen(false)}
-                title={tagAction === 'add' ? 'Add a tag' : 'Remove a tag'}
+                title={t(tagAction === 'add' ? 'library.addTagTitle' : 'library.removeTagTitle')}
                 widthClassName="max-w-md"
             >
                 <div className="space-y-3 p-5">
                     <p className="text-sm leading-relaxed text-muted">
-                        {tagAction === 'add' ? 'Add this tag to' : 'Remove this tag from'} {selectedIds.size}{' '}
-                        {selectedIds.size === 1 ? 'selected character' : 'selected characters'}.
+                        {t('library.tagBody', {
+                            action: t(tagAction === 'add' ? 'library.tagAddAction' : 'library.tagRemoveAction'),
+                            target: t(selectedIds.size === 1 ? 'library.tagTargetOne' : 'library.tagTargetMany', {
+                                count: selectedIds.size,
+                            }),
+                        })}
                     </p>
                     <div>
-                        <span className="label-text">Tag</span>
+                        <span className="label-text">{t('library.tag')}</span>
                         <Combobox
                             id="library-bulk-tag"
                             value={tagDraft}
@@ -715,19 +726,17 @@ export function CharacterLibrary({
                             onEnter={submitTag}
                             autoFocus
                             options={allTags.map((tag) => ({ value: tag.label }))}
-                            placeholder="e.g. fantasy"
+                            placeholder={t('library.tagPlaceholder')}
                             maxLength={200}
-                            emptyHint="No tag matches. Press Enter to add it as typed."
+                            emptyHint={t('library.tagEmptyHint')}
                         />
                         <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            {tagInvalid
-                                ? 'Tags cannot contain commas.'
-                                : 'Case-insensitive; the spelling already on a card is kept.'}
+                            {t(tagInvalid ? 'library.tagComma' : 'library.tagCase')}
                         </p>
                     </div>
                     <div className="flex justify-end gap-2">
                         <button type="button" className="btn-ghost" onClick={() => setTagDialogOpen(false)}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                         <button
                             type="button"
@@ -735,7 +744,7 @@ export function CharacterLibrary({
                             onClick={submitTag}
                             disabled={!tagDraft.trim() || tagInvalid || busy}
                         >
-                            {tagAction === 'add' ? 'Add tag' : 'Remove tag'}
+                            {t(tagAction === 'add' ? 'library.addTag' : 'library.removeTag')}
                         </button>
                     </div>
                 </div>
