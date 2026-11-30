@@ -247,12 +247,12 @@ export function MessageBubble({
                                     saveEdit();
                                 }
                             }}
-                            aria-label="Edit message"
+                            aria-label={t('messageActions.edit')}
                         />
                         <div className="mt-2 flex justify-end gap-2">
                             <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>
                                 <X size={14} />
-                                Cancel
+                                {t('common.cancel')}
                             </button>
                             <button
                                 type="button"
@@ -261,7 +261,7 @@ export function MessageBubble({
                                 disabled={disabled || draft === message.mes}
                             >
                                 <Check size={14} />
-                                Save
+                                {t('common.save')}
                             </button>
                         </div>
                     </div>
@@ -279,7 +279,7 @@ export function MessageBubble({
                         {shown.trim() ? (
                             <MarkdownText text={shown} />
                         ) : (
-                            <span className="text-sm italic text-muted">Empty message</span>
+                            <span className="text-sm italic text-muted">{t('messageActions.empty')}</span>
                         )}
 
                         {/* The director's options sit under the reply they
@@ -323,7 +323,7 @@ export function MessageBubble({
                                             className="icon-btn size-6 text-parchment"
                                             onClick={() => setMediaIndex((current) => Math.max(0, current - 1))}
                                             disabled={mediaIndex <= 0}
-                                            aria-label="Previous image"
+                                            aria-label={t('messageActions.previousImage')}
                                         >
                                             <ChevronLeft size={14} />
                                         </button>
@@ -337,7 +337,7 @@ export function MessageBubble({
                                                 setMediaIndex((current) => Math.min(media.length - 1, current + 1))
                                             }
                                             disabled={mediaIndex >= media.length - 1}
-                                            aria-label="Next image"
+                                            aria-label={t('messageActions.nextImage')}
                                         >
                                             <ChevronRight size={14} />
                                         </button>
@@ -362,7 +362,7 @@ export function MessageBubble({
                                     className="icon-btn size-6"
                                     onClick={() => onSwipe?.(-1)}
                                     disabled={disabled || swipeId <= 0}
-                                    aria-label="Previous swipe"
+                                    aria-label={t('messageActions.previousSwipe')}
                                 >
                                     <ChevronLeft size={14} />
                                 </button>
@@ -374,7 +374,7 @@ export function MessageBubble({
                                     className="icon-btn size-6"
                                     onClick={() => onSwipe?.(1)}
                                     disabled={disabled || swipeId >= swipes.length - 1}
-                                    aria-label="Next swipe"
+                                    aria-label={t('messageActions.nextSwipe')}
                                 >
                                     <ChevronRight size={14} />
                                 </button>
@@ -386,8 +386,8 @@ export function MessageBubble({
                                 type="button"
                                 className="icon-btn size-7"
                                 onClick={onSpeak}
-                                title={speaking ? 'Stop voice' : 'Play voice'}
-                                aria-label={speaking ? 'Stop voice' : 'Play voice'}
+                                title={t(speaking ? 'messageActions.stopVoice' : 'messageActions.playVoice')}
+                                aria-label={t(speaking ? 'messageActions.stopVoice' : 'messageActions.playVoice')}
                             >
                                 {speaking ? <Square size={13} fill="currentColor" /> : <Volume2 size={14} />}
                             </button>
@@ -398,8 +398,8 @@ export function MessageBubble({
                                 type="button"
                                 className="icon-btn size-7"
                                 onClick={onIllustrate}
-                                title="Illustrate this message"
-                                aria-label="Illustrate this message"
+                                title={t('messageActions.illustrate')}
+                                aria-label={t('messageActions.illustrate')}
                             >
                                 <ImagePlus size={14} />
                             </button>
@@ -409,8 +409,8 @@ export function MessageBubble({
                             type="button"
                             className="icon-btn size-7"
                             onClick={onCopy}
-                            title="Copy message"
-                            aria-label="Copy message"
+                            title={t('messageActions.copy')}
+                            aria-label={t('messageActions.copy')}
                         >
                             <Copy size={14} />
                         </button>
@@ -421,8 +421,8 @@ export function MessageBubble({
                                 className="icon-btn size-7"
                                 onClick={startEditing}
                                 disabled={disabled}
-                                title="Edit message"
-                                aria-label="Edit message"
+                                title={t('messageActions.edit')}
+                                aria-label={t('messageActions.edit')}
                             >
                                 <Pencil size={14} />
                             </button>
@@ -434,8 +434,8 @@ export function MessageBubble({
                                 className="icon-btn size-7"
                                 onClick={onBranch}
                                 disabled={disabled}
-                                title="Branch from here"
-                                aria-label="Branch from here"
+                                title={t('messageActions.branch')}
+                                aria-label={t('messageActions.branch')}
                             >
                                 <GitBranch size={14} />
                             </button>
@@ -447,8 +447,8 @@ export function MessageBubble({
                                 className="icon-btn size-7"
                                 onClick={onRegenerate}
                                 disabled={disabled}
-                                title="Regenerate"
-                                aria-label="Regenerate reply"
+                                title={t('messageActions.regenerate')}
+                                aria-label={t('messageActions.regenerateHint')}
                             >
                                 <RefreshCw size={14} />
                             </button>
@@ -460,8 +460,8 @@ export function MessageBubble({
                                 className="icon-btn size-7 hover:text-danger"
                                 onClick={onDelete}
                                 disabled={disabled}
-                                title="Delete message"
-                                aria-label="Delete message"
+                                title={t('messageActions.delete')}
+                                aria-label={t('messageActions.delete')}
                             >
                                 <Trash2 size={14} />
                             </button>

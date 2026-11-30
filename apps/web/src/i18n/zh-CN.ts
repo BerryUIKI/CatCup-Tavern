@@ -827,6 +827,23 @@ export const zhCNMessages: DeepMirror<Messages> = {
         scan: '让摘要参与世界书扫描',
         save: '保存记忆设置',
     },
+
+    messageActions: {
+        edit: '编辑消息',
+        empty: '空白消息',
+        previousImage: '上一张图片',
+        nextImage: '下一张图片',
+        previousSwipe: '上一个候选',
+        nextSwipe: '下一个候选',
+        playVoice: '播放语音',
+        stopVoice: '停止播放',
+        illustrate: '为这条消息配图',
+        copy: '复制消息',
+        branch: '从这里分支',
+        regenerate: '重新生成',
+        regenerateHint: '重新生成回复',
+        delete: '删除消息',
+    },
 };
 
 export const zhAboutText = {

@@ -852,6 +852,23 @@ export const en = {
         scan: 'Include the summary in World Info scanning',
         save: 'Save memory settings',
     },
+
+    messageActions: {
+        edit: 'Edit message',
+        empty: 'Empty message',
+        previousImage: 'Previous image',
+        nextImage: 'Next image',
+        previousSwipe: 'Previous swipe',
+        nextSwipe: 'Next swipe',
+        playVoice: 'Play voice',
+        stopVoice: 'Stop voice',
+        illustrate: 'Illustrate this message',
+        copy: 'Copy message',
+        branch: 'Branch from here',
+        regenerate: 'Regenerate',
+        regenerateHint: 'Regenerate reply',
+        delete: 'Delete message',
+    },
 } as const;
 
 export const aboutText = {
