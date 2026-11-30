@@ -100,10 +100,11 @@ Both are exceptions with a short life, not a second integration branch.
 Releases are cut from `main` and built by CI automatically:
 
 1. Bump the version everywhere it is written down — `package.json`, `packages/shared`, `apps/server`, `apps/web`, `apps/desktop`, `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` (and the `catcup-desktop` entry in `Cargo.lock`) — and turn the `Unreleased` changelog entries into a `## <version> — <date>` section. The server's own version is read from `apps/server/package.json` rather than repeated, so bumping that package is bumping what `/api/health` and a pack's `engine.min` see.
-2. Open that as a normal PR against `main` and squash-merge it, like any other change. There is no release branch: the trunk is already releasable, and the version bump is one commit on it.
-3. That push to `main` is the release. `.github/workflows/release.yml` reads the version from `package.json`, creates the `v<version>` tag on the merged commit, builds the Windows installer on `windows-latest`, and creates the GitHub release with the changelog section as the body and the installer as an asset.
+2. **Open that section with a `### Summary` block, and keep it short.** A release page is read on a phone by someone deciding whether to update, so it gets a paragraph and a handful of one-line bullets — what they gain, and anything they must do. The `### Added`/`### Changed`/`### Fixed` entries underneath are the record, and they stay detailed; they are not the release page. A section with no `### Summary` publishes its opening paragraph instead, which is the fallback every release before this one uses.
+3. Open that as a normal PR against `main` and squash-merge it, like any other change. There is no release branch: the trunk is already releasable, and the version bump is one commit on it.
+4. That push to `main` is the release. `.github/workflows/release.yml` reads the version from `package.json`, creates the `v<version>` tag on the merged commit, builds the Windows installer on `windows-latest`, and creates the GitHub release with the summary as the body and the installer as an asset.
 
-Nothing is published when the version in `package.json` already has a tag, so later merges into `main` stay quiet. A version without a matching `CHANGELOG.md` section fails the build on purpose.
+Nothing is published when the version in `package.json` already has a tag, so later merges into `main` stay quiet. A version without a matching `CHANGELOG.md` section fails the build on purpose; `node scripts/release-notes.mjs <version> --check` says what the release page would carry, and `--full` prints the whole section.
 
 To rebuild or republish an existing release, run the Release workflow manually with that tag. Pushing a `v*` tag by hand still works and releases that tag directly.
 

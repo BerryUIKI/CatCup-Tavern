@@ -139,18 +139,20 @@ jobs:
               shell: bash
               run: |
                   version="${{ needs.prepare.outputs.version }}"
-                  if ! grep -q "^## ${version} " CHANGELOG.md; then
-                      echo "CHANGELOG.md has no '## ${version}' section. Add one before tagging." >&2
+                  # The release page carries a short summary, not the changelog
+                  # section: the page is read on a phone by someone deciding
+                  # whether to update, and the full record belongs in the file.
+                  # `scripts/release-notes.mjs` reads a `### Summary` block, or
+                  # the section's opening paragraph when it has none, and fails
+                  # when the version has no section at all.
+                  if ! node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/section.md"; then
                       exit 1
                   fi
-                  awk -v heading="## ${version} " '
-                      index($0, heading) == 1 { found = 1; next }
-                      found && /^## / { exit }
-                      found { print }
-                  ' CHANGELOG.md > "$RUNNER_TEMP/section.md"
+                  node scripts/release-notes.mjs "$version" --check >> "$GITHUB_STEP_SUMMARY"
                   {
                       printf 'Early-access release. Moves your existing data in and handles single-character and group roleplay end to end. '
                       printf 'The Windows installer is unsigned, and [what works and what does not](https://github.com/%s/blob/main/docs/LIMITATIONS.md) says exactly where the line is.\n\n' "$GITHUB_REPOSITORY"
+                      printf '[What changed in %s](https://github.com/%s/blob/main/CHANGELOG.md).\n\n' "$version" "$GITHUB_REPOSITORY"
                       cat "$RUNNER_TEMP/section.md"
                   } > "$RUNNER_TEMP/release-notes.md"
 
