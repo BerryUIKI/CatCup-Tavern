@@ -2,8 +2,6 @@ import {
     DEFAULT_BASE_URLS,
     expectsKey,
     type ModelInfo,
-    PROTOCOL_HINTS,
-    PROTOCOL_LABELS,
     PROVIDER_PROTOCOLS,
     PROVIDER_TEMPLATES,
     type ProviderDraftTestInput,
