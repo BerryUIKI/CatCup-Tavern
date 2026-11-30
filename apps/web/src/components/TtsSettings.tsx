@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useCharacters, useSettings, useUpdateSettings } from '../hooks/data';
 import { useSystemVoices } from '../hooks/useTts';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { type RegisterSettingsDraft, useSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Combobox } from './Combobox';
 import { Select } from './Select';
@@ -14,10 +17,6 @@ import { Spinner } from './Spinner';
 const OPENAI_VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer'];
 const FORMATS: TtsSettingsValue['format'][] = ['mp3', 'opus', 'aac', 'flac', 'wav'];
 const PREVIEW = 'The lantern is lit. This is how this voice sounds.';
-
-function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback;
-}
 
 /** Speak a short preview without touching the saved playback state. */
 async function previewSystem(form: TtsSettingsValue): Promise<void> {
@@ -75,6 +74,8 @@ async function previewRemote(form: TtsSettingsValue, audioRef?: { current: HTMLA
  * form first because the server speaks with the stored configuration.
  */
 export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settingsQuery = useSettings();
     const settings = settingsQuery.data;
     const updateSettings = useUpdateSettings();
@@ -161,17 +162,17 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
             markSaved();
             setApiKey('');
             setRemoveKey(false);
-            pushToast('Text-to-speech settings saved.', 'success');
+            pushToast(t('ttsSettings.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not save the TTS settings.'), 'error');
+            pushErrorToast('ttsSettings.saveFailed', error);
             return false;
         }
     };
 
     const handleTest = async () => {
         if (!form.enabled) {
-            pushToast('Enable text to speech before testing a voice.', 'info');
+            pushToast(t('ttsSettings.enableFirst'), 'info');
             return;
         }
         const invalid = validateForm();
@@ -191,7 +192,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                 await previewRemote(form, previewAudioRef);
             }
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not play the test voice.'), 'error');
+            pushErrorToast('ttsSettings.testFailed', error);
         } finally {
             setPreviewing(false);
         }
@@ -223,17 +224,18 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
     const voiceOptions = (value: string, emptyLabel: string) => [
         { value: '', label: emptyLabel },
         ...(value && !voices.some((voice) => voice.id === value)
-            ? [{ value, label: `${value} (not in this browser)` }]
+            ? [{ value, label: t('ttsSettings.notInThisBrowser', { voice: value }) }]
             : []),
-        ...voices.map((voice) => ({ value: voice.id, label: `${voice.name} (${voice.lang})` })),
+        ...voices.map((voice) => ({
+            value: voice.id,
+            label: t('ttsSettings.voiceWithLang', { name: voice.name, lang: voice.lang }),
+        })),
     ];
 
     return (
         <div className="space-y-5 p-5">
             <p className="text-sm leading-relaxed text-muted">
-                Speak character replies with the browser&apos;s own voices or an OpenAI-compatible{' '}
-                <code>/audio/speech</code> endpoint. A play button appears on every reply, and autoplay follows new
-                replies when it is enabled.
+                <RichMessage message={t('ttsSettings.intro')} slots={{ endpoint: <code>/audio/speech</code> }} />
             </p>
 
             <label className="flex items-center gap-2 text-sm text-parchment-dim">
@@ -243,25 +245,25 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                     onChange={(event) => set('enabled', event.target.checked)}
                     className="size-4 accent-amber"
                 />
-                Enable text to speech
+                {t('ttsSettings.enable')}
             </label>
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <Select<string>
                         id="tts-backend"
-                        label="Backend"
+                        label={t('ttsSettings.backend')}
                         value={form.backend}
                         onChange={(value) => set('backend', value as TtsSettingsValue['backend'])}
                         options={[
-                            { value: 'system', label: 'Browser voices (local)' },
-                            { value: 'openai-compatible', label: 'OpenAI-compatible endpoint' },
+                            { value: 'system', label: t('ttsSettings.backendSystem') },
+                            { value: 'openai-compatible', label: t('ttsSettings.backendOpenAi') },
                         ]}
                     />
                 </div>
                 <div>
                     <label className="label-text" htmlFor="tts-autoplay">
-                        Autoplay
+                        {t('ttsSettings.autoplay')}
                     </label>
                     <label className="input-shell flex h-10 items-center gap-2">
                         <input
@@ -271,36 +273,33 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                             onChange={(event) => set('autoplay', event.target.checked)}
                             className="size-4 accent-amber"
                         />
-                        <span className="text-sm text-parchment-dim">Speak each new reply</span>
+                        <span className="text-sm text-parchment-dim">{t('ttsSettings.autoplayHint')}</span>
                     </label>
                 </div>
             </div>
 
             {systemVoices && !speechAvailable ? (
-                <p className="text-xs text-amber">
-                    This browser does not support speech synthesis. Use the OpenAI-compatible backend or a browser that
-                    does.
-                </p>
+                <p className="text-xs text-amber">{t('ttsSettings.noSpeech')}</p>
             ) : null}
 
             {systemVoices ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label className="label-text" htmlFor="tts-system-voice">
-                            Default voice
+                            {t('ttsSettings.defaultVoice')}
                         </label>
                         <Select<string>
                             id="tts-system-voice"
-                            label="Default voice"
+                            label={t('ttsSettings.defaultVoice')}
                             value={form.voice}
                             onChange={(value) => set('voice', value)}
-                            options={voiceOptions(form.voice, 'Browser default')}
+                            options={voiceOptions(form.voice, t('ttsSettings.browserDefault'))}
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="label-text" htmlFor="tts-rate">
-                                Rate
+                                {t('ttsSettings.rate')}
                             </label>
                             <input
                                 id="tts-rate"
@@ -315,7 +314,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-pitch">
-                                Pitch
+                                {t('ttsSettings.pitch')}
                             </label>
                             <input
                                 id="tts-pitch"
@@ -335,7 +334,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label className="label-text" htmlFor="tts-base-url">
-                                Base URL
+                                {t('ttsSettings.baseUrl')}
                             </label>
                             <input
                                 id="tts-base-url"
@@ -345,12 +344,15 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                                 onChange={(event) => set('baseUrl', event.target.value)}
                             />
                             <p className="mt-1 text-footnote text-muted">
-                                OpenAI, or a local server exposing <code>/audio/speech</code>.
+                                <RichMessage
+                                    message={t('ttsSettings.baseUrlHint')}
+                                    slots={{ endpoint: <code>/audio/speech</code> }}
+                                />
                             </p>
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-model">
-                                Model
+                                {t('ttsSettings.model')}
                             </label>
                             <input
                                 id="tts-model"
@@ -362,25 +364,25 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-voice">
-                                Default voice
+                                {t('ttsSettings.defaultVoice')}
                             </label>
                             <Combobox
                                 id="tts-voice"
                                 value={form.voice}
                                 onChange={(value) => set('voice', value)}
                                 maxLength={200}
-                                placeholder="Default (alloy)"
+                                placeholder={t('ttsSettings.voicePlaceholder')}
                                 options={OPENAI_VOICES.map((voice) => ({ value: voice }))}
-                                emptyHint="A voice name the list does not carry can still be typed."
+                                emptyHint={t('ttsSettings.voiceEmptyHint')}
                             />
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-format">
-                                Audio format
+                                {t('ttsSettings.audioFormat')}
                             </label>
                             <Select<string>
                                 id="tts-format"
-                                label="Audio format"
+                                label={t('ttsSettings.audioFormat')}
                                 value={form.format}
                                 onChange={(value) => set('format', value as TtsSettingsValue['format'])}
                                 options={FORMATS.map((format) => ({ value: format, label: format }))}
@@ -388,7 +390,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-speed">
-                                Speed
+                                {t('ttsSettings.speed')}
                             </label>
                             <input
                                 id="tts-speed"
@@ -403,14 +405,14 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                         </div>
                         <div>
                             <label className="label-text" htmlFor="tts-key">
-                                API key
+                                {t('ttsSettings.apiKey')}
                             </label>
                             <input
                                 id="tts-key"
                                 type="password"
                                 className="input-shell"
                                 autoComplete="off"
-                                placeholder={hasKey ? 'A key is saved; enter a new one to replace it' : 'API key'}
+                                placeholder={t(hasKey ? 'ttsSettings.keyStored' : 'ttsSettings.apiKey')}
                                 value={apiKey}
                                 onChange={(event) => {
                                     setApiKey(event.target.value);
@@ -432,30 +434,35 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                                         }}
                                         className="size-3.5 accent-amber"
                                     />
-                                    Remove the saved key
+                                    {t('ttsSettings.removeKey')}
                                 </label>
                             ) : (
                                 <p className="mt-1 text-footnote text-muted">
-                                    Stored in <code>data/secrets.json</code>; the browser only learns whether one is
-                                    set.
+                                    <RichMessage
+                                        message={t('ttsSettings.secretsHint')}
+                                        slots={{ file: <code>data/secrets.json</code> }}
+                                    />
                                 </p>
                             )}
                         </div>
                     </div>
                     <div>
                         <label className="label-text" htmlFor="tts-instructions">
-                            Voice instructions (optional)
+                            {t('ttsSettings.instructions')}
                         </label>
                         <textarea
                             id="tts-instructions"
                             className="input-shell min-h-20 resize-y"
                             value={form.instructions}
                             maxLength={2000}
-                            placeholder="e.g. Speak with a warm, unhurried tone."
+                            placeholder={t('ttsSettings.instructionsPlaceholder')}
                             onChange={(event) => set('instructions', event.target.value)}
                         />
                         <p className="mt-1 text-footnote text-muted">
-                            Sent only to models that support it, such as <code>gpt-4o-mini-tts</code>.
+                            <RichMessage
+                                message={t('ttsSettings.instructionsHint')}
+                                slots={{ model: <code>gpt-4o-mini-tts</code> }}
+                            />
                         </p>
                     </div>
                 </div>
@@ -465,10 +472,10 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                 {systemVoices ? (
                     <Select<string>
                         id="tts-narrator-voice"
-                        label="Narrator voice"
+                        label={t('ttsSettings.narratorVoice')}
                         value={form.narratorVoice}
                         onChange={(value) => set('narratorVoice', value)}
-                        options={voiceOptions(form.narratorVoice, 'Use the default voice')}
+                        options={voiceOptions(form.narratorVoice, t('ttsSettings.useDefaultVoice'))}
                     />
                 ) : (
                     <Combobox
@@ -476,35 +483,38 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                         value={form.narratorVoice}
                         onChange={(value) => set('narratorVoice', value)}
                         maxLength={200}
-                        placeholder="Default voice"
+                        placeholder={t('ttsSettings.defaultVoiceOption')}
                         options={OPENAI_VOICES.map((voice) => ({ value: voice }))}
-                        emptyHint="A voice name the list does not carry can still be typed."
+                        emptyHint={t('ttsSettings.voiceEmptyHint')}
                     />
                 )}
-                <p className="mt-1 text-footnote text-muted">Used for narrator notes from a quick reply.</p>
+                <p className="mt-1 text-footnote text-muted">{t('ttsSettings.narratorHint')}</p>
             </div>
 
             <div>
                 <div className="flex items-center justify-between">
-                    <span className="label-text mb-0">Character voices</span>
-                    <span className="text-footnote text-muted">Empty uses the default voice.</span>
+                    <span className="label-text mb-0">{t('ttsSettings.characterVoices')}</span>
+                    <span className="text-footnote text-muted">{t('ttsSettings.emptyUsesDefault')}</span>
                 </div>
                 <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto rounded-xl border border-line-soft bg-surface/30 p-2">
                     {characters.length === 0 ? (
-                        <p className="p-2 text-xs text-muted">No characters in the library yet.</p>
+                        <p className="p-2 text-xs text-muted">{t('ttsSettings.noCharacters')}</p>
                     ) : null}
                     {characters.map((character) => (
                         <div key={character.id} className="flex items-center gap-2">
                             <span className="min-w-0 flex-1 truncate text-sm text-parchment-dim">{character.name}</span>
                             {systemVoices ? (
                                 <Select<string>
-                                    label={`Voice for ${character.name}`}
+                                    label={t('ttsSettings.voiceFor', { name: character.name })}
                                     hideLabel
                                     size="sm"
                                     className="w-56"
                                     value={form.characterVoices[character.id] ?? ''}
                                     onChange={(value) => setCharacterVoice(character.id, value)}
-                                    options={voiceOptions(form.characterVoices[character.id] ?? '', 'Default voice')}
+                                    options={voiceOptions(
+                                        form.characterVoices[character.id] ?? '',
+                                        t('ttsSettings.defaultVoiceOption'),
+                                    )}
                                 />
                             ) : (
                                 <div className="w-56">
@@ -512,9 +522,13 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                                         value={form.characterVoices[character.id] ?? ''}
                                         onChange={(value) => setCharacterVoice(character.id, value)}
                                         maxLength={200}
-                                        placeholder={form.voice ? `Default (${form.voice})` : 'Default (alloy)'}
+                                        placeholder={
+                                            form.voice
+                                                ? t('ttsSettings.voicePlaceholderNamed', { voice: form.voice })
+                                                : t('ttsSettings.voicePlaceholder')
+                                        }
                                         options={OPENAI_VOICES.map((voice) => ({ value: voice }))}
-                                        emptyHint="A voice name the list does not carry can still be typed."
+                                        emptyHint={t('ttsSettings.voiceEmptyHint')}
                                     />
                                 </div>
                             )}
@@ -524,7 +538,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
             </div>
 
             <div className="border-t border-line-soft pt-4">
-                <span className="label-text mb-0">Text preparation</span>
+                <span className="label-text mb-0">{t('ttsSettings.textPreparation')}</span>
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     <label className="flex items-center gap-2 text-sm text-parchment-dim">
                         <input
@@ -533,7 +547,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                             onChange={(event) => set('skipCodeBlocks', event.target.checked)}
                             className="size-4 accent-amber"
                         />
-                        Skip code blocks
+                        {t('ttsSettings.skipCodeBlocks')}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-parchment-dim">
                         <input
@@ -542,7 +556,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                             onChange={(event) => set('stripTags', event.target.checked)}
                             className="size-4 accent-amber"
                         />
-                        Strip formatting tags
+                        {t('ttsSettings.stripTags')}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-parchment-dim">
                         <input
@@ -551,13 +565,15 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                             onChange={(event) => set('stripAsterisks', event.target.checked)}
                             className="size-4 accent-amber"
                         />
-                        Remove asterisks
+                        {t('ttsSettings.stripAsterisks')}
                     </label>
                 </div>
             </div>
 
             <div className="flex items-center justify-end gap-2">
-                <p className="mr-auto text-footnote text-muted">{dirty || keyDirty ? 'Unsaved changes.' : 'Saved.'}</p>
+                <p className="mr-auto text-footnote text-muted">
+                    {t(dirty || keyDirty ? 'shared.unsaved' : 'shared.saved')}
+                </p>
                 <button
                     type="button"
                     className="btn-ghost"
@@ -565,7 +581,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                     disabled={updateSettings.isPending || previewing}
                 >
                     {previewing ? <Spinner size={15} /> : <Volume2 size={15} />}
-                    Save &amp; test
+                    {t('ttsSettings.saveAndTest')}
                 </button>
                 <button
                     type="button"
@@ -574,7 +590,7 @@ export function TtsSettings({ registerDraft }: { registerDraft?: RegisterSetting
                     disabled={updateSettings.isPending || previewing || !(dirty || keyDirty)}
                 >
                     {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                    Save TTS settings
+                    {t('ttsSettings.save')}
                 </button>
             </div>
         </div>
