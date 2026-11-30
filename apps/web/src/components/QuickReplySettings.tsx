@@ -17,8 +17,11 @@ import {
     useShareItem,
     useUpdateSettings,
 } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { Select } from './Select';
@@ -45,10 +48,6 @@ function uniqueLinks(links: QuickReplySetLink[]): QuickReplySetLink[] {
     });
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback;
-}
-
 /**
  * Quick Replies settings: the bar toggle, which sets it shows, and a
  * master/detail editor for the sets themselves.
@@ -68,6 +67,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
     const shareItem = useShareItem();
     const importSet = useImportQuickReplySet();
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     const sets = setsQuery.data?.sets ?? EMPTY_SETS;
     const [enabled, setEnabled] = useState(settings?.quickReplies.enabled ?? false);
@@ -96,9 +97,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             return true;
         }
         return confirm({
-            title: 'Discard the changes to this set?',
-            description: 'The buttons you edited are not saved; the set goes back to its stored version.',
-            confirmLabel: 'Discard changes',
+            title: t('quickReplySettings.discardTitle'),
+            description: t('quickReplySettings.discardBody'),
+            confirmLabel: t('quickReplySettings.discardConfirm'),
             tone: 'danger',
         });
     };
@@ -209,9 +210,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             setDirty(false);
             chooseSet(set.id);
             setDraft(cloneSet(set));
-            pushToast(`Created "${set.name}".`, 'success');
+            pushToast(t('quickReplySettings.created', { name: set.name }), 'success');
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not create the quick reply set.'), 'error');
+            pushErrorToast('quickReplySettings.createFailed', error);
         } finally {
             creatingRef.current = false;
         }
@@ -222,7 +223,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             return true;
         }
         if (!draft.name.trim()) {
-            pushToast('The set needs a name.', 'error');
+            pushToast(t('quickReplySettings.needName'), 'error');
             return false;
         }
         const { id, ...body } = draft;
@@ -249,10 +250,10 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                 // point the draft at the file's current id after a rename.
                 setDraft((current) => (current && current.id === savedId ? { ...current, id: set.id } : current));
             }
-            pushToast('Quick reply set saved.', 'success');
+            pushToast(t('quickReplySettings.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not save the quick reply set.'), 'error');
+            pushErrorToast('quickReplySettings.saveFailed', error);
             return false;
         }
     };
@@ -284,13 +285,13 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
         try {
             await shareItem.mutateAsync({ kind: 'quickreplies', id: stored.id, action: 'move', scope: target });
             pushToast(
-                target === 'shared'
-                    ? `"${stored.name}" is now shared.`
-                    : `"${stored.name}" belongs to this profile again.`,
+                t(target === 'shared' ? 'quickReplySettings.nowShared' : 'quickReplySettings.nowProfile', {
+                    name: stored.name,
+                }),
                 'success',
             );
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not change where this set lives.'), 'error');
+            pushErrorToast('quickReplySettings.shareFailed', error);
         }
     };
 
@@ -299,9 +300,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             return;
         }
         const confirmed = await confirm({
-            title: `Delete the quick reply set "${draft.name}"?`,
-            description: 'Its buttons are removed. A chat that linked the set simply stops showing it.',
-            confirmLabel: 'Delete set',
+            title: t('quickReplySettings.deleteTitle', { name: draft.name }),
+            description: t('quickReplySettings.deleteBody'),
+            confirmLabel: t('quickReplySettings.deleteConfirm'),
             tone: 'danger',
         });
         if (!confirmed) {
@@ -317,9 +318,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             setDirty(false);
             chooseSet(next?.id ?? null);
             setDraft(next ? cloneSet(next) : null);
-            pushToast('Quick reply set deleted.', 'success');
+            pushToast(t('quickReplySettings.deleted'), 'success');
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not delete the quick reply set.'), 'error');
+            pushErrorToast('quickReplySettings.deleteFailed', error);
         }
     };
 
@@ -335,9 +336,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             setDirty(false);
             chooseSet(set.id);
             setDraft(cloneSet(set));
-            pushToast(`Imported "${set.name}".`, 'success');
+            pushToast(t('quickReplySettings.imported', { name: set.name }), 'success');
         } catch (error) {
-            pushToast(errorMessage(error, 'Could not import the quick reply set.'), 'error');
+            pushErrorToast('quickReplySettings.importFailed', error);
         } finally {
             importingRef.current = false;
         }
@@ -375,10 +376,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
             {
                 onSuccess: () => {
                     editedLinks.current = false;
-                    pushToast('Quick reply display settings saved.', 'success');
+                    pushToast(t('quickReplySettings.displaySaved'), 'success');
                 },
-                onError: (error) =>
-                    pushToast(errorMessage(error, 'Could not save the quick reply display settings.'), 'error'),
+                onError: (error) => pushErrorToast('quickReplySettings.displaySaveFailed', error),
             },
         );
     };
@@ -386,11 +386,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
     return (
         <div className="space-y-6 p-5">
             <section className="rounded-xl border border-line-soft bg-surface/40 p-4">
-                <h3 className="font-display text-base text-parchment">Quick reply bar</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted">
-                    Buttons appear above the message box in every chat. A set can be shown or hidden without deleting
-                    it, and the order here is the order of the groups in the bar.
-                </p>
+                <h3 className="font-display text-base text-parchment">{t('quickReplySettings.barHeading')}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{t('quickReplySettings.barIntro')}</p>
 
                 <label className="mt-3 flex items-center gap-2 text-sm text-parchment-dim">
                     <input
@@ -402,12 +399,12 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                         }}
                         className="size-4 accent-amber"
                     />
-                    Show quick reply buttons
+                    {t('quickReplySettings.showButtons')}
                 </label>
 
                 <div className="mt-3 space-y-1.5">
                     {links.length === 0 ? (
-                        <p className="text-xs text-muted">No sets are shown yet. Add one below.</p>
+                        <p className="text-xs text-muted">{t('quickReplySettings.noSetsShown')}</p>
                     ) : null}
                     {links.map((link, index) => (
                         <div
@@ -431,15 +428,15 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     }}
                                     className="size-3.5 accent-amber"
                                 />
-                                Visible
+                                {t('quickReplySettings.visible')}
                             </label>
                             <button
                                 type="button"
                                 className="icon-btn size-6"
                                 onClick={() => moveLink(index, -1)}
                                 disabled={index === 0}
-                                title="Move up"
-                                aria-label="Move set up"
+                                title={t('quickReplySettings.moveUp')}
+                                aria-label={t('quickReplySettings.moveSetUp')}
                             >
                                 <ArrowUp size={12} />
                             </button>
@@ -448,8 +445,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                 className="icon-btn size-6"
                                 onClick={() => moveLink(index, 1)}
                                 disabled={index === links.length - 1}
-                                title="Move down"
-                                aria-label="Move set down"
+                                title={t('quickReplySettings.moveDown')}
+                                aria-label={t('quickReplySettings.moveSetDown')}
                             >
                                 <ArrowDown size={12} />
                             </button>
@@ -460,8 +457,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     editedLinks.current = true;
                                     setLinks((current) => current.filter((_entry, cursor) => cursor !== index));
                                 }}
-                                title="Remove from the bar"
-                                aria-label="Remove set from the bar"
+                                title={t('quickReplySettings.removeSet')}
+                                aria-label={t('quickReplySettings.removeSet')}
                             >
                                 <X size={12} />
                             </button>
@@ -471,14 +468,14 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
 
                 <div className="mt-2 flex items-center gap-2">
                     <Select<string>
-                        label="Set to add to the bar"
+                        label={t('quickReplySettings.addSetToBar')}
                         hideLabel
                         size="sm"
                         className="flex-1"
                         value={addSetName ? addSetName : ''}
                         onChange={setAddSetName}
                         options={[
-                            { value: '', label: 'Add a set…' },
+                            { value: '', label: t('quickReplySettings.addASet') },
                             ...available.map((set) => ({ value: set.name, label: set.name })),
                         ]}
                     />
@@ -489,7 +486,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                         disabled={!addSetName}
                     >
                         <Plus size={13} />
-                        Add
+                        {t('quickReplySettings.add')}
                     </button>
                 </div>
 
@@ -501,18 +498,18 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                         disabled={updateSettings.isPending}
                     >
                         {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                        Save display settings
+                        {t('quickReplySettings.saveDisplay')}
                     </button>
                 </div>
             </section>
 
             <section>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-base text-parchment">Quick reply sets</h3>
+                    <h3 className="font-display text-base text-parchment">{t('quickReplySettings.setsHeading')}</h3>
                     <div className="flex flex-wrap items-center gap-2">
                         <input
                             className="input-shell h-9 w-44 py-1 text-xs"
-                            placeholder="New set name"
+                            placeholder={t('quickReplySettings.newSetName')}
                             value={newName}
                             maxLength={120}
                             onChange={(event) => setNewName(event.target.value)}
@@ -529,7 +526,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                             disabled={!newName.trim() || createSet.isPending}
                         >
                             {createSet.isPending ? <Spinner size={13} /> : <Plus size={13} />}
-                            Create
+                            {t('quickReplySettings.create')}
                         </button>
                         <input
                             ref={fileRef}
@@ -551,14 +548,16 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                             disabled={importSet.isPending}
                         >
                             {importSet.isPending ? <Spinner size={13} /> : <Upload size={13} />}
-                            Import
+                            {t('quickReplySettings.import')}
                         </button>
                     </div>
                 </div>
 
                 <div className="mt-3 grid gap-4 md:grid-cols-[220px_1fr]">
                     <div className="space-y-1 self-start rounded-xl border border-line-soft bg-surface/30 p-1.5">
-                        {sets.length === 0 ? <p className="p-2 text-xs text-muted">No sets yet.</p> : null}
+                        {sets.length === 0 ? (
+                            <p className="p-2 text-xs text-muted">{t('quickReplySettings.noSets')}</p>
+                        ) : null}
                         {sets.map((set) => (
                             <button
                                 key={set.id}
@@ -584,7 +583,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                             <div className="flex flex-wrap items-end gap-2">
                                 <div className="min-w-0 flex-1">
                                     <label className="label-text" htmlFor="quick-reply-set-name">
-                                        Set name
+                                        {t('quickReplySettings.setName')}
                                     </label>
                                     <input
                                         id="quick-reply-set-name"
@@ -594,7 +593,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                         onChange={(event) => patchDraft({ name: event.target.value })}
                                     />
                                     <p className="mt-1 text-footnote text-muted">
-                                        Renaming moves the set's file, because the file is named after the set.
+                                        {t('quickReplySettings.renameHint')}
                                     </p>
                                 </div>
                                 <a
@@ -603,7 +602,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     download
                                 >
                                     <Download size={13} />
-                                    Export
+                                    {t('quickReplySettings.export')}
                                 </a>
                                 <button
                                     type="button"
@@ -612,9 +611,11 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     disabled={shareItem.isPending}
                                 >
                                     <Globe size={13} />
-                                    {sets.find((set) => set.id === selectedId)?.scope === 'shared'
-                                        ? 'Take into this profile'
-                                        : 'Reusable in every profile'}
+                                    {t(
+                                        sets.find((set) => set.id === selectedId)?.scope === 'shared'
+                                            ? 'shared.takeIntoThisProfile'
+                                            : 'shared.reusableInEveryProfile',
+                                    )}
                                 </button>
                                 <button
                                     type="button"
@@ -623,25 +624,28 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     disabled={deleteSet.isPending}
                                 >
                                     {deleteSet.isPending ? <Spinner size={13} /> : <Trash2 size={13} />}
-                                    Delete
+                                    {t('quickReplySettings.delete')}
                                 </button>
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div>
                                     <label className="label-text" htmlFor="quick-reply-set-color">
-                                        Button color
+                                        {t('quickReplySettings.buttonColor')}
                                     </label>
                                     <input
                                         id="quick-reply-set-color"
                                         className="input-shell"
                                         value={draft.color}
                                         maxLength={100}
-                                        placeholder="transparent"
+                                        placeholder={t('quickReplySettings.colorPlaceholder')}
                                         onChange={(event) => patchDraft({ color: event.target.value })}
                                     />
                                     <p className="mt-1 text-footnote text-muted">
-                                        Any CSS color, or <code>transparent</code> for none.
+                                        <RichMessage
+                                            message={t('quickReplySettings.colorHint')}
+                                            slots={{ transparent: <code>transparent</code> }}
+                                        />
                                     </p>
                                 </div>
                                 <div className="space-y-1.5 self-end text-sm text-parchment-dim">
@@ -652,7 +656,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                             onChange={(event) => patchDraft({ onlyBorderColor: event.target.checked })}
                                             className="size-4 accent-amber"
                                         />
-                                        Color the border only
+                                        {t('quickReplySettings.borderOnly')}
                                     </label>
                                     <label className="flex items-center gap-2">
                                         <input
@@ -661,7 +665,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                             onChange={(event) => patchDraft({ disableSend: event.target.checked })}
                                             className="size-4 accent-amber"
                                         />
-                                        Paste into the message box instead of running
+                                        {t('quickReplySettings.disableSend')}
                                     </label>
                                     <label className="flex items-center gap-2">
                                         <input
@@ -670,7 +674,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                             onChange={(event) => patchDraft({ injectInput: event.target.checked })}
                                             className="size-4 accent-amber"
                                         />
-                                        Append to the typed message instead of replacing it
+                                        {t('quickReplySettings.injectInput')}
                                     </label>
                                     <label className="flex items-center gap-2">
                                         <input
@@ -680,7 +684,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                             onChange={(event) => patchDraft({ placeBeforeInput: event.target.checked })}
                                             className="size-4 accent-amber disabled:opacity-50"
                                         />
-                                        Put the reply before the typed text
+                                        {t('quickReplySettings.placeBefore')}
                                     </label>
                                 </div>
                             </div>
@@ -688,12 +692,11 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                             <div className="border-t border-line-soft pt-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <div>
-                                        <h4 className="text-sm font-medium text-parchment">Buttons</h4>
+                                        <h4 className="text-sm font-medium text-parchment">
+                                            {t('quickReplySettings.buttons')}
+                                        </h4>
                                         <p className="mt-0.5 text-footnote leading-relaxed text-muted">
-                                            Plain text goes into the message box. Start with <code>/send</code>,{' '}
-                                            <code>/sys</code> (<code>/nar</code>), <code>/echo</code>,{' '}
-                                            <code>/trigger</code>, <code>/continue</code>, <code>/regenerate</code> or{' '}
-                                            <code>/run</code> to run commands; separate commands with <code>|</code>.
+                                            {t('quickReplySettings.buttonHint')}
                                         </p>
                                     </div>
                                     <button
@@ -702,13 +705,13 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                         onClick={addItem}
                                     >
                                         <Plus size={13} />
-                                        Add
+                                        {t('quickReplySettings.add')}
                                     </button>
                                 </div>
 
                                 <div className="mt-3 space-y-2">
                                     {draft.qrList.length === 0 ? (
-                                        <p className="text-xs text-muted">This set has no buttons yet.</p>
+                                        <p className="text-xs text-muted">{t('quickReplySettings.noButtons')}</p>
                                     ) : null}
                                     {draft.qrList.map((item, index) => (
                                         <div
@@ -723,7 +726,7 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                                     className="input-shell h-8 flex-1 py-1 text-xs"
                                                     value={item.label}
                                                     maxLength={200}
-                                                    placeholder="Label shown on the button"
+                                                    placeholder={t('quickReplySettings.labelPlaceholder')}
                                                     onChange={(event) =>
                                                         patchItem(index, { label: event.target.value })
                                                     }
@@ -737,15 +740,15 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                                         }
                                                         className="size-3.5 accent-amber"
                                                     />
-                                                    Hidden
+                                                    {t('quickReplySettings.hidden')}
                                                 </label>
                                                 <button
                                                     type="button"
                                                     className="icon-btn size-6"
                                                     onClick={() => moveItem(index, -1)}
                                                     disabled={index === 0}
-                                                    title="Move up"
-                                                    aria-label="Move quick reply up"
+                                                    title={t('quickReplySettings.moveUp')}
+                                                    aria-label={t('quickReplySettings.moveButtonUp')}
                                                 >
                                                     <ArrowUp size={12} />
                                                 </button>
@@ -754,8 +757,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                                     className="icon-btn size-6"
                                                     onClick={() => moveItem(index, 1)}
                                                     disabled={index === draft.qrList.length - 1}
-                                                    title="Move down"
-                                                    aria-label="Move quick reply down"
+                                                    title={t('quickReplySettings.moveDown')}
+                                                    aria-label={t('quickReplySettings.moveButtonDown')}
                                                 >
                                                     <ArrowDown size={12} />
                                                 </button>
@@ -763,8 +766,8 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                                     type="button"
                                                     className="icon-btn size-6 hover:text-danger"
                                                     onClick={() => removeItem(index)}
-                                                    title="Remove"
-                                                    aria-label="Remove quick reply"
+                                                    title={t('quickReplySettings.remove')}
+                                                    aria-label={t('quickReplySettings.removeButton')}
                                                 >
                                                     <Trash2 size={12} />
                                                 </button>
@@ -773,14 +776,14 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                                 className="input-shell mt-1.5 h-8 py-1 text-xs"
                                                 value={item.title}
                                                 maxLength={500}
-                                                placeholder="Tooltip (optional)"
+                                                placeholder={t('quickReplySettings.titlePlaceholder')}
                                                 onChange={(event) => patchItem(index, { title: event.target.value })}
                                             />
                                             <textarea
                                                 className="input-shell mt-1.5 min-h-16 resize-y py-1.5 font-mono text-xs leading-relaxed"
                                                 value={item.message}
                                                 maxLength={20000}
-                                                placeholder="Message, or /command | /command"
+                                                placeholder={t('quickReplySettings.messagePlaceholder')}
                                                 onChange={(event) => patchItem(index, { message: event.target.value })}
                                             />
                                         </div>
@@ -789,7 +792,9 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                             </div>
 
                             <div className="flex items-center justify-between gap-2">
-                                <p className="text-footnote text-muted">{dirty ? 'Unsaved changes.' : 'Saved.'}</p>
+                                <p className="text-footnote text-muted">
+                                    {t(dirty ? 'shared.unsaved' : 'shared.saved')}
+                                </p>
                                 <button
                                     type="button"
                                     className="btn-primary"
@@ -797,13 +802,13 @@ export function QuickReplySettings({ registerDraft }: { registerDraft?: Register
                                     disabled={saveSet.isPending}
                                 >
                                     {saveSet.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                                    Save set
+                                    {t('quickReplySettings.saveSet')}
                                 </button>
                             </div>
                         </div>
                     ) : (
                         <div className="rounded-xl border border-dashed border-line-soft p-6 text-sm text-muted">
-                            Create a set or import one to start adding buttons.
+                            {t('quickReplySettings.empty')}
                         </div>
                     )}
                 </div>
