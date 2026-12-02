@@ -285,67 +285,107 @@ fn show_message<R: Runtime>(app: &AppHandle<R>, message: String, kind: MessageDi
         .show(|_| {});
 }
 
-/// Look for a newer release and install it.
+/// Ask the update endpoint whether there is a newer release.
 ///
-/// Runs in the background so the tray menu stays responsive. On Windows the
-/// installer replaces the app and restarts it, so the server is stopped first:
-/// the bundle it runs from is one of the files being replaced.
+/// `Ok(None)` means this build is current. The version compared is the shell's
+/// own, not the server's: they are released together, but only the app version
+/// decides whether an update installs.
+async fn find_update<R: Runtime>(app: &AppHandle<R>) -> Result<Option<tauri_plugin_updater::Update>, String> {
+    let updater = app
+        .updater()
+        .map_err(|error| format!("Could not start the update check: {error}"))?;
+    updater
+        .check()
+        .await
+        .map_err(|error| format!("Could not check for updates: {error}"))
+}
+
+/// Download a release and hand it to the installer, returning its version.
+///
+/// The server is stopped first, because the Node runtime, the server bundle and
+/// the SPA all live inside the install directory the installer replaces. On
+/// Windows the installer does not return — it exits the app and starts it again
+/// — so the returned version is only reachable on the platforms that ship a
+/// bundle this shell replaces in place.
+async fn install_update<R: Runtime>(app: &AppHandle<R>, update: tauri_plugin_updater::Update) -> Result<String, String> {
+    let version = update.version.clone();
+    let bytes = update
+        .download(|_, _| {}, || {})
+        .await
+        .map_err(|error| format!("CatCup Tavern {version} could not be downloaded: {error}"))?;
+
+    stop_sidecar(app);
+
+    update
+        .install(bytes)
+        .map_err(|error| format!("CatCup Tavern {version} could not be installed: {error}"))?;
+    Ok(version)
+}
+
+/// The tray's update item: check, install, and report in a native dialog.
+///
+/// Runs in the background so the menu stays responsive, and uses a dialog
+/// rather than the page because the tray is reachable with no window open and a
+/// release build has no console to report to.
 fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let updater = match handle.updater() {
-            Ok(updater) => updater,
-            Err(error) => {
-                show_message(
-                    &handle,
-                    format!("Could not start the update check: {error}"),
-                    MessageDialogKind::Error,
-                );
-                return;
-            }
-        };
-
-        let update = match updater.check().await {
+        let update = match find_update(&handle).await {
             Ok(Some(update)) => update,
             Ok(None) => {
                 show_message(&handle, "CatCup Tavern is up to date.".into(), MessageDialogKind::Info);
                 return;
             }
-            Err(error) => {
-                show_message(
-                    &handle,
-                    format!("Could not check for updates: {error}"),
-                    MessageDialogKind::Error,
-                );
+            Err(message) => {
+                show_message(&handle, message, MessageDialogKind::Error);
                 return;
             }
         };
 
-        let version = update.version.clone();
-        let bytes = match update.download(|_, _| {}, || {}).await {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                show_message(
-                    &handle,
-                    format!("CatCup Tavern {version} could not be downloaded: {error}"),
-                    MessageDialogKind::Error,
-                );
-                return;
-            }
-        };
-
-        stop_sidecar(&handle);
-
-        // On Windows this hands over to the installer, which replaces the app
-        // and starts it again; it does not return.
-        if let Err(error) = update.install(bytes) {
-            show_message(
-                &handle,
-                format!("CatCup Tavern {version} could not be installed: {error}"),
-                MessageDialogKind::Error,
-            );
+        if let Err(message) = install_update(&handle, update).await {
+            show_message(&handle, message, MessageDialogKind::Error);
         }
     });
+}
+
+/// The update check Settings → About offers.
+///
+/// Returns the shell's version and, when one is waiting, the release that would
+/// be installed. The page draws the answer instead of a dialog so the result
+/// stays on screen and reads in the interface's language; the error string is
+/// the shell's own line, which the page shows beneath its translated sentence.
+///
+/// `serde_json::Value` rather than a struct with a derived `Serialize`: the
+/// crate already depends on `serde_json`, and a command that returns three
+/// fields does not need `serde` added to the dependency list for it.
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<serde_json::Value, String> {
+    let current = app.package_info().version.to_string();
+    match find_update(&app).await? {
+        Some(update) => Ok(serde_json::json!({
+            "current": current,
+            "version": update.version,
+            "notes": update.body,
+        })),
+        None => Ok(serde_json::json!({
+            "current": current,
+            "version": serde_json::Value::Null,
+            "notes": serde_json::Value::Null,
+        })),
+    }
+}
+
+/// Download and install the release `update_check` found, returning its version.
+///
+/// On Windows this does not return: the installer exits the app and starts the
+/// new one. A rejection here is a download or a signature failure, and the page
+/// shows it.
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<String, String> {
+    let update = find_update(&app)
+        .await?
+        .ok_or_else(|| "CatCup Tavern is already on the newest release.".to_string())?;
+    install_update(&app, update).await
 }
 
 /// Put an icon in the notification area, with a menu that can open the window
@@ -543,6 +583,12 @@ fn main() {
         // Both are mandatory: the plugin panics at startup rather than quietly
         // disabling updates if either is missing.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Settings → About's update button. The tray calls the same functions
+        // directly, so both surfaces check, download and install the same way;
+        // this only adds the page's way of asking. The commands are reachable
+        // from the page's remote (loopback) origin only through the `about`
+        // capability, and they are the one permission it carries.
+        .invoke_handler(tauri::generate_handler![update_check, update_install])
         // Closing the window hides it to the tray instead of quitting, so the
         // server keeps streaming while the window is out of the way. Quit from
         // the tray calls `exit` directly, which does not raise this event.
@@ -604,7 +650,6 @@ fn main() {
             }
         });
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

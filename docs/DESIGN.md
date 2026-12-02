@@ -116,6 +116,15 @@ carries no focus and is `aria-hidden`.
   panel is the one exception: it is a master–detail layout whose footer is pinned, because its form
   is taller than the panel. Panels that apply immediately (toggles) say so through their layout, not
   a fake save bar.
+- **About leads with the two questions people open it to ask** — which version is this, and is there
+  a newer one — and puts the reference material behind a disclosure. The version, the licence and
+  the update control sit in one panel; the capability lists (the claim that mirrors
+  `LIMITATIONS.md`) sit under a `<details>` whose summary carries their count, so the page reads as
+  complete while closed. Neither list's text comes from the deck: a claim about what the build does
+  is prose that has to change with the build, and it is translated as a whole list.
+- An answer appears where the question was asked. Check for updates reports in the About panel, not
+  in a native dialog: it is a low-stakes question asked inside the interface, and the result should
+  stay on screen and be readable in the same language as everything around it.
 
 ![Settings → Providers at desktop width](images/settings-providers.jpg)
 
