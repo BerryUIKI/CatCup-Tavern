@@ -276,9 +276,13 @@ sets `<html lang>` and `dir` from it.
   including the locale layer — the file is the person's choice.
 - **Times and numbers follow the language.** `formatMessageTime(value, locale)` and `i18n.number`
   take the tag from the translator; nothing formats with a hard-coded `en-US` any more.
-- **A new string lands in both decks.** This is the same rule as "docs are part of done", applied to
-  translation: a surface that has been extracted is not half-English later. See
-  [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **A new string lands in both decks, or the build fails.** `scripts/check-i18n.mjs` is a gate, not a
+  checklist: any English literal in a `.tsx` file — in JSX text, in a `title`, in a `pushToast`, or chosen
+  by a ternary — fails `pnpm lint`. See [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **Write for translation.** One sentence per message rather than two joined by a space; a `{slot}` through
+  `RichMessage` when an element sits inside the sentence; a plural group rather than `count === 1 ? … : …`.
+  Chinese is the proof: a sentence built from English fragments cannot be rendered in a language with a
+  different word order.
 - **CJK sets tighter than Latin.** A Chinese label at 12 px with 0.12em tracking is already loose; keep
   tracking off translated strings unless the Latin original used it for an all-caps label, which
   Chinese has no equivalent of.

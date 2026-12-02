@@ -4,6 +4,30 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+### Summary
+
+The interface is fully translated. `0.5.1` shipped the mechanism and a handful of screens; every screen,
+dialog, menu, tooltip, empty state and toast now reads in English or 简体中文, and a new English literal
+fails the build.
+
+- **Every surface is translated** — the library, both chat views, all fourteen Settings panels, the
+  character and world info editors, the distillation and import dialogs, and every toast.
+- **Strings a condition chose are translated too.** `Loading…` / `No chats` branching on a state was
+  invisible to the gate; it is now one of the things the gate fails on.
+- **A sentence can hold an element.** `RichMessage` puts a code-formatted macro or a bold menu command
+  inside a translated sentence instead of splitting it at the call site.
+
+### Changed
+
+- The interface language switch confirms in the language you chose, not the one you left.
+- `scripts/check-i18n.mjs` is a gate rather than a ratchet: `PENDING` is empty, so no file may hold
+  user-facing English. It also reads the two branches of a ternary, the fallback of a `??`, and the errors
+  a component throws.
+
+### Fixed
+
+- Switching to 简体中文 showed the confirmation in English, and switching back showed it in Chinese.
+
 ## 0.6.1 — 2026-12-01
 
 ### Summary
