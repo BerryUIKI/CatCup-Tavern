@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { gzipSync, strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { ArchiveTooLargeError, MAX_ENTRIES } from './archive.js';
@@ -163,6 +163,21 @@ describe('parsePack', () => {
 
     it('refuses a file that is not an archive at all', () => {
         expect(() => parsePack(Buffer.from('hello'))).toThrow();
+    });
+
+    it('opens a package someone gzipped before sending it', () => {
+        // The container is a ZIP; a gzip of one is the same package, and the
+        // "not an archive" refusal is about the contents rather than the
+        // wrapper. `parsePack` is the whole path an upload takes.
+        const plain = archive({ 'manifest.json': JSON.stringify(SKIN) });
+        const wrapped = Buffer.from(gzipSync(new Uint8Array(plain)));
+        expect(looksLikeArchive(wrapped)).toBe(true);
+        expect(parsePack(wrapped).kind).toBe('skin');
+    });
+
+    it('still calls a gzip of a non-archive not an archive', () => {
+        const wrapped = Buffer.from(gzipSync(strToU8('hello')));
+        expect(() => parsePack(wrapped)).toThrow(/ZIP archive/);
     });
 
     it('keeps an unknown manifest field, because a newer format must survive an older host', () => {

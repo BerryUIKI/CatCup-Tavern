@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { gunzipSync, strFromU8, unzipSync } from 'fflate';
 
 /**
  * The one way CatCup opens a ZIP.
@@ -119,6 +119,71 @@ export class ArchiveUnreadableError extends Error {
 }
 
 /**
+ * The largest package, once decompressed, this build will look at.
+ *
+ * The upload cap in `MAX_ARCHIVE_UPLOAD_BYTES` bounds what arrives; a gzip
+ * wrapper means what arrives can be far smaller than what it expands to, the
+ * same asymmetry a ZIP already has between its central directory and a
+ * `deflate` bomb. The limits in `readArchive` still bound the *contents*, but
+ * they only apply after the bytes have been inflated, so the inflated size is
+ * capped before the inflate happens.
+ */
+const MAX_GUNZIP_BYTES = MAX_TOTAL_BYTES + 8 * 1024 * 1024;
+
+/** Whether a buffer starts with the gzip magic `1f 8b`. */
+export function looksGzipped(buffer: Buffer | Uint8Array): boolean {
+    return buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b;
+}
+
+/**
+ * A gzip-wrapped archive, expanded back to the ZIP it wraps.
+ *
+ * A `.catcup` is a ZIP. It is also, from every shell and every upload path, a
+ * file people compress before they send it — `gzip -9`, a `.catcup.gz`, a
+ * browser that stored it that way — and the refusal they get back
+ * ("that file is not an archive") names the container rather than the wrapper,
+ * which reads as *your package is malformed* when the package inside is fine.
+ *
+ * Accepting the wrapper costs one decompression and no new format: what comes
+ * out has to start with `PK\x03\x04` like any other package, so a gzip of
+ * something that is not an archive is still refused, and the reader below sees
+ * exactly the bytes it saw before. There is no second layout here, and a
+ * gzipped `.catcup` is not a package anyone should *ship* — it only has to be
+ * something the app does not lie about.
+ */
+export function unwrapGzip(buffer: Buffer | Uint8Array): Buffer | Uint8Array {
+    if (!looksGzipped(buffer)) {
+        return buffer;
+    }
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+
+    // GZIP carries the decompressed length in its trailer (ISIZE, the last four
+    // bytes, little-endian). It is only `size mod 2^32`, so it can lie by a
+    // multiple of 4 GiB — but a lie in the small direction is caught here before
+    // any memory is spent, and a lie in the large direction is caught below by
+    // measuring what actually came out. A gzip too short to have a trailer is
+    // not a gzip, and the inflate below says so.
+    if (bytes.length >= 18) {
+        const claimed = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 4, 4).getUint32(0, true);
+        if (claimed > MAX_GUNZIP_BYTES) {
+            throw new ArchiveTooLargeError('total-size');
+        }
+    }
+
+    let inflated: Uint8Array;
+    try {
+        inflated = gunzipSync(bytes);
+    } catch {
+        throw new ArchiveUnreadableError();
+    }
+    // The trailer is a claim; this is the fact.
+    if (inflated.length > MAX_GUNZIP_BYTES) {
+        throw new ArchiveTooLargeError('total-size');
+    }
+    return Buffer.from(inflated);
+}
+
+/**
  * Read an archive under the shared limits.
  *
  * Returns entries sorted by path so two reads of the same bytes give the same
@@ -136,9 +201,14 @@ export function readArchive(buffer: Buffer | Uint8Array): ArchiveEntry[] {
     let total = 0;
     let tooLarge: ArchiveTooLargeError['reason'] | null = null;
 
+    // A gzipped package is expanded first, so everything below sees the ZIP an
+    // author meant to send. The entry and byte caps then apply to the contents
+    // exactly as they do for an uncompressed archive.
+    const zip = unwrapGzip(buffer);
+
     const files: Record<string, Uint8Array> = (() => {
         try {
-            return unzipSync(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), {
+            return unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip), {
                 filter: (file) => {
                     entries += 1;
                     if (entries > MAX_ENTRIES) {
