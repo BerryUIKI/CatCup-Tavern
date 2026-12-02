@@ -1,26 +1,27 @@
 # Changelog
 
-All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal.
+All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal; `0.6.4` puts an update check on the About page, opens a gzip-wrapped `.catcup` instead of refusing it, and makes a distillation run that read nothing report a failure.
 
-## Unreleased
+## 0.6.4 — 2026-12-03
 
 ### Summary
 
-The About page leads with an update check instead of a wall of text. Settings → About now offers
-**Check for updates** in the desktop app and reports in the panel — the version, whether a newer one
-exists, that release's notes, and a button that installs it — where before the only route was a tray
-menu that answered in a Windows dialog, in English, with nothing left on screen.
+A release of three small fixes and one convenience. Settings → About can now check for updates and
+install one where it used to point at a tray menu, a `.catcup` that arrives gzip-wrapped opens instead
+of being refused as "not an archive", and a distillation run that read nothing reports a failure
+rather than finishing with an empty draft.
 
-- **A check and an install, from the page.** The panel shows the version on every shape, and the
-  desktop build adds the button. A web install says where its updates come from instead.
-- **The two long capability lists are behind a disclosure**, with their count on the summary, so
-  About answers "which version is this" before it recites what the build can do.
-- **The page and the tray share one implementation**, so the two surfaces cannot drift apart.
+- **Check for updates from About.** The version, whether a newer release exists, its notes, and a
+  button that installs it — in the panel, in your language, instead of a Windows dialog.
+- **A compressed `.catcup` is a `.catcup`.** The wrapper is expanded and the same reader runs.
+- **A draft that read nothing is a failure.** It used to finish as `done` and offer to write an empty
+  world info book.
+- **A failed request says what failed** — `connect ECONNREFUSED 127.0.0.1:11434`, not `fetch failed`.
 
 ### Added
 
 - **Settings → About can check for updates and install one.** `update_check` and `update_install` are new shell commands in `apps/desktop/src-tauri/src/main.rs`; the page reaches them through `apps/web/src/lib/updates.ts` and `capabilities/about.json`, which grants those two permissions and nothing else. Both commands go through the same `find_update` / `install_update` functions the tray item uses, so the tray's native dialog and the page report the same check. `build.rs` now declares the commands to `tauri_build::AppManifest`, which is what creates the `allow-update-check` / `allow-update-install` permissions; the generated `permissions/autogenerated/` and `gen/schemas/` are build output and are gitignored.
-- The About panel draws the result itself: **Version 0.6.3 · AGPL-3.0-only**, then — after a check — either **This is the newest release.** or the newer version with its notes behind a **What changed** disclosure and a **Download and install** button. A browser gets the version and a sentence naming where updates come from, because a web install is updated with its server.
+- The About panel draws the result itself: **Version 0.6.4 · AGPL-3.0-only**, then — after a check — either **This is the newest release.** or the newer version with its notes behind a **What changed** disclosure and a **Download and install** button. A browser gets the version and a sentence naming where updates come from, because a web install is updated with its server.
 - The English and 简体中文 decks carry the new strings, including the data-and-keys paragraph that had been the one English literal in `AboutTab.tsx`.
 
 ### Changed
@@ -29,6 +30,7 @@ menu that answered in a Windows dialog, in English, with nothing left on screen.
 
 ### Fixed
 
+- **A gzip-wrapped `.catcup` is opened instead of being called "not an archive".** A pack sent through a shell, a chat client or a download that stored it compressed arrives as `1f 8b`, and the refusal it produced named the container when the wrapper was what changed — the package inside was fine. The reader now expands the wrapper first and then runs the same ZIP reader and the same caps over the result, so anything a gzip expands to that is not a ZIP is still refused, and the decompressed size is capped before the inflate rather than after. See [DATA-FORMATS.md](docs/DATA-FORMATS.md#the-catcup-container).
 - **A model draft that read nothing is now a failure, not an empty success.** When the provider refused or
   mis-answered every chapter, the run finished with `status: "done"`, an empty draft and a four-word note,
   and the review step offered **Accept selected** — which wrote an empty world info book. Such a run is now
