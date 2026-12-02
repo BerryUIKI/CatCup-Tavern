@@ -231,7 +231,6 @@ export function scan(source) {
 // Imported by `scripts/i18n-queue.mjs`, which needs the same rules; only run
 // the gate when this file is the entry point.
 const invokedDirectly = Boolean(process.argv[1]?.endsWith('check-i18n.mjs'));
-const listAll = process.argv.includes('--list');
 const files = walk(SRC).map((full) => ({ full, path: relative(ROOT, full).split(sep).join('/') }));
 
 if (invokedDirectly) {
@@ -246,14 +245,6 @@ if (invokedDirectly) {
             if (hits.length > 0) {
                 pendingFiles += 1;
                 pendingStrings += hits.length;
-                if (listAll) {
-                    console.log(`${file.path} (pending, ${hits.length})`);
-                    for (const hit of hits) {
-                        console.log(`  ${String(hit.line).padStart(5)}  ${hit.text}`);
-                    }
-                }
-            } else if (listAll) {
-                console.log(`${file.path} is on PENDING but has no English left — remove it from the list.`);
             }
             continue;
         }
