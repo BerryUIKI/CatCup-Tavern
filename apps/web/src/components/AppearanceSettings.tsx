@@ -5,6 +5,7 @@ import { useImportSkin, useInstallSkin, useRemoveSkin, useSettings, useSkins, us
 import type { Translator } from '../i18n/I18nProvider';
 import { useI18n, useLocale } from '../i18n/I18nProvider';
 import { LOCALES } from '../i18n/locales';
+import { i18nFor } from '../i18n/registry';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
 import { useErrorToast } from '../lib/toast';
@@ -251,9 +252,14 @@ export function AppearanceSettings({ registerDraft }: { registerDraft?: Register
     const chooseLanguage = async (code: string) => {
         try {
             await updateSettings.mutateAsync({ ui: { language: code } });
+            // The toast is written in the language being switched *to*, so it is
+            // built from the new deck rather than the closure's `t`, which still
+            // belongs to the language the window is leaving. A confirmation that
+            // arrives in the old language reads as if the switch half-worked.
+            const next = i18nFor(code);
             setLocale(code);
             const name = LOCALES.find((locale) => locale.code === code)?.name ?? code;
-            pushToast(t('appearance.languageChanged', { language: name }), 'success');
+            pushToast(next.t('appearance.languageChanged', { language: name }), 'success');
         } catch (error) {
             // The one place this panel reports a failure through the shared
             // helper: the sentence is the panel's own, and the server's line
