@@ -20,8 +20,12 @@ import {
     useWorld,
     useWorldAliases,
 } from '../hooks/data';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { AliasChips } from './AliasChips';
@@ -29,22 +33,22 @@ import { AliasGenerateDialog } from './AliasGenerateDialog';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
 
-const POSITION_LABELS: Record<number, string> = {
-    [WORLD_INFO_POSITION.BEFORE_CHAR]: 'Before character',
-    [WORLD_INFO_POSITION.AFTER_CHAR]: 'After character',
-    [WORLD_INFO_POSITION.AN_TOP]: "Author's note top",
-    [WORLD_INFO_POSITION.AN_BOTTOM]: "Author's note bottom",
-    [WORLD_INFO_POSITION.AT_DEPTH]: 'At chat depth',
-    [WORLD_INFO_POSITION.EM_TOP]: 'Example messages top',
-    [WORLD_INFO_POSITION.EM_BOTTOM]: 'Example messages bottom',
-    [WORLD_INFO_POSITION.OUTLET]: 'Outlet',
+const POSITION_LABELS: Record<number, PathNames<Messages>> = {
+    [WORLD_INFO_POSITION.BEFORE_CHAR]: 'worldEditor.positionBeforeChar',
+    [WORLD_INFO_POSITION.AFTER_CHAR]: 'worldEditor.positionAfterChar',
+    [WORLD_INFO_POSITION.AN_TOP]: 'worldEditor.positionAnTop',
+    [WORLD_INFO_POSITION.AN_BOTTOM]: 'worldEditor.positionAnBottom',
+    [WORLD_INFO_POSITION.AT_DEPTH]: 'worldEditor.positionAtDepth',
+    [WORLD_INFO_POSITION.EM_TOP]: 'worldEditor.positionEmTop',
+    [WORLD_INFO_POSITION.EM_BOTTOM]: 'worldEditor.positionEmBottom',
+    [WORLD_INFO_POSITION.OUTLET]: 'worldEditor.positionOutlet',
 };
 
-const LOGIC_LABELS: Record<number, string> = {
-    [WORLD_INFO_LOGIC.AND_ANY]: 'AND ANY — all keys are optional',
-    [WORLD_INFO_LOGIC.NOT_ALL]: 'NOT ALL — activate unless all keys match',
-    [WORLD_INFO_LOGIC.NOT_ANY]: 'NOT ANY — activate unless one key matches',
-    [WORLD_INFO_LOGIC.AND_ALL]: 'AND ALL — every key must match',
+const LOGIC_LABELS: Record<number, PathNames<Messages>> = {
+    [WORLD_INFO_LOGIC.AND_ANY]: 'worldEditor.logicAndAny',
+    [WORLD_INFO_LOGIC.NOT_ALL]: 'worldEditor.logicNotAll',
+    [WORLD_INFO_LOGIC.NOT_ANY]: 'worldEditor.logicNotAny',
+    [WORLD_INFO_LOGIC.AND_ALL]: 'worldEditor.logicAndAll',
 };
 
 /** Everything the editor form exposes, with keyword lists kept as text. */
@@ -189,11 +193,11 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 type Section = 'content' | 'matching' | 'placement' | 'effects';
 
-const SECTIONS: { id: Section; label: string }[] = [
-    { id: 'content', label: 'Content' },
-    { id: 'matching', label: 'Matching' },
-    { id: 'placement', label: 'Placement' },
-    { id: 'effects', label: 'Effects' },
+const SECTIONS: { id: Section; label: PathNames<Messages> }[] = [
+    { id: 'content', label: 'worldEditor.sectionContent' },
+    { id: 'matching', label: 'worldEditor.sectionMatching' },
+    { id: 'placement', label: 'worldEditor.sectionPlacement' },
+    { id: 'effects', label: 'worldEditor.sectionEffects' },
 ];
 
 /**
@@ -222,6 +226,8 @@ export function WorldInfoEditor({
     const aliasesQuery = useWorldAliases(bookId);
     const setAliases = useSetWorldAliases(bookId);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t, tp } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     const entries = useMemo(() => worldQuery.data?.world.entries ?? [], [worldQuery.data]);
     const aliasMap = aliasesQuery.data?.aliases ?? {};
@@ -303,10 +309,10 @@ export function WorldInfoEditor({
         try {
             await updateEntry.mutateAsync({ uid: selected.uid, patch: toPatch(draft) });
             dirtyRef.current = false;
-            pushToast('Entry saved.', 'success');
+            pushToast(t('worldEditor.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save the entry.', 'error');
+            pushErrorToast('worldEditor.saveFailed', error);
             return false;
         }
     };
@@ -337,7 +343,7 @@ export function WorldInfoEditor({
             setSelectedUid(result.uid ?? null);
             setSection('content');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not create the entry.', 'error');
+            pushErrorToast('worldEditor.createFailed', error);
         }
     };
 
@@ -349,9 +355,9 @@ export function WorldInfoEditor({
             const result = await duplicateEntry.mutateAsync(entry.uid);
             dirtyRef.current = false;
             setSelectedUid(result.uid ?? null);
-            pushToast('Entry duplicated.', 'success');
+            pushToast(t('worldEditor.duplicated'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not duplicate the entry.', 'error');
+            pushErrorToast('worldEditor.duplicateFailed', error);
         }
     };
 
@@ -375,7 +381,7 @@ export function WorldInfoEditor({
                 setSelectedUid(null);
             }
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not delete the entry.', 'error');
+            pushErrorToast('worldEditor.deleteFailed', error);
         }
     };
 
@@ -395,7 +401,7 @@ export function WorldInfoEditor({
         try {
             await reorderEntries.mutateAsync(uids);
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not reorder the entries.', 'error');
+            pushErrorToast('worldEditor.reorderFailed', error);
         }
     };
 
@@ -410,10 +416,10 @@ export function WorldInfoEditor({
     if (worldQuery.isError) {
         return (
             <div className="space-y-3 p-5">
-                <p className="text-sm text-danger">Could not load the book.</p>
+                <p className="text-sm text-danger">{t('worldEditor.loadFailed')}</p>
                 <button type="button" className="btn-ghost" onClick={onClose}>
                     <ArrowLeft size={15} />
-                    Back to the book list
+                    {t('worldEditor.backToBooks')}
                 </button>
             </div>
         );
@@ -424,20 +430,18 @@ export function WorldInfoEditor({
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 <button type="button" className="btn-ghost" onClick={onClose}>
                     <ArrowLeft size={15} />
-                    Books
+                    {t('worldEditor.books')}
                 </button>
                 <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-parchment">{bookId}</h3>
-                <span className="text-xs text-muted">
-                    {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
-                </span>
+                <span className="text-xs text-muted">{tp('bookEntries', entries.length)}</span>
                 <button
                     type="button"
                     className="btn-ghost"
                     onClick={() => setGenerate({})}
-                    title="Have the model propose extra names for every entry"
+                    title={t('worldEditor.generateHint')}
                 >
                     <Sparkles size={15} />
-                    Generate aliases
+                    {t('worldEditor.generateAliases')}
                 </button>
                 <button
                     type="button"
@@ -446,7 +450,7 @@ export function WorldInfoEditor({
                     disabled={createEntry.isPending}
                 >
                     {createEntry.isPending ? <Spinner size={15} /> : <Plus size={15} />}
-                    New entry
+                    {t('worldEditor.newEntry')}
                 </button>
             </div>
 
@@ -456,7 +460,7 @@ export function WorldInfoEditor({
                         <Search size={13} className="pointer-events-none absolute left-2.5 top-2.5 text-muted" />
                         <input
                             className="input-shell pl-7 text-xs"
-                            placeholder="Search entries"
+                            placeholder={t('worldEditor.searchPlaceholder')}
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />
@@ -490,10 +494,11 @@ export function WorldInfoEditor({
                                                 {entryTitle(entry)}
                                             </span>
                                             <span className="block truncate text-caption text-muted">
-                                                {entry.constant ? 'constant · ' : ''}
-                                                {POSITION_LABELS[entry.position] ?? `position ${entry.position}`}
-                                                {' · order '}
-                                                {entry.order}
+                                                {entry.constant ? t('worldEditor.constant') : ''}
+                                                {POSITION_LABELS[entry.position]
+                                                    ? t(POSITION_LABELS[entry.position])
+                                                    : t('worldEditor.positionFallback', { value: entry.position })}
+                                                {t('worldEditor.order', { value: entry.order })}
                                             </span>
                                         </button>
                                         <div className="flex shrink-0 flex-col gap-0.5">
@@ -502,7 +507,7 @@ export function WorldInfoEditor({
                                                 className="icon-btn size-4"
                                                 onClick={() => void move(index, -1)}
                                                 disabled={index <= 0 || reorderEntries.isPending}
-                                                aria-label={`Move ${entryTitle(entry)} up`}
+                                                aria-label={t('worldEditor.moveUp', { name: entryTitle(entry) })}
                                             >
                                                 <ArrowUp size={10} />
                                             </button>
@@ -511,7 +516,7 @@ export function WorldInfoEditor({
                                                 className="icon-btn size-4"
                                                 onClick={() => void move(index, 1)}
                                                 disabled={index >= entries.length - 1 || reorderEntries.isPending}
-                                                aria-label={`Move ${entryTitle(entry)} down`}
+                                                aria-label={t('worldEditor.moveDown', { name: entryTitle(entry) })}
                                             >
                                                 <ArrowDown size={10} />
                                             </button>
@@ -524,7 +529,7 @@ export function WorldInfoEditor({
 
                     {filtered.length === 0 ? (
                         <p className="px-1 text-xs text-muted">
-                            {entries.length === 0 ? 'This book has no entries yet.' : 'No entry matches the search.'}
+                            {t(entries.length === 0 ? 'worldEditor.noEntries' : 'worldEditor.noMatch')}
                         </p>
                     ) : null}
                 </aside>
@@ -532,7 +537,7 @@ export function WorldInfoEditor({
                 <section className="min-w-0">
                     {!selected || !draft ? (
                         <div className="rounded-xl border border-line-soft bg-surface/40 p-6 text-center text-sm text-muted">
-                            Select an entry to edit it, or create a new one.
+                            {t('worldEditor.selectEntry')}
                         </div>
                     ) : (
                         <div className="space-y-4">
@@ -549,7 +554,7 @@ export function WorldInfoEditor({
                                                 : 'border-transparent text-muted hover:text-parchment-dim',
                                         )}
                                     >
-                                        {item.label}
+                                        {t(item.label)}
                                     </button>
                                 ))}
                                 <span className="ml-auto pr-1 text-caption text-muted">uid {selected.uid}</span>
@@ -557,17 +562,14 @@ export function WorldInfoEditor({
 
                             {section === 'content' ? (
                                 <div className="space-y-3">
-                                    <Field label="Title" hint="Shown in the entry list. Falls back to the keywords.">
+                                    <Field label={t('worldEditor.title')} hint={t('worldEditor.titleHint')}>
                                         <input
                                             className="input-shell"
                                             value={draft.comment}
                                             onChange={(event) => update('comment', event.target.value)}
                                         />
                                     </Field>
-                                    <Field
-                                        label="Keywords"
-                                        hint="Comma separated. A /pattern/flags keyword is a regular expression, and commas inside one are part of it."
-                                    >
+                                    <Field label={t('worldEditor.keywords')} hint={t('worldEditor.keywordsHint')}>
                                         <input
                                             className="input-shell font-mono text-xs"
                                             value={draft.key}
@@ -575,8 +577,8 @@ export function WorldInfoEditor({
                                         />
                                     </Field>
                                     <Field
-                                        label="Secondary keywords"
-                                        hint="Applied with the logic below once a primary keyword matches."
+                                        label={t('worldEditor.secondaryKeywords')}
+                                        hint={t('worldEditor.secondaryKeywordsHint')}
                                     >
                                         <input
                                             className="input-shell font-mono text-xs"
@@ -598,14 +600,14 @@ export function WorldInfoEditor({
                                                         pushToast(
                                                             error instanceof Error
                                                                 ? error.message
-                                                                : 'Could not save the aliases.',
+                                                                : t('worldEditor.aliasSaveFailed'),
                                                             'error',
                                                         ),
                                                 },
                                             );
                                         }}
                                     />
-                                    <Field label="Content">
+                                    <Field label={t('worldEditor.content')}>
                                         <textarea
                                             className="input-shell min-h-[160px] resize-y font-mono text-xs leading-relaxed"
                                             value={draft.content}
@@ -620,7 +622,7 @@ export function WorldInfoEditor({
                                                 checked={draft.constant}
                                                 onChange={(event) => update('constant', event.target.checked)}
                                             />
-                                            Always active
+                                            {t('worldEditor.alwaysActive')}
                                         </label>
                                         <label className="flex items-center gap-2 text-xs text-parchment-dim">
                                             <input
@@ -629,7 +631,7 @@ export function WorldInfoEditor({
                                                 checked={draft.disable}
                                                 onChange={(event) => update('disable', event.target.checked)}
                                             />
-                                            Disabled
+                                            {t('worldEditor.disabled')}
                                         </label>
                                     </div>
                                 </div>
@@ -637,22 +639,19 @@ export function WorldInfoEditor({
 
                             {section === 'matching' ? (
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <Field label="Secondary key logic">
+                                    <Field label={t('worldEditor.secondaryLogic')}>
                                         <Select<string>
-                                            label="Secondary key logic"
+                                            label={t('worldEditor.secondaryLogic')}
                                             hideLabel
                                             value={String(draft.selectiveLogic)}
                                             onChange={(value) => update('selectiveLogic', Number(value))}
                                             options={Object.entries(LOGIC_LABELS).map(([value, label]) => ({
                                                 value,
-                                                label,
+                                                label: t(label),
                                             }))}
                                         />
                                     </Field>
-                                    <Field
-                                        label="Scan depth"
-                                        hint="Empty uses the global setting. A number overrides it for this entry."
-                                    >
+                                    <Field label={t('worldEditor.scanDepth')} hint={t('worldEditor.scanDepthHint')}>
                                         <NullableNumber
                                             value={draft.scanDepth}
                                             min={0}
@@ -660,23 +659,23 @@ export function WorldInfoEditor({
                                         />
                                     </Field>
                                     <TriState
-                                        label="Case sensitive"
+                                        label={t('worldEditor.caseSensitive')}
                                         value={draft.caseSensitive}
                                         onChange={(value) => update('caseSensitive', value)}
                                     />
                                     <TriState
-                                        label="Match whole words"
+                                        label={t('worldEditor.wholeWords')}
                                         value={draft.matchWholeWords}
                                         onChange={(value) => update('matchWholeWords', value)}
                                     />
                                     <TriState
-                                        label="Use group scoring"
+                                        label={t('worldEditor.groupScoring')}
                                         value={draft.useGroupScoring}
                                         onChange={(value) => update('useGroupScoring', value)}
                                     />
                                     <Field
-                                        label="Inclusion group"
-                                        hint="Comma separated. Only one entry in a group fires."
+                                        label={t('worldEditor.inclusionGroup')}
+                                        hint={t('worldEditor.inclusionGroupHint')}
                                     >
                                         <input
                                             className="input-shell text-xs"
@@ -684,7 +683,7 @@ export function WorldInfoEditor({
                                             onChange={(event) => update('group', event.target.value)}
                                         />
                                     </Field>
-                                    <Field label="Group weight">
+                                    <Field label={t('worldEditor.groupWeight')}>
                                         <input
                                             type="number"
                                             min={1}
@@ -700,47 +699,44 @@ export function WorldInfoEditor({
                                             checked={draft.groupOverride}
                                             onChange={(event) => update('groupOverride', event.target.checked)}
                                         />
-                                        Always win the group
+                                        {t('worldEditor.winGroup')}
                                     </label>
                                     <div className="sm:col-span-2">
-                                        <span className="label-text">Match against</span>
+                                        <span className="label-text">{t('worldEditor.matchAgainst')}</span>
                                         <div className="grid gap-1.5 pt-1 sm:grid-cols-2">
                                             <MatchToggle
-                                                label="Persona description"
+                                                label={t('worldEditor.matchPersona')}
                                                 checked={draft.matchPersonaDescription}
                                                 onChange={(value) => update('matchPersonaDescription', value)}
                                             />
                                             <MatchToggle
-                                                label="Character description"
+                                                label={t('worldEditor.matchCharacterDescription')}
                                                 checked={draft.matchCharacterDescription}
                                                 onChange={(value) => update('matchCharacterDescription', value)}
                                             />
                                             <MatchToggle
-                                                label="Character personality"
+                                                label={t('worldEditor.matchCharacterPersonality')}
                                                 checked={draft.matchCharacterPersonality}
                                                 onChange={(value) => update('matchCharacterPersonality', value)}
                                             />
                                             <MatchToggle
-                                                label="Character depth prompt"
+                                                label={t('worldEditor.matchCharacterDepthPrompt')}
                                                 checked={draft.matchCharacterDepthPrompt}
                                                 onChange={(value) => update('matchCharacterDepthPrompt', value)}
                                             />
                                             <MatchToggle
-                                                label="Scenario"
+                                                label={t('worldEditor.matchScenario')}
                                                 checked={draft.matchScenario}
                                                 onChange={(value) => update('matchScenario', value)}
                                             />
                                             <MatchToggle
-                                                label="Creator notes"
+                                                label={t('worldEditor.matchCreatorNotes')}
                                                 checked={draft.matchCreatorNotes}
                                                 onChange={(value) => update('matchCreatorNotes', value)}
                                             />
                                         </div>
                                     </div>
-                                    <Field
-                                        label="Generation triggers"
-                                        hint="Empty means every generation type. Values: normal, continue, impersonate, swipe, regenerate, quiet."
-                                    >
+                                    <Field label={t('worldEditor.triggers')} hint={t('worldEditor.triggersHint')}>
                                         <input
                                             className="input-shell font-mono text-xs"
                                             value={draft.triggers}
@@ -752,21 +748,21 @@ export function WorldInfoEditor({
 
                             {section === 'placement' ? (
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <Field label="Position">
+                                    <Field label={t('worldEditor.position')}>
                                         <Select<string>
-                                            label="Position"
+                                            label={t('worldEditor.position')}
                                             hideLabel
                                             value={String(draft.position)}
                                             onChange={(value) => update('position', Number(value))}
                                             options={Object.entries(POSITION_LABELS).map(([value, label]) => ({
                                                 value,
-                                                label,
+                                                label: t(label),
                                             }))}
                                         />
                                     </Field>
                                     <Field
-                                        label="Insertion order"
-                                        hint="Higher values are inserted closer to the prompt."
+                                        label={t('worldEditor.insertionOrder')}
+                                        hint={t('worldEditor.insertionOrderHint')}
                                     >
                                         <input
                                             type="number"
@@ -777,7 +773,7 @@ export function WorldInfoEditor({
                                     </Field>
                                     {draft.position === WORLD_INFO_POSITION.AT_DEPTH ? (
                                         <>
-                                            <Field label="Depth" hint="Messages from the end of the chat.">
+                                            <Field label={t('worldEditor.depth')} hint={t('worldEditor.depthHint')}>
                                                 <input
                                                     type="number"
                                                     min={0}
@@ -786,23 +782,32 @@ export function WorldInfoEditor({
                                                     onChange={(event) => update('depth', Number(event.target.value))}
                                                 />
                                             </Field>
-                                            <Field label="Role">
+                                            <Field label={t('worldEditor.role')}>
                                                 <Select<string>
-                                                    label="Role"
+                                                    label={t('worldEditor.role')}
                                                     hideLabel
                                                     value={String(draft.role ?? PROMPT_ROLE.SYSTEM)}
                                                     onChange={(value) => update('role', Number(value))}
                                                     options={[
-                                                        { value: String(PROMPT_ROLE.SYSTEM), label: 'System' },
-                                                        { value: String(PROMPT_ROLE.USER), label: 'User' },
-                                                        { value: String(PROMPT_ROLE.ASSISTANT), label: 'Assistant' },
+                                                        {
+                                                            value: String(PROMPT_ROLE.SYSTEM),
+                                                            label: t('worldEditor.roleSystem'),
+                                                        },
+                                                        {
+                                                            value: String(PROMPT_ROLE.USER),
+                                                            label: t('worldEditor.roleUser'),
+                                                        },
+                                                        {
+                                                            value: String(PROMPT_ROLE.ASSISTANT),
+                                                            label: t('worldEditor.roleAssistant'),
+                                                        },
                                                     ]}
                                                 />
                                             </Field>
                                         </>
                                     ) : null}
                                     {draft.position === WORLD_INFO_POSITION.OUTLET ? (
-                                        <Field label="Outlet name">
+                                        <Field label={t('worldEditor.outletName')}>
                                             <input
                                                 className="input-shell text-xs"
                                                 value={draft.outletName}
@@ -810,7 +815,7 @@ export function WorldInfoEditor({
                                             />
                                         </Field>
                                     ) : null}
-                                    <Field label="Probability" hint="Chance to activate once the keys match.">
+                                    <Field label={t('worldEditor.probability')} hint={t('worldEditor.probabilityHint')}>
                                         <input
                                             type="number"
                                             min={0}
@@ -827,14 +832,14 @@ export function WorldInfoEditor({
                                             checked={draft.useProbability}
                                             onChange={(event) => update('useProbability', event.target.checked)}
                                         />
-                                        Use probability
+                                        {t('worldEditor.useProbability')}
                                     </label>
                                 </div>
                             ) : null}
 
                             {section === 'effects' ? (
                                 <div className="grid gap-3 sm:grid-cols-3">
-                                    <Field label="Sticky" hint="Stays active for this many messages.">
+                                    <Field label={t('worldEditor.sticky')} hint={t('worldEditor.stickyHint')}>
                                         <input
                                             type="number"
                                             min={0}
@@ -843,7 +848,7 @@ export function WorldInfoEditor({
                                             onChange={(event) => update('sticky', Number(event.target.value))}
                                         />
                                     </Field>
-                                    <Field label="Cooldown" hint="Cannot activate again for this many messages.">
+                                    <Field label={t('worldEditor.cooldown')} hint={t('worldEditor.cooldownHint')}>
                                         <input
                                             type="number"
                                             min={0}
@@ -852,10 +857,7 @@ export function WorldInfoEditor({
                                             onChange={(event) => update('cooldown', Number(event.target.value))}
                                         />
                                     </Field>
-                                    <Field
-                                        label="Delay"
-                                        hint="Cannot activate until the chat is this many messages long."
-                                    >
+                                    <Field label={t('worldEditor.delay')} hint={t('worldEditor.delayHint')}>
                                         <input
                                             type="number"
                                             min={0}
@@ -865,8 +867,8 @@ export function WorldInfoEditor({
                                         />
                                     </Field>
                                     <Field
-                                        label="Delay until recursion"
-                                        hint="0 disables it. A level delays the entry until that recursion pass."
+                                        label={t('worldEditor.delayRecursion')}
+                                        hint={t('worldEditor.delayRecursionHint')}
                                     >
                                         <input
                                             type="number"
@@ -885,7 +887,7 @@ export function WorldInfoEditor({
                                             checked={draft.excludeRecursion}
                                             onChange={(event) => update('excludeRecursion', event.target.checked)}
                                         />
-                                        Exclude from recursion
+                                        {t('worldEditor.excludeRecursion')}
                                     </label>
                                     <label className="flex items-end gap-2 pb-1 text-xs text-parchment-dim">
                                         <input
@@ -894,7 +896,7 @@ export function WorldInfoEditor({
                                             checked={draft.preventRecursion}
                                             onChange={(event) => update('preventRecursion', event.target.checked)}
                                         />
-                                        Prevent further recursion
+                                        {t('worldEditor.preventRecursion')}
                                     </label>
                                     <label className="flex items-end gap-2 pb-1 text-xs text-parchment-dim">
                                         <input
@@ -903,7 +905,7 @@ export function WorldInfoEditor({
                                             checked={draft.ignoreBudget}
                                             onChange={(event) => update('ignoreBudget', event.target.checked)}
                                         />
-                                        Ignore token budget
+                                        {t('worldEditor.ignoreBudget')}
                                     </label>
                                 </div>
                             ) : null}
@@ -916,7 +918,7 @@ export function WorldInfoEditor({
                                     disabled={updateEntry.isPending}
                                 >
                                     {updateEntry.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                                    Save entry
+                                    {t('worldEditor.saveEntry')}
                                 </button>
                                 <button
                                     type="button"
@@ -925,7 +927,7 @@ export function WorldInfoEditor({
                                     disabled={duplicateEntry.isPending}
                                 >
                                     {duplicateEntry.isPending ? <Spinner size={15} /> : <Copy size={15} />}
-                                    Duplicate
+                                    {t('worldEditor.duplicate')}
                                 </button>
                                 <button
                                     type="button"
@@ -934,7 +936,7 @@ export function WorldInfoEditor({
                                     disabled={deleteEntry.isPending}
                                 >
                                     {deleteEntry.isPending ? <Spinner size={15} /> : <Trash2 size={15} />}
-                                    Delete entry
+                                    {t('worldEditor.deleteEntry')}
                                 </button>
                             </div>
                         </div>
@@ -983,6 +985,7 @@ function TriState({
     value: boolean | null;
     onChange: (value: boolean | null) => void;
 }) {
+    const { t } = useI18n();
     return (
         <Field label={label}>
             <Select<string>
@@ -991,9 +994,9 @@ function TriState({
                 value={value === null ? 'inherit' : value ? 'on' : 'off'}
                 onChange={(next) => onChange(next === 'inherit' ? null : next === 'on')}
                 options={[
-                    { value: 'inherit', label: 'Use global setting' },
-                    { value: 'on', label: 'On' },
-                    { value: 'off', label: 'Off' },
+                    { value: 'inherit', label: t('worldEditor.useGlobal') },
+                    { value: 'on', label: t('worldEditor.triOn') },
+                    { value: 'off', label: t('worldEditor.triOff') },
                 ]}
             />
         </Field>
@@ -1009,13 +1012,14 @@ function NullableNumber({
     min: number;
     onChange: (value: number | null) => void;
 }) {
+    const { t } = useI18n();
     return (
         <input
             type="number"
             min={min}
             className="input-shell text-xs"
             value={value ?? ''}
-            placeholder="Global"
+            placeholder={t('worldEditor.global')}
             onChange={(event) => {
                 const raw = event.target.value.trim();
                 onChange(raw === '' ? null : Number(raw));

@@ -56,6 +56,7 @@ import type { ImageChatTarget } from '../hooks/useImages';
 import { useImpersonation } from '../hooks/useImpersonation';
 import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
 import { useTts } from '../hooks/useTts';
+import type { Translator } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
@@ -114,20 +115,20 @@ function messageSignature(message: ChatMessage | undefined): string {
     return message ? `${message.send_date ?? ''}|${message.mes.length}|${message.mes.slice(-24)}` : '';
 }
 
-function subtitleFor(character: CharacterSummary): string {
+function subtitleFor(character: CharacterSummary, t: Translator['t']): string {
     if (character.tags.length > 0) {
         return character.tags.slice(0, 3).join(' · ');
     }
     if (character.creator) {
-        return `by ${character.creator}`;
+        return t('chatView.byCreator', { creator: character.creator });
     }
     if (character.spec === 'v3') {
-        return 'Character card v3';
+        return t('chatView.cardV3');
     }
     if (character.spec === 'v2') {
-        return 'Character card v2';
+        return t('chatView.cardV2');
     }
-    return 'Character card';
+    return t('chatView.cardPlain');
 }
 
 export function ChatView({
@@ -381,7 +382,7 @@ export function ChatView({
             stripAsterisks: tts.settings?.stripAsterisks,
         });
         if (!text) {
-            pushToast('This message has nothing to speak.', 'info');
+            pushToast(t('chatView.nothingToSpeak'), 'info');
             return;
         }
         void tts.speak(key, text, tts.voiceFor(character.id, message.extra?.type === 'narrator'));
@@ -429,8 +430,8 @@ export function ChatView({
     const handleCopy = (text: string) => {
         void navigator.clipboard
             .writeText(text)
-            .then(() => pushToast('Copied to clipboard.', 'success'))
-            .catch(() => pushToast('Could not copy the message.', 'error'));
+            .then(() => pushToast(t('chatView.copied'), 'success'))
+            .catch(() => pushToast(t('chatView.copyFailed'), 'error'));
     };
 
     const handleContinue = () => {
@@ -458,7 +459,7 @@ export function ChatView({
             {
                 onSuccess: (chat) => {
                     onSelectChat(chat.chatId);
-                    pushToast('Branch created.', 'success');
+                    pushToast(t('chatView.branchCreated'), 'success');
                 },
                 onError: (error) => pushToast(error.message, 'error'),
             },
@@ -538,11 +539,11 @@ export function ChatView({
               },
               {
                   id: 'memory',
-                  label: 'Memory',
+                  label: t('chatActions.memory'),
                   icon: Brain,
                   onSelect: () => setMemoryOpen(true),
                   disabled: !selectedChatId || messages.length === 0,
-                  hint: !selectedChatId ? disabledReason : 'This chat has no messages to summarize yet.',
+                  hint: !selectedChatId ? disabledReason : t('chatActions.memoryHint'),
               },
               {
                   id: 'inspect',
@@ -586,7 +587,12 @@ export function ChatView({
             className="relative z-20 flex shrink-0 items-center gap-3 border-b border-line-soft bg-ink/60 px-3 py-3 backdrop-blur md:px-6"
             style={titleBarHeight > 0 ? { paddingTop: titleBarHeight + 12 } : undefined}
         >
-            <button type="button" className="icon-btn md:hidden" onClick={onOpenSidebar} aria-label="Open library">
+            <button
+                type="button"
+                className="icon-btn md:hidden"
+                onClick={onOpenSidebar}
+                aria-label={t('chatView.openLibrary')}
+            >
                 <Menu size={19} />
             </button>
 
@@ -597,7 +603,7 @@ export function ChatView({
                     {character?.name ?? 'CatCup Tavern'}
                 </h2>
                 <p className="truncate text-xs text-muted">
-                    {character ? subtitleFor(character) : 'Choose a character to begin'}
+                    {character ? subtitleFor(character, t) : t('chatView.chooseCharacter')}
                 </p>
             </div>
 
@@ -605,7 +611,7 @@ export function ChatView({
                 <div className="flex items-center gap-1.5">
                     <div className="hidden sm:block">
                         <Select<string>
-                            label="Select chat"
+                            label={t('chatView.selectChat')}
                             hideLabel
                             size="xs"
                             className="max-w-[190px]"
@@ -613,7 +619,7 @@ export function ChatView({
                             onChange={onSelectChat}
                             disabled={chats.length === 0 || chatsLoading}
                             options={chats.map((chat) => ({ value: chat.id, label: chat.title }))}
-                            emptyLabel="No chats"
+                            emptyLabel={t('chatView.noChats')}
                             trailingSlot={
                                 chatsLoading ? (
                                     <Spinner size={12} className="shrink-0 text-muted" />
@@ -625,7 +631,7 @@ export function ChatView({
                     </div>
                     {personas.length > 1 ? (
                         <Select<string>
-                            label="Persona for this chat"
+                            label={t('chatView.personaForChat')}
                             hideLabel
                             size="xs"
                             className="hidden max-w-[140px] sm:block"
@@ -635,7 +641,12 @@ export function ChatView({
                             options={[
                                 {
                                     value: '',
-                                    label: `Default (${personas.find((item) => item.id === activePersonaId)?.name ?? personas[0]?.name})`,
+                                    label: t('chatView.personaDefault', {
+                                        name:
+                                            personas.find((item) => item.id === activePersonaId)?.name ??
+                                            personas[0]?.name ??
+                                            '',
+                                    }),
                                 },
                                 ...personas.map((item) => ({ value: item.id, label: item.name })),
                             ]}
@@ -646,8 +657,8 @@ export function ChatView({
                         className="icon-btn"
                         onClick={onNewChat}
                         disabled={creatingChat}
-                        title="New chat"
-                        aria-label="New chat"
+                        title={t('chatView.newChat')}
+                        aria-label={t('chatView.newChat')}
                     >
                         {creatingChat ? <Spinner size={16} /> : <Plus size={18} />}
                     </button>
@@ -656,11 +667,9 @@ export function ChatView({
                             type="button"
                             className="hidden max-w-[170px] items-center gap-1.5 rounded-lg border border-line/70 px-2.5 py-1.5 text-xs transition hover:border-amber/40 hover:text-parchment lg:flex"
                             onClick={() => onOpenSettings('providers')}
-                            title={
-                                providerReady
-                                    ? `${provider.name} is ready`
-                                    : `${provider.name} may need an API key. Open Settings → Providers.`
-                            }
+                            title={t(providerReady ? 'chatView.providerReady' : 'chatView.providerNeedsKey', {
+                                name: provider.name,
+                            })}
                         >
                             <span
                                 className={
@@ -680,7 +689,7 @@ export function ChatView({
                                 </span>
                             ) : null}
                             <span className="sr-only">
-                                {providerReady ? 'Active provider is ready' : 'Active provider may need a key'}
+                                {t(providerReady ? 'chatView.providerReadySr' : 'chatView.providerNeedsKeySr')}
                                 {modelFallback ? ` ${modelFallback}` : ''}
                             </span>
                         </button>
@@ -726,22 +735,22 @@ export function ChatView({
                                     className="w-56"
                                 />
                             }
-                            title="Pull up a chair"
-                            description="Choose a character from the library, or import a PNG or JSON card to open the first door."
+                            title={t('chatView.chairTitle')}
+                            description={t('chatView.chairBody')}
                             action={
                                 <button type="button" className="btn-ghost" onClick={onOpenLibrary}>
-                                    Open the library
+                                    {t('chatView.openLibraryAction')}
                                 </button>
                             }
                         />
                     ) : !selectedChatId ? (
                         <EmptyState
                             icon={<Sparkles size={34} className="text-amber/80" />}
-                            title="The room is quiet"
+                            title={t('chatView.quietTitle')}
                             description={
                                 chatsLoading
-                                    ? 'Looking for your conversations…'
-                                    : `Start a new chat with ${character.name}.`
+                                    ? t('chatView.lookingForChats')
+                                    : t('chatView.startWith', { name: character.name })
                             }
                             action={
                                 <button
@@ -751,7 +760,7 @@ export function ChatView({
                                     disabled={creatingChat || chatsLoading}
                                 >
                                     {creatingChat ? <Spinner size={16} /> : <MessageSquarePlus size={17} />}
-                                    Start a new chat
+                                    {t('chatView.startChat')}
                                 </button>
                             }
                         />
@@ -762,11 +771,13 @@ export function ChatView({
                     ) : chatQuery.isError ? (
                         <EmptyState
                             icon={<X size={30} className="text-danger" />}
-                            title="This chat could not be opened"
-                            description={chatQuery.error instanceof Error ? chatQuery.error.message : 'Unknown error'}
+                            title={t('chatView.openFailed')}
+                            description={
+                                chatQuery.error instanceof Error ? chatQuery.error.message : t('chatView.unknownError')
+                            }
                             action={
                                 <button type="button" className="btn-ghost" onClick={() => void chatQuery.refetch()}>
-                                    Try again
+                                    {t('chatView.tryAgain')}
                                 </button>
                             }
                         />
@@ -775,8 +786,8 @@ export function ChatView({
                             {visibleMessages.length === 0 && !generation.streaming && !optimisticMessage ? (
                                 <EmptyState
                                     icon={<Sparkles size={30} className="text-amber/70" />}
-                                    title="The first word is yours"
-                                    description={`Say hello to ${character.name}. The story starts here.`}
+                                    title={t('chatView.firstWordTitle')}
+                                    description={t('chatView.firstWordBody', { name: character.name })}
                                 />
                             ) : null}
 
@@ -865,10 +876,10 @@ export function ChatView({
                                         className="btn-ghost"
                                         onClick={handleContinue}
                                         disabled={actionsDisabled}
-                                        title="Continue the last reply"
+                                        title={t('chatView.continueHint')}
                                     >
                                         <Play size={15} />
-                                        Continue
+                                        {t('chatView.continue')}
                                     </button>
                                 </div>
                             ) : null}
@@ -887,7 +898,7 @@ export function ChatView({
                             type="button"
                             className="icon-btn size-7 shrink-0"
                             onClick={dismissComposerError}
-                            aria-label="Dismiss error"
+                            aria-label={t('chatView.dismissError')}
                         >
                             <X size={14} />
                         </button>
@@ -966,7 +977,7 @@ export function ChatView({
                     character && selectedChatId ? { kind: 'character', id: character.id, chatId: selectedChatId } : null
                 }
                 messages={messages}
-                title={character?.name ?? 'Memory'}
+                title={character?.name ?? t('chatActions.memory')}
             />
 
             {imageDialog && imageTarget ? (
@@ -986,13 +997,15 @@ export function ChatView({
             <ConfirmDialog
                 open={pendingDelete !== null}
                 tone="danger"
-                title={pendingDelete?.kind === 'chat' ? 'Delete this chat?' : 'Delete this message?'}
-                description={
-                    pendingDelete?.kind === 'chat'
-                        ? 'The chat file is removed from disk. The character and every other chat are kept.'
-                        : 'The message is removed from the chat file. Messages after it move up one place, and swipes and branches that pointed at it are unchanged.'
-                }
-                confirmLabel={pendingDelete?.kind === 'chat' ? 'Delete chat' : 'Delete message'}
+                title={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChatTitle' : 'chatActions.deleteMessageTitle',
+                )}
+                description={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChatBody' : 'chatActions.deleteMessageBody',
+                )}
+                confirmLabel={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChat' : 'chatActions.deleteMessage',
+                )}
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {

@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+
 import type { PathNames } from '../i18n/core';
 import type { Messages } from '../i18n/en';
 import { useI18n } from '../i18n/I18nProvider';
@@ -26,13 +28,19 @@ export function useErrorToast() {
     const pushToast = useAppStore((state) => state.pushToast);
     const { t } = useI18n();
 
-    return (fallback: PathNames<Messages>, error?: unknown, values?: Record<string, string | number>) => {
-        const summary = t(fallback, values);
-        const detail = error instanceof Error ? error.message.trim() : '';
-        if (detail && detail !== summary) {
-            pushToast(detail, 'error', summary);
-        } else {
-            pushToast(summary, 'error');
-        }
-    };
+    // Stable across renders so a caller can put it in a dependency array
+    // without re-creating a callback on every draw. It only changes when the
+    // language does, which is exactly when the message it produces changes.
+    return useCallback(
+        (fallback: PathNames<Messages>, error?: unknown, values?: Record<string, string | number>) => {
+            const summary = t(fallback, values);
+            const detail = error instanceof Error ? error.message.trim() : '';
+            if (detail && detail !== summary) {
+                pushToast(detail, 'error', summary);
+            } else {
+                pushToast(summary, 'error');
+            }
+        },
+        [pushToast, t],
+    );
 }

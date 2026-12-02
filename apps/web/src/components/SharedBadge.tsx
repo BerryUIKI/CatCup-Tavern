@@ -1,6 +1,6 @@
 import type { ItemScope } from '@catcup/shared';
 import { Globe } from 'lucide-react';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 
 /**
@@ -11,16 +11,17 @@ import { cn } from '../lib/cn';
  * `docs/DESIGN.md`.
  */
 export function SharedBadge({ className }: { className?: string }) {
+    const { t } = useI18n();
     return (
         <span
             className={cn(
                 'inline-flex shrink-0 items-center gap-1 rounded-full border border-sage/40 bg-sage/10 px-2 py-0.5 text-caption text-sage',
                 className,
             )}
-            title="Reusable in every profile"
+            title={t('shared.reusableInEveryProfile')}
         >
             <Globe size={10} />
-            Shared
+            {t('shared.shared')}
         </span>
     );
 }
@@ -32,12 +33,10 @@ export function SharedBadge({ className }: { className?: string }) {
  * saying so is cheaper than a person wondering where the shared one went.
  */
 export function ShadowedNote({ className }: { className?: string }) {
+    const { t } = useI18n();
     return (
-        <span
-            className={cn('text-caption text-muted', className)}
-            title="A shared item with the same name is hidden by this one"
-        >
-            hides a shared one
+        <span className={cn('text-caption text-muted', className)} title={t('shared.shadowedByThisOne')}>
+            {t('shared.hidesSharedOne')}
         </span>
     );
 }

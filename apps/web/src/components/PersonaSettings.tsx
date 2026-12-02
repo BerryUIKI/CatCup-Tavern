@@ -3,8 +3,11 @@ import { Check, Globe, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { useCreatePersona, useDeletePersona, useSettings, useUpdatePersona, useUpdateSettings } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { confirm } from '../store/confirm';
 import { SharedBadge } from './SharedBadge';
@@ -18,6 +21,8 @@ import { Spinner } from './Spinner';
  * first persona rather than failing to open.
  */
 export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settingsQuery = useSettings();
     const updateSettings = useUpdateSettings();
     const createPersona = useCreatePersona();
@@ -53,7 +58,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
     };
 
     const showError = (error: unknown) => {
-        pushToast(error instanceof Error ? error.message : 'Could not save the persona.', 'error');
+        pushErrorToast('personaSettings.saveFailed', error);
     };
 
     const save = async (): Promise<boolean> => {
@@ -62,7 +67,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
         }
         const name = draft.name.trim();
         if (!name) {
-            pushToast('A persona needs a name.', 'error');
+            pushToast(t('personaSettings.nameRequired'), 'error');
             return false;
         }
 
@@ -100,7 +105,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                     activePersonaId: activePersonaId ?? draft.id,
                 });
             }
-            pushToast('Persona saved.', 'success');
+            pushToast(t('personaSettings.saved'), 'success');
             cancel();
             return true;
         } catch (error) {
@@ -165,7 +170,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                     description: persona.description,
                     scope: 'profile',
                 });
-                pushToast(`"${persona.name}" was copied into this profile.`, 'success');
+                pushToast(t('personaSettings.copied', { name: persona.name }), 'success');
             } else {
                 await createPersona.mutateAsync({
                     name: persona.name,
@@ -173,7 +178,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                     scope: 'shared',
                 });
                 await updateSettings.mutateAsync({ personas: personas.filter((item) => item.id !== persona.id) });
-                pushToast(`"${persona.name}" is now shared.`, 'success');
+                pushToast(t('personaSettings.shared', { name: persona.name }), 'success');
             }
             if (draft?.id === persona.id) {
                 cancel();
@@ -193,23 +198,18 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
 
     return (
         <div className="space-y-4 p-5">
-            <p className="text-sm leading-relaxed text-muted">
-                Your persona is how the model refers to you. The default applies to new chats; any chat can pin a
-                different one from its header.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('personaSettings.intro')}</p>
 
             <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="btn-ghost" onClick={startCreate}>
                     <Plus size={15} />
-                    New persona
+                    {t('personaSettings.newPersona')}
                 </button>
                 {settingsQuery.isLoading ? <Spinner size={15} className="text-muted" /> : null}
             </div>
 
             {personas.length === 0 ? (
-                <p className="text-sm text-muted">
-                    No personas yet. Create one to give yourself a name and a description.
-                </p>
+                <p className="text-sm text-muted">{t('personaSettings.noPersonas')}</p>
             ) : (
                 <ul className="space-y-1.5">
                     {personas.map((persona) => {
@@ -229,13 +229,13 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                         {persona.name}
                                         {isDefault ? (
                                             <span className="rounded bg-amber/15 px-1.5 py-0.5 text-caption uppercase tracking-wide text-amber">
-                                                Default
+                                                {t('personaSettings.defaultBadge')}
                                             </span>
                                         ) : null}
                                         {persona.scope === 'shared' ? <SharedBadge /> : null}
                                     </p>
                                     <p className="truncate text-footnote text-muted">
-                                        {persona.description || 'No description'}
+                                        {persona.description || t('personaSettings.noDescription')}
                                     </p>
                                 </div>
 
@@ -247,8 +247,8 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                         className="icon-btn size-7"
                                         onClick={() => void makeDefault(persona)}
                                         disabled={updateSettings.isPending}
-                                        title="Use as default"
-                                        aria-label={`Make ${persona.name} the default`}
+                                        title={t('personaSettings.useAsDefault')}
+                                        aria-label={t('personaSettings.makeDefault', { name: persona.name })}
                                     >
                                         <Check size={14} />
                                     </button>
@@ -257,7 +257,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                     type="button"
                                     className="icon-btn size-7"
                                     onClick={() => startEdit(persona)}
-                                    aria-label={`Edit ${persona.name}`}
+                                    aria-label={t('personaSettings.edit', { name: persona.name })}
                                 >
                                     <Pencil size={14} />
                                 </button>
@@ -265,16 +265,17 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                     type="button"
                                     className="icon-btn size-7"
                                     onClick={() => void sharePersona(persona)}
-                                    aria-label={
+                                    aria-label={t(
                                         persona.scope === 'shared'
-                                            ? `Take ${persona.name} into this profile`
-                                            : `Make ${persona.name} reusable in every profile`
-                                    }
-                                    title={
+                                            ? 'personaSettings.takeIntoProfile'
+                                            : 'personaSettings.makeReusable',
+                                        { name: persona.name },
+                                    )}
+                                    title={t(
                                         persona.scope === 'shared'
-                                            ? 'Take into this profile'
-                                            : 'Reusable in every profile'
-                                    }
+                                            ? 'shared.takeIntoThisProfile'
+                                            : 'shared.reusableInEveryProfile',
+                                    )}
                                 >
                                     <Globe size={14} />
                                 </button>
@@ -283,7 +284,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                     className="icon-btn size-7 hover:text-danger"
                                     onClick={() => void remove(persona)}
                                     disabled={updateSettings.isPending}
-                                    aria-label={`Delete ${persona.name}`}
+                                    aria-label={t('personaSettings.delete', { name: persona.name })}
                                 >
                                     <Trash2 size={14} />
                                 </button>
@@ -297,35 +298,42 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                 <div className="space-y-3 rounded-xl border border-amber/30 bg-surface-2/60 p-4">
                     <div className="flex items-center justify-between">
                         <h4 className="text-sm font-medium text-parchment">
-                            {creating ? 'New persona' : 'Edit persona'}
+                            {t(creating ? 'personaSettings.newPersona' : 'personaSettings.editPersona')}
                         </h4>
-                        <button type="button" className="icon-btn size-7" onClick={cancel} aria-label="Close editor">
+                        <button
+                            type="button"
+                            className="icon-btn size-7"
+                            onClick={cancel}
+                            aria-label={t('personaSettings.closeEditor')}
+                        >
                             <X size={14} />
                         </button>
                     </div>
 
                     <div>
-                        <span className="label-text">Name</span>
+                        <span className="label-text">{t('personaSettings.name')}</span>
                         <input
                             className="input-shell"
                             value={draft.name}
-                            placeholder="What the model calls you"
+                            placeholder={t('personaSettings.namePlaceholder')}
                             onChange={(event) =>
                                 setDraft((current) => (current ? { ...current, name: event.target.value } : current))
                             }
                         />
                         <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            This is who the model thinks is talking to it, and the word it sees for {'{{user}}'}. Your
-                            own name works better than a pronoun.
+                            <RichMessage
+                                message={t('personaSettings.nameHint')}
+                                slots={{ user: <code>{'{{user}}'}</code> }}
+                            />
                         </p>
                     </div>
 
                     <div>
-                        <span className="label-text">Description</span>
+                        <span className="label-text">{t('personaSettings.description')}</span>
                         <textarea
                             className="input-shell min-h-[120px] resize-y leading-relaxed"
                             value={draft.description}
-                            placeholder="Optional description of your persona…"
+                            placeholder={t('personaSettings.descriptionPlaceholder')}
                             onChange={(event) =>
                                 setDraft((current) =>
                                     current ? { ...current, description: event.target.value } : current,
@@ -333,7 +341,10 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                             }
                         />
                         <p className="mt-1 text-footnote leading-relaxed text-muted">
-                            Available to prompts as {'{{persona}}'}. Keep it short: it is sent with every turn.
+                            <RichMessage
+                                message={t('personaSettings.descriptionHint')}
+                                slots={{ persona: <code>{'{{persona}}'}</code> }}
+                            />
                         </p>
                     </div>
 
@@ -348,15 +359,15 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                         open={Boolean(draft.personality || draft.scenario || draft.mesExample)}
                     >
                         <summary className="cursor-pointer text-xs text-parchment-dim">
-                            Voice — how you behave, not just who you are
+                            {t('personaSettings.voice')}
                         </summary>
                         <div className="mt-3 space-y-3">
                             <div>
-                                <span className="label-text">Personality</span>
+                                <span className="label-text">{t('personaSettings.personality')}</span>
                                 <textarea
                                     className="input-shell min-h-[70px] resize-y leading-relaxed"
                                     value={draft.personality ?? ''}
-                                    placeholder="Dry, watchful, kind underneath…"
+                                    placeholder={t('personaSettings.personalityPlaceholder')}
                                     onChange={(event) =>
                                         setDraft((current) =>
                                             current ? { ...current, personality: event.target.value } : current,
@@ -365,11 +376,11 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                 />
                             </div>
                             <div>
-                                <span className="label-text">Scenario</span>
+                                <span className="label-text">{t('personaSettings.scenario')}</span>
                                 <textarea
                                     className="input-shell min-h-[70px] resize-y leading-relaxed"
                                     value={draft.scenario ?? ''}
-                                    placeholder="Where the scene starts…"
+                                    placeholder={t('personaSettings.scenarioPlaceholder')}
                                     onChange={(event) =>
                                         setDraft((current) =>
                                             current ? { ...current, scenario: event.target.value } : current,
@@ -378,7 +389,7 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                 />
                             </div>
                             <div>
-                                <span className="label-text">Example messages</span>
+                                <span className="label-text">{t('personaSettings.exampleMessages')}</span>
                                 <textarea
                                     className="input-shell min-h-[90px] resize-y font-mono text-xs leading-relaxed"
                                     value={draft.mesExample ?? ''}
@@ -390,15 +401,22 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                                     }
                                 />
                                 <p className="mt-1 text-footnote leading-relaxed text-muted">
-                                    Your own lines, written as <code>{'{{user}}'}</code>. The character answers as{' '}
-                                    <code>{'{{char}}'}</code>, so the model learns your voice without taking your seat.
+                                    <RichMessage
+                                        message={t('personaSettings.exampleHint')}
+                                        slots={{
+                                            user: <code>{'{{user}}'}</code>,
+                                            char: <code>{'{{char}}'}</code>,
+                                        }}
+                                    />
                                 </p>
                             </div>
                         </div>
                     </details>
 
                     <div className="flex items-center gap-2">
-                        <p className="mr-auto text-footnote text-muted">{draftDirty ? 'Unsaved changes.' : 'Saved.'}</p>
+                        <p className="mr-auto text-footnote text-muted">
+                            {t(draftDirty ? 'shared.unsaved' : 'shared.saved')}
+                        </p>
                         <button
                             type="button"
                             className="btn-primary"
@@ -406,10 +424,10 @@ export function PersonaSettings({ registerDraft }: { registerDraft?: RegisterSet
                             disabled={updateSettings.isPending || !draftDirty}
                         >
                             {updateSettings.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                            Save persona
+                            {t('personaSettings.savePersona')}
                         </button>
                         <button type="button" className="btn-ghost" onClick={cancel}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                     </div>
                 </div>

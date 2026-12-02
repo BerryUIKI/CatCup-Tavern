@@ -20,8 +20,8 @@ import {
 } from '@catcup/shared';
 import { AlertTriangle, Check, Download, Save, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-
 import { useInstallSkin, useSkins } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
 import type { InstalledSkin } from '../store/skin';
@@ -54,6 +54,7 @@ function TokenField({
     onChange: (next: string) => void;
     idPrefix: string;
 }) {
+    const { t } = useI18n();
     const id = `${idPrefix}-${field.variable.replace(/^--/, '')}`;
     const isSet = Boolean(value.trim());
 
@@ -79,15 +80,17 @@ function TokenField({
                     id={id}
                     className="input-shell font-mono text-code"
                     value={value}
-                    placeholder={field.control === 'color' ? `inherit (${pickerColor(field.variable, '')})` : 'inherit'}
+                    placeholder={t(field.control === 'color' ? 'skinEditor.inheritWithColor' : 'skinEditor.inherit', {
+                        color: pickerColor(field.variable, ''),
+                    })}
                     spellCheck={false}
                     onChange={(event) => onChange(event.target.value)}
                 />
                 <button
                     type="button"
                     className="icon-btn shrink-0"
-                    title={isSet ? 'Clear, and inherit the built-in value' : 'Inheriting the built-in value'}
-                    aria-label={`Clear ${field.label}`}
+                    title={t(isSet ? 'skinEditor.clearToken' : 'skinEditor.inheritedToken')}
+                    aria-label={t('skinEditor.clearNamed', { name: field.label })}
                     disabled={!isSet}
                     onClick={() => onChange('')}
                 >
@@ -165,11 +168,11 @@ interface Draft {
     values: SkinDraftValues;
 }
 
-function draftFor(base: SkinManifest | null, taken: string[]): Draft {
+function draftFor(base: SkinManifest | null, taken: string[], defaultName: string): Draft {
     return {
         meta: {
-            id: base?.id ?? uniqueSkinId('My skin', taken),
-            name: base?.name ?? 'My skin',
+            id: base?.id ?? uniqueSkinId(defaultName, taken),
+            name: base?.name ?? defaultName,
             description: base?.description ?? '',
             version: base?.version ?? '1.0.0',
             author: base?.author ?? '',
@@ -194,6 +197,7 @@ export interface SkinEditorProps {
     registerDraft?: RegisterSettingsDraft;
 }
 export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: SkinEditorProps) {
+    const { t, tp } = useI18n();
     const skinsQuery = useSkins();
     const installSkin = useInstallSkin();
     const idPrefix = useId();
@@ -230,7 +234,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
 
     /** The form as it was last saved or loaded — what `dirty` compares against. */
     const [savedDraft, setSavedDraft] = useState<Draft | null>(null);
-    const [draft, setDraft] = useState<Draft>(() => draftFor(null, []));
+    const [draft, setDraft] = useState<Draft>(() => draftFor(null, [], t('skinEditor.defaultName')));
     const [error, setError] = useState<string | null>(null);
     /** Once someone types an id, the name stops rewriting it. */
     const idEdited = useRef(false);
@@ -275,7 +279,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                 return;
             }
             loadedFrom.current = base.id;
-            load(draftFor(base, taken));
+            load(draftFor(base, taken, t('skinEditor.defaultName')));
             return;
         }
 
@@ -294,7 +298,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         savedDraftRef.current = next;
         setDraft(next);
         setSavedDraft(next);
-    }, [open, skin, base, taken, load]);
+    }, [open, skin, base, taken, load, t]);
 
     const dirty = savedDraft !== null && !sameDraft(draft, savedDraft);
 
@@ -355,7 +359,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
             // next save: without this the id would follow a renamed name and
             // the next Save would write a second copy under a new id.
             setSaved(stored);
-            load(draftFor(stored, taken));
+            load(draftFor(stored, taken, t('skinEditor.defaultName')));
             onSaved?.(stored.id);
             return true;
         } catch (cause) {
@@ -367,7 +371,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
     useSettingsDraftHandle(registerDraft, {
         isDirty: () => dirty,
         save,
-        discard: () => load(draftFor(base, taken)),
+        discard: () => load(draftFor(base, taken, t('skinEditor.defaultName'))),
     });
 
     const exportSkin = () => {
@@ -385,7 +389,11 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
         <Modal
             open={open}
             onClose={onClose}
-            title={skin || saved ? `Edit skin — ${draft.meta.name || draft.meta.id}` : 'New skin'}
+            title={
+                skin || saved
+                    ? t('skinEditor.titleEdit', { name: draft.meta.name || draft.meta.id })
+                    : t('skinEditor.titleNew')
+            }
             widthClassName="max-w-5xl"
             bodyClassName="flex flex-col overflow-hidden"
         >
@@ -394,7 +402,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                     <section className="grid gap-3 sm:grid-cols-2">
                         <div>
                             <label className="label-text" htmlFor={`${idPrefix}-name`}>
-                                Name
+                                {t('skinEditor.name')}
                             </label>
                             <input
                                 id={`${idPrefix}-name`}
@@ -405,7 +413,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         </div>
                         <div>
                             <label className="label-text" htmlFor={`${idPrefix}-id`}>
-                                Id
+                                {t('skinEditor.id')}
                             </label>
                             <input
                                 id={`${idPrefix}-id`}
@@ -419,26 +427,24 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                                 }}
                             />
                             <p className="field-hint">
-                                {skin
-                                    ? 'A skin keeps the id it was installed under.'
-                                    : 'The file name it is stored under. Follows the name until you type one.'}
+                                {t(skin ? 'skinEditor.idHintInstalled' : 'skinEditor.idHintNew')}
                             </p>
                         </div>
                         <div>
                             <label className="label-text" htmlFor={`${idPrefix}-description`}>
-                                Description
+                                {t('skinEditor.description')}
                             </label>
                             <input
                                 id={`${idPrefix}-description`}
                                 className="input-shell"
                                 value={draft.meta.description}
-                                placeholder="One sentence, shown in the list"
+                                placeholder={t('skinEditor.descriptionPlaceholder')}
                                 onChange={(event) => update({ description: event.target.value })}
                             />
                         </div>
                         <div>
                             <label className="label-text" htmlFor={`${idPrefix}-version`}>
-                                Version
+                                {t('skinEditor.version')}
                             </label>
                             <input
                                 id={`${idPrefix}-version`}
@@ -449,18 +455,18 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         </div>
                         <div>
                             <Select<SkinScope>
-                                label="Applies to"
+                                label={t('skinEditor.appliesTo')}
                                 value={draft.meta.scope}
                                 options={[
                                     {
                                         value: 'app',
-                                        label: 'The whole window',
-                                        description: 'Every view wears it, Settings included.',
+                                        label: t('skinEditor.scopeApp'),
+                                        description: t('skinEditor.scopeAppHint'),
                                     },
                                     {
                                         value: 'surface',
-                                        label: 'Content the app scopes',
-                                        description: 'Shown in a preview box, and wherever a view asks for it.',
+                                        label: t('skinEditor.scopeSurface'),
+                                        description: t('skinEditor.scopeSurfaceHint'),
                                     },
                                 ]}
                                 onChange={(next) => update({ scope: next })}
@@ -468,14 +474,14 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         </div>
                         <div>
                             <Select<'dark' | 'light'>
-                                label="Colour scheme"
+                                label={t('skinEditor.colourScheme')}
                                 value={draft.meta.colorScheme}
                                 options={[
-                                    { value: 'dark', label: 'Dark' },
+                                    { value: 'dark', label: t('skinEditor.schemeDark') },
                                     {
                                         value: 'light',
-                                        label: 'Light',
-                                        description: 'Recorded for later; nothing reads it yet.',
+                                        label: t('skinEditor.schemeLight'),
+                                        description: t('skinEditor.schemeLightHint'),
                                     },
                                 ]}
                                 onChange={(next) => update({ colorScheme: next })}
@@ -485,11 +491,9 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
 
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-parchment">Tokens</h3>
+                            <h3 className="text-sm font-medium text-parchment">{t('skinEditor.tokens')}</h3>
                             <span className="text-footnote text-muted">
-                                {tokenCount === 0
-                                    ? 'Nothing set — this skin changes nothing yet'
-                                    : `${tokenCount} ${tokenCount === 1 ? 'value' : 'values'} set`}
+                                {tokenCount === 0 ? t('skinEditor.nothingSet') : tp('skinTokens', tokenCount)}
                             </span>
                         </div>
                         {SKIN_FIELD_GROUPS.map((group) => (
@@ -505,47 +509,44 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                 </div>
 
                 <aside className="min-h-0 space-y-3 overflow-y-auto border-t border-line-soft p-5 lg:border-t-0 lg:border-l">
-                    <h3 className="text-sm font-medium text-parchment">Preview</h3>
+                    <h3 className="text-sm font-medium text-parchment">{t('skinEditor.preview')}</h3>
                     <SkinSurface skin={preview} className="rounded-xl border border-line bg-surface p-4">
                         <p className="font-display text-lg text-parchment">{preview.name}</p>
-                        <p className="mt-1 text-sm text-parchment-dim">
-                            Body text sits on the skin&rsquo;s surface, in its own type scale.
-                        </p>
-                        <p className="mt-1 text-footnote text-muted">A quiet line, for a hint or a timestamp.</p>
-                        <p className="mt-1 text-caption text-muted">A caption, the smallest thing the app prints.</p>
+                        <p className="mt-1 text-sm text-parchment-dim">{t('skinEditor.sampleBody')}</p>
+                        <p className="mt-1 text-footnote text-muted">{t('skinEditor.sampleQuiet')}</p>
+                        <p className="mt-1 text-caption text-muted">{t('skinEditor.sampleCaption')}</p>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-sm font-semibold text-ink">
-                                A primary action
+                                {t('skinEditor.samplePrimary')}
                             </span>
                             <span className="rounded-lg border border-line px-3 py-1.5 text-sm text-parchment-dim">
-                                A secondary one
+                                {t('skinEditor.sampleSecondary')}
                             </span>
                         </div>
                         <div className="mt-3 rounded-lg border border-line bg-surface-2 p-2">
                             <p className="text-sm text-parchment-dim">
-                                A raised panel, with <em className="text-parchment">emphasis</em> in it.
+                                {t('skinEditor.sampleRaisedBefore')}
+                                <em className="text-parchment">{t('skinEditor.sampleRaisedEmphasis')}</em>
+                                {t('skinEditor.sampleRaisedAfter')}
                             </p>
                         </div>
                     </SkinSurface>
-                    <p className="text-footnote leading-relaxed text-muted">
-                        This box wears the draft and nothing outside it changes. A token left unset inherits the
-                        built-in theme, which is why an empty skin looks exactly like the app does now.
-                    </p>
+                    <p className="text-footnote leading-relaxed text-muted">{t('skinEditor.previewHint')}</p>
 
                     <div>
-                        <h3 className="mb-1.5 text-sm font-medium text-parchment">Contrast</h3>
+                        <h3 className="mb-1.5 text-sm font-medium text-parchment">{t('skinEditor.contrast')}</h3>
                         {contrast.findings.length === 0 ? (
                             <p className="flex items-center gap-1.5 text-sm text-sage">
                                 <Check size={14} aria-hidden="true" />
-                                Every measured pair reaches {SKIN_CONTRAST_FLOOR}:1.
+                                {t('skinEditor.contrastPass', { floor: SKIN_CONTRAST_FLOOR })}
                             </p>
                         ) : (
                             <div>
                                 <p className="flex items-center gap-1.5 text-sm text-amber">
                                     <AlertTriangle size={14} aria-hidden="true" />
-                                    {contrast.findings.length === 1
-                                        ? `One pair falls under ${SKIN_CONTRAST_FLOOR}:1`
-                                        : `${contrast.findings.length} pairs fall under ${SKIN_CONTRAST_FLOOR}:1`}
+                                    {tp('skinContrastFailing', contrast.findings.length, {
+                                        floor: SKIN_CONTRAST_FLOOR,
+                                    })}
                                 </p>
                                 <ul className="mt-1 space-y-0.5 text-footnote text-muted">
                                     {contrast.findings.map((finding) => (
@@ -558,15 +559,12 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         )}
                         {contrast.unreadable.length > 0 ? (
                             <p className="mt-1.5 text-footnote leading-relaxed text-muted">
-                                {contrast.unreadable.length === 1
-                                    ? 'One pair uses a colour syntax the checker cannot read'
-                                    : `${contrast.unreadable.length} pairs use a colour syntax the checker cannot read`}
-                                , so they were not measured.
+                                {tp('skinUnreadablePairs', contrast.unreadable.length)},{' '}
+                                {t('skinEditor.unreadableSuffix')}
                             </p>
                         ) : null}
                         <p className="mt-1.5 text-footnote leading-relaxed text-muted">
-                            A warning does not stop a save. It is here so a skin that is hard to read is a choice rather
-                            than a surprise.
+                            {t('skinEditor.contrastWarning')}
                         </p>
                     </div>
 
@@ -583,7 +581,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
 
             <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line-soft px-5 py-3">
                 <span className={cn('text-footnote', dirty ? 'text-amber' : 'text-muted')}>
-                    {dirty ? 'Unsaved changes.' : 'Saved.'}
+                    {t(dirty ? 'shared.unsaved' : 'shared.saved')}
                 </span>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                     <button
@@ -591,13 +589,13 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         className="btn-ghost"
                         onClick={exportSkin}
                         disabled={!base || installSkin.isPending}
-                        title={base ? 'Download this skin as a .catcup' : 'Save the skin first'}
+                        title={t(base ? 'skinEditor.exportHint' : 'skinEditor.saveFirst')}
                     >
                         <Download size={15} />
-                        Export .catcup
+                        {t('skinEditor.exportSkin')}
                     </button>
                     <button type="button" className="btn-ghost" onClick={onClose}>
-                        Close
+                        {t('skinEditor.close')}
                     </button>
                     <button
                         type="button"
@@ -606,7 +604,7 @@ export function SkinEditor({ open, onClose, skin, onSaved, registerDraft }: Skin
                         disabled={installSkin.isPending || !built.ok}
                     >
                         {installSkin.isPending ? <Spinner size={15} /> : <Save size={15} />}
-                        Save skin
+                        {t('skinEditor.save')}
                     </button>
                 </div>
             </footer>

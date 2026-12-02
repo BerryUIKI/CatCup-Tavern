@@ -1,6 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-
+import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
 import { pushFocusLayer } from '../lib/focus';
 
@@ -60,6 +60,7 @@ export function Combobox({
     className,
     autoFocus = false,
 }: ComboboxProps) {
+    const { t } = useI18n();
     const generatedId = useId();
     const inputId = id ?? `${generatedId}-combobox`;
     const listId = `${inputId}-list`;
@@ -281,13 +282,13 @@ export function Combobox({
                           ref={listRef}
                           id={listId}
                           role="listbox"
-                          aria-label="Suggested model ids"
+                          aria-label={t('shared.suggestedModelIds')}
                           style={{ top: position.top, left: position.left, minWidth: position.width }}
                           className="animate-fade-up fixed z-[60] max-h-64 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-float"
                       >
                           {matches.length === 0 ? (
                               <p id={hintId} className="px-2.5 py-2 text-xs leading-relaxed text-muted">
-                                  {emptyHint ?? 'No match. Press Enter or Add to use this id as typed.'}
+                                  {emptyHint ?? t('combobox.noMatch')}
                               </p>
                           ) : (
                               matches.map((option, index) => (

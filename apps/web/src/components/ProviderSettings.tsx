@@ -2,8 +2,6 @@ import {
     DEFAULT_BASE_URLS,
     expectsKey,
     type ModelInfo,
-    PROTOCOL_HINTS,
-    PROTOCOL_LABELS,
     PROVIDER_PROTOCOLS,
     PROVIDER_TEMPLATES,
     type ProviderDraftTestInput,
@@ -42,12 +40,20 @@ import {
     useUpdateProvider,
     useUpdateSettings,
 } from '../hooks/data';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
+import type { Translator } from '../i18n/I18nProvider';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { cn } from '../lib/cn';
 import { useAppStore } from '../store/app';
 import { Combobox } from './Combobox';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
+
+/** The deck's own types, under a short name — this file names them often. */
+type Translations = Translator;
 
 export interface ProviderSettingsHandle {
     isDirty(): boolean;
@@ -195,9 +201,62 @@ function uniqueName(base: string, providers: ProviderPublic[]): string {
     return `${base} ${suffix}`;
 }
 
+/** The deck key naming a service template, which is also its `id`. */
+function templateLabelKey(id: string): PathNames<Messages> {
+    return `providerSettings.templateLabel.${id}` as PathNames<Messages>;
+}
+
+function templateHintKey(id: string): PathNames<Messages> {
+    return `providerSettings.templateHint.${id}` as PathNames<Messages>;
+}
+
+function protocolLabelKey(protocol: ProviderProtocol): PathNames<Messages> {
+    return `providerSettings.protocolLabel.${protocol}` as PathNames<Messages>;
+}
+
+function protocolHintKey(protocol: ProviderProtocol): PathNames<Messages> {
+    return `providerSettings.protocolHint.${protocol}`;
+}
+
 /** The name a new provider starts with: its template's, or a plain custom one. */
-function defaultName(kind: ProviderKind): string {
-    return PROVIDER_TEMPLATES.find((template) => template.id === kind)?.label ?? 'Custom provider';
+function defaultName(kind: ProviderKind, t: Translations['t']): string {
+    const template = PROVIDER_TEMPLATES.find((candidate) => candidate.id === kind);
+    return template ? t(templateLabelKey(template.id)) : t('providerSettings.customProvider');
+}
+
+/** The accessible name of a row in the provider list. */
+function providerRowLabel(
+    provider: ProviderPublic,
+    active: boolean,
+    keyMissing: boolean,
+    t: Translations['t'],
+): string {
+    const parts = [provider.name, providerSummary(provider.kind, '')];
+    if (active) {
+        parts.push(t('providerSettings.activeProvider'));
+    }
+    if (!provider.enabled) {
+        parts.push(t('providerSettings.off'));
+    }
+    if (keyMissing) {
+        parts.push(t('providerSettings.noKeySaved'));
+    }
+    return parts.join(', ');
+}
+
+/** The label of a provider in the narrow-screen select, with its state in brackets. */
+function providerOptionLabel(provider: ProviderPublic, activeId: string | null, t: Translations['t']): string {
+    const state: string[] = [];
+    if (provider.id === activeId) {
+        state.push(t('providerSettings.activeProvider'));
+    }
+    if (!provider.enabled) {
+        state.push(t('providerSettings.off'));
+    }
+    if (expectsKey(provider.kind) && !provider.hasKey) {
+        state.push(t('providerSettings.noKeySaved'));
+    }
+    return state.length > 0 ? `${provider.name} (${state.join(', ')})` : provider.name;
 }
 
 /**
@@ -231,6 +290,7 @@ function FormSection({ title, description, children }: { title: string; descript
 
 export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps) {
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t, tp } = useI18n();
     const createProvider = useCreateProvider();
     const updateProvider = useUpdateProvider();
     const deleteProvider = useDeleteProvider();
@@ -417,7 +477,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
     const chooseTemplate = (template: ProviderTemplate | null) => {
         const kind: ProviderKind = template?.kind ?? 'custom';
         setForm({
-            name: uniqueName(defaultName(kind), settings.providers),
+            name: uniqueName(defaultName(kind, t), settings.providers),
             kind,
             baseUrl: template ? DEFAULT_BASE_URLS[kind] : '',
             models: [],
@@ -515,7 +575,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                     setShowKey(false);
                     flashSaved();
                 }
-                pushToast(`Added ${created.name}.`, 'success');
+                pushToast(t('providerSettings.added', { name: created.name }), 'success');
                 return true;
             }
 
@@ -534,7 +594,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                 setShowKey(false);
                 flashSaved();
             }
-            pushToast('Provider saved.', 'success');
+            pushToast(t('providerSettings.saved'), 'success');
             return true;
         } catch (caught) {
             setError(errorMessage(caught, 'Could not save the provider.'));
@@ -710,7 +770,10 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
         setError(null);
         try {
             await updateSettings.mutateAsync({ activeProviderId: selectedId });
-            pushToast(`${form.name.trim() || 'Provider'} is now active.`, 'success');
+            pushToast(
+                t('providerSettings.nowActive', { name: form.name.trim() || t('providerSettings.provider') }),
+                'success',
+            );
         } catch (caught) {
             setError(errorMessage(caught, 'Could not change the active provider.'));
         }
@@ -737,7 +800,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
             setApiKey('');
             setRemoveKey(false);
             setShowKey(false);
-            pushToast(`Added ${created.name}. Add its API key if it needs one.`, 'success');
+            pushToast(t('providerSettings.addedNeedsKey', { name: created.name }), 'success');
         } catch (caught) {
             setError(errorMessage(caught, 'Could not duplicate the provider.'));
         }
@@ -786,7 +849,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                 selectionRef.current = { mode: 'new', selectedId: null };
                 testRequestRef.current += 1;
             }
-            pushToast('Provider deleted.', 'success');
+            pushToast(t('providerSettings.deleted'), 'success');
         } catch (caught) {
             setError(errorMessage(caught, 'Could not delete the provider.'));
             setDeleteOpen(false);
@@ -817,10 +880,10 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
     const switchId = `${idPrefix}-provider-enabled`;
     const headerCount = form ? form.headers.filter((row) => row.name.trim()).length : 0;
     const useDisabledReason = dirty
-        ? 'Save your changes before switching the active provider.'
+        ? t('providerSettings.useDisabledDirty')
         : !form?.enabled
-          ? 'Enable this provider before using it.'
-          : 'Make this the provider new messages use.';
+          ? t('providerSettings.useDisabledOff')
+          : t('providerSettings.useDisabledReady');
 
     const createBusy = createProvider.isPending;
     const updateBusy = updateProvider.isPending;
@@ -834,14 +897,14 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                     +
                 </span>
                 <div className="min-w-0 flex-1">
-                    <h4 className="truncate text-sm font-medium text-parchment">Add provider</h4>
-                    <p className="truncate text-footnote text-muted">
-                        Start from nothing, or from a service that fills in its endpoint.
-                    </p>
+                    <h4 className="truncate text-sm font-medium text-parchment">{t('providerSettings.addProvider')}</h4>
+                    <p className="truncate text-footnote text-muted">{t('providerSettings.addProviderHint')}</p>
                 </div>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5">
-                <p className="mb-2 text-caption uppercase tracking-[0.14em] text-muted">Start from scratch</p>
+                <p className="mb-2 text-caption uppercase tracking-[0.14em] text-muted">
+                    {t('providerSettings.startFromScratch')}
+                </p>
                 <button
                     type="button"
                     onClick={() => chooseTemplate(null)}
@@ -851,10 +914,11 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                         <Plus size={16} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-parchment">Custom provider</span>
+                        <span className="block text-sm font-medium text-parchment">
+                            {t('providerSettings.customProvider')}
+                        </span>
                         <span className="mt-1 block text-xs leading-relaxed text-muted">
-                            Choose its protocol, enter the request URL and API key yourself. A private gateway, a
-                            self-hosted server, or a reseller.
+                            {t('providerSettings.customProviderHint')}
                         </span>
                         <span className="mt-2 block truncate font-mono text-footnote text-parchment-dim">
                             https://your-endpoint.example/v1
@@ -862,7 +926,9 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                     </span>
                 </button>
 
-                <p className="mb-2 mt-5 text-caption uppercase tracking-[0.14em] text-muted">Or start from a service</p>
+                <p className="mb-2 mt-5 text-caption uppercase tracking-[0.14em] text-muted">
+                    {t('providerSettings.orStartFromService')}
+                </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                     {PROVIDER_TEMPLATES.map((template) => (
                         <button
@@ -875,9 +941,13 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                 <span className="flex size-8 items-center justify-center rounded-lg border border-line bg-ink-soft/70 text-caption font-semibold tracking-wide text-parchment-dim">
                                     {template.initials}
                                 </span>
-                                <span className="text-sm font-medium text-parchment">{template.label}</span>
+                                <span className="text-sm font-medium text-parchment">
+                                    {t(templateLabelKey(template.id))}
+                                </span>
                             </span>
-                            <span className="mt-2 block text-xs leading-relaxed text-muted">{template.hint}</span>
+                            <span className="mt-2 block text-xs leading-relaxed text-muted">
+                                {t(templateHintKey(template.id))}
+                            </span>
                             <span className="mt-2 block truncate font-mono text-footnote text-parchment-dim">
                                 {DEFAULT_BASE_URLS[template.kind]}
                             </span>
@@ -887,7 +957,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                 <div className="mt-5 flex justify-end">
                     {settings.providers.length > 0 ? (
                         <button type="button" className="btn-ghost" onClick={cancelCreate}>
-                            Cancel
+                            {t('common.cancel')}
                         </button>
                     ) : null}
                 </div>
@@ -899,7 +969,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
         <div className="flex h-full min-h-0 flex-col">
             {!anyEnabled ? (
                 <div className="shrink-0 border-b border-amber/30 bg-amber/10 px-4 py-2 text-xs leading-relaxed text-parchment-dim">
-                    No provider is enabled. Chats will not generate until one is enabled and saved.
+                    {t('providerSettings.noneEnabled')}
                 </div>
             ) : null}
 
@@ -908,7 +978,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                     <div className="min-h-0 flex-1 overflow-y-auto p-2">
                         {settings.providers.length === 0 ? (
                             <p className="px-2 py-6 text-center text-xs leading-relaxed text-muted">
-                                No providers yet.
+                                {t('providerSettings.noProviders')}
                             </p>
                         ) : (
                             <ul className="space-y-1">
@@ -922,11 +992,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 type="button"
                                                 onClick={() => requestSelect(provider.id)}
                                                 aria-current={selected ? 'true' : undefined}
-                                                aria-label={`${provider.name}, ${providerSummary(provider.kind, '')}${
-                                                    active ? ', active' : ''
-                                                }${!provider.enabled ? ', disabled' : ''}${
-                                                    keyMissing ? ', no API key saved' : ''
-                                                }`}
+                                                aria-label={providerRowLabel(provider, active, keyMissing, t)}
                                                 className={cn(
                                                     'relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink',
                                                     selected
@@ -965,18 +1031,18 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                         <KeyRound
                                                             size={12}
                                                             className="text-amber/80"
-                                                            aria-label="No API key saved"
+                                                            aria-label={t('providerSettings.noKeySaved')}
                                                         />
                                                     ) : provider.hasKey ? (
                                                         <KeyRound
                                                             size={12}
                                                             className="text-sage/80"
-                                                            aria-label="API key stored"
+                                                            aria-label={t('providerSettings.keyStoredBadge')}
                                                         />
                                                     ) : null}
                                                     {!provider.enabled ? (
                                                         <span className="rounded-full border border-line px-1.5 py-0.5 text-footnote text-muted">
-                                                            Off
+                                                            {t('providerSettings.off')}
                                                         </span>
                                                     ) : null}
                                                 </span>
@@ -993,10 +1059,10 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                             className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-sm text-muted transition hover:border-amber/50 hover:text-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-40"
                             onClick={requestCreate}
                             disabled={mode === 'new'}
-                            title={mode === 'new' ? 'Finish or cancel the new provider first' : undefined}
+                            title={mode === 'new' ? t('providerSettings.finishNewFirst') : undefined}
                         >
                             <Plus size={15} />
-                            Add provider
+                            {t('providerSettings.addProvider')}
                         </button>
                     </div>
                 </div>
@@ -1006,18 +1072,21 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                         <div className="flex items-end gap-2">
                             <Select
                                 id={`${idPrefix}-provider-select`}
-                                label="Provider"
+                                label={t('providerSettings.provider')}
                                 className="min-w-0 flex-1"
                                 value={mode === 'new' ? NEW_PROVIDER_OPTION : (selectedId ?? '')}
                                 options={[
-                                    ...(mode === 'new' ? [{ value: NEW_PROVIDER_OPTION, label: 'New provider…' }] : []),
+                                    ...(mode === 'new'
+                                        ? [
+                                              {
+                                                  value: NEW_PROVIDER_OPTION,
+                                                  label: t('providerSettings.newProviderOption'),
+                                              },
+                                          ]
+                                        : []),
                                     ...settings.providers.map((provider) => ({
                                         value: provider.id,
-                                        label: `${provider.name}${
-                                            provider.id === settings.activeProviderId ? ' (active)' : ''
-                                        }${!provider.enabled ? ' (disabled)' : ''}${
-                                            expectsKey(provider.kind) && !provider.hasKey ? ' (no key)' : ''
-                                        }`,
+                                        label: providerOptionLabel(provider, settings.activeProviderId, t),
                                         description: providerSummary(provider.kind, provider.defaultModel),
                                     })),
                                 ]}
@@ -1032,11 +1101,13 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                 className="btn-ghost mb-0.5 shrink-0"
                                 onClick={requestCreate}
                                 disabled={mode === 'new'}
-                                aria-label="Add provider"
-                                title={mode === 'new' ? 'Finish or cancel the new provider first' : 'Add provider'}
+                                aria-label={t('providerSettings.addProvider')}
+                                title={t(
+                                    mode === 'new' ? 'providerSettings.finishNewFirst' : 'providerSettings.addProvider',
+                                )}
                             >
                                 <Plus size={15} />
-                                Add
+                                {t('providerSettings.add')}
                             </button>
                         </div>
                     </div>
@@ -1045,7 +1116,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                         renderPicker()
                     ) : !form ? (
                         <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted">
-                            No provider selected.
+                            {t('providerSettings.noProviderSelected')}
                         </div>
                     ) : (
                         <form
@@ -1063,30 +1134,30 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <h4 className="truncate text-sm font-medium text-parchment">
-                                        {form.name.trim() || 'New provider'}
+                                        {form.name.trim() || t('providerSettings.newProvider')}
                                     </h4>
                                     <p className="truncate text-footnote text-muted">
                                         {providerSummary(form.kind, form.defaultModel)}
                                         {form.models.length > 1 ? ` (+${form.models.length - 1})` : ''}
-                                        {!form.enabled ? ' · Disabled' : ''}
-                                        {isActive ? ' · Active' : ''}
+                                        {!form.enabled ? t('providerSettings.disabledSuffix') : ''}
+                                        {isActive ? t('providerSettings.activeSuffix') : ''}
                                     </p>
                                 </div>
                                 {mode === 'existing' ? (
                                     isActive ? (
                                         <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber/10 px-2 py-1 text-footnote text-amber">
                                             <Check size={12} />
-                                            Active provider
+                                            {t('providerSettings.activeProvider')}
                                         </span>
                                     ) : (
                                         <div className="flex flex-wrap items-center gap-2">
                                             {!form.enabled ? (
                                                 <span className="text-footnote text-muted">
-                                                    Enable this provider to use it.
+                                                    {t('providerSettings.enableToUse')}
                                                 </span>
                                             ) : dirty ? (
                                                 <span className="text-footnote text-amber">
-                                                    Save changes to activate.
+                                                    {t('providerSettings.saveToActivate')}
                                                 </span>
                                             ) : null}
                                             <button
@@ -1097,7 +1168,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 title={useDisabledReason}
                                             >
                                                 <Check size={15} />
-                                                Use provider
+                                                {t('providerSettings.useProvider')}
                                             </button>
                                         </div>
                                     )
@@ -1107,13 +1178,13 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5">
                                 <div className="space-y-6">
                                     <FormSection
-                                        title="Connection"
-                                        description="Where CatCup sends chat requests and which model it asks for."
+                                        title={t('providerSettings.sectionConnection')}
+                                        description={t('providerSettings.sectionConnectionHint')}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <div>
                                                 <label className="label-text" htmlFor={`${idPrefix}-provider-name`}>
-                                                    Name
+                                                    {t('providerSettings.name')}
                                                 </label>
                                                 <input
                                                     id={`${idPrefix}-provider-name`}
@@ -1127,12 +1198,12 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                             <div>
                                                 <Select<ProviderProtocol>
                                                     id={`${idPrefix}-provider-protocol`}
-                                                    label="Request protocol"
+                                                    label={t('providerSettings.protocol')}
                                                     value={protocolFor(form.kind)}
                                                     options={PROVIDER_PROTOCOLS.map((protocol) => ({
                                                         value: protocol,
-                                                        label: PROTOCOL_LABELS[protocol],
-                                                        description: PROTOCOL_HINTS[protocol],
+                                                        label: t(protocolLabelKey(protocol)),
+                                                        description: t(protocolHintKey(protocol)),
                                                     }))}
                                                     onChange={changeProtocol}
                                                 />
@@ -1141,7 +1212,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
 
                                         <div className="mt-4">
                                             <label className="label-text" htmlFor={`${idPrefix}-provider-base-url`}>
-                                                Base URL
+                                                {t('providerSettings.baseUrl')}
                                             </label>
                                             <input
                                                 id={`${idPrefix}-provider-base-url`}
@@ -1158,8 +1229,10 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                             <div className="mt-1 flex flex-wrap items-center gap-2">
                                                 <p className="field-hint mt-0">
                                                     {DEFAULT_BASE_URLS[form.kind]
-                                                        ? `Default: ${DEFAULT_BASE_URLS[form.kind]}`
-                                                        : 'Required for a custom endpoint.'}
+                                                        ? t('providerSettings.defaultUrl', {
+                                                              url: DEFAULT_BASE_URLS[form.kind],
+                                                          })
+                                                        : t('providerSettings.customUrlRequired')}
                                                 </p>
                                                 {DEFAULT_BASE_URLS[form.kind] &&
                                                 form.baseUrl !== DEFAULT_BASE_URLS[form.kind] ? (
@@ -1173,7 +1246,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                             )
                                                         }
                                                     >
-                                                        Use default
+                                                        {t('providerSettings.useDefault')}
                                                     </button>
                                                 ) : null}
                                             </div>
@@ -1185,24 +1258,22 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     className="label-text mb-0"
                                                     htmlFor={`${idPrefix}-provider-new-model`}
                                                 >
-                                                    Models
+                                                    {t('providerSettings.models')}
                                                 </label>
                                                 <button
                                                     type="button"
                                                     className="btn-ghost shrink-0"
                                                     onClick={() => void runTest(true)}
                                                     disabled={testBusy || !form}
-                                                    title="Ask the provider for its model list; this also tests the connection"
+                                                    title={t('providerSettings.fetchModelsHint')}
                                                 >
                                                     {testBusy ? <Spinner size={15} /> : <RefreshCw size={15} />}
-                                                    Fetch models
+                                                    {t('providerSettings.fetchModels')}
                                                 </button>
                                             </div>
 
                                             {form.models.length === 0 ? (
-                                                <p className="field-hint">
-                                                    No models yet. Fetch them from the endpoint, or add one below.
-                                                </p>
+                                                <p className="field-hint">{t('providerSettings.noModels')}</p>
                                             ) : (
                                                 <ul className="mt-2 space-y-1.5">
                                                     {form.models.map((model) => {
@@ -1222,14 +1293,18 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                                     )}
                                                                     onClick={() => patchForm({ defaultModel: model })}
                                                                     aria-pressed={isDefault}
-                                                                    title={
+                                                                    title={t(
                                                                         isDefault
-                                                                            ? 'The default model for chats with no character choice'
-                                                                            : 'Make this the default model'
-                                                                    }
+                                                                            ? 'providerSettings.defaultModelHint'
+                                                                            : 'providerSettings.makeDefaultModel',
+                                                                    )}
                                                                 >
                                                                     {isDefault ? <Star size={10} /> : null}
-                                                                    {isDefault ? 'Default' : 'Set default'}
+                                                                    {t(
+                                                                        isDefault
+                                                                            ? 'providerSettings.defaultModel'
+                                                                            : 'providerSettings.setDefault',
+                                                                    )}
                                                                 </button>
                                                                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-parchment-dim">
                                                                     {model}
@@ -1248,7 +1323,9 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                                                     : form.defaultModel,
                                                                         })
                                                                     }
-                                                                    aria-label={`Remove ${model}`}
+                                                                    aria-label={t('providerSettings.removeModel', {
+                                                                        model,
+                                                                    })}
                                                                 >
                                                                     <X size={13} />
                                                                 </button>
@@ -1279,8 +1356,8 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                             label: model.name,
                                                         }))}
                                                         maxLength={200}
-                                                        placeholder="Add a model id, e.g. gpt-5"
-                                                        emptyHint="No suggestion matches. Press Enter or Add to use this id as typed."
+                                                        placeholder={t('providerSettings.modelPlaceholder')}
+                                                        emptyHint={t('providerSettings.modelEmptyHint')}
                                                     />
                                                 </div>
                                                 <button
@@ -1290,40 +1367,39 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     onClick={addModel}
                                                 >
                                                     <Plus size={15} />
-                                                    Add
+                                                    {t('providerSettings.add')}
                                                 </button>
                                             </div>
                                             <p className="field-hint">
-                                                A character may ask for any listed model; one it asks for that is not
-                                                listed falls back to the default.
+                                                {t('providerSettings.modelsHint')}
                                                 {currentModels.length > 0
-                                                    ? ` ${currentModels.length} suggestion(s) loaded.`
+                                                    ? ` ${tp('providerSuggestions', currentModels.length)}.`
                                                     : ''}
                                             </p>
                                         </div>
                                     </FormSection>
 
                                     <FormSection
-                                        title="Authentication"
-                                        description="The key is write-only: the browser only learns whether one is stored."
+                                        title={t('providerSettings.sectionAuthentication')}
+                                        description={t('providerSettings.sectionAuthenticationHint')}
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <label className="label-text mb-0" htmlFor={keyId}>
-                                                API key
+                                                {t('providerSettings.apiKey')}
                                             </label>
                                             <div className="flex items-center gap-2">
                                                 {willRemoveKey ? (
                                                     <span className="rounded-full border border-amber/40 bg-amber/10 px-2 py-0.5 text-caption text-amber">
-                                                        Removal pending
+                                                        {t('providerSettings.removalPending')}
                                                     </span>
                                                 ) : typedKey ? (
                                                     <span className="rounded-full border border-sage/40 bg-sage/10 px-2 py-0.5 text-caption text-sage">
-                                                        New key
+                                                        {t('providerSettings.newKey')}
                                                     </span>
                                                 ) : storedKey ? (
                                                     <span className="inline-flex items-center gap-1 rounded-full border border-sage/40 bg-sage/10 px-2 py-0.5 text-caption text-sage">
                                                         <KeyRound size={10} />
-                                                        Key stored
+                                                        {t('providerSettings.keyStored')}
                                                     </span>
                                                 ) : null}
                                             </div>
@@ -1336,11 +1412,11 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 value={apiKey}
                                                 autoComplete="off"
                                                 spellCheck={false}
-                                                placeholder={
+                                                placeholder={t(
                                                     storedKey
-                                                        ? 'Saved — enter a new key to replace it'
-                                                        : 'API key (if required)'
-                                                }
+                                                        ? 'providerSettings.keyReplacePlaceholder'
+                                                        : 'providerSettings.keyPlaceholder',
+                                                )}
                                                 onChange={(event) => {
                                                     setApiKey(event.target.value);
                                                     if (event.target.value.trim()) {
@@ -1354,7 +1430,9 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 type="button"
                                                 className="icon-btn absolute right-1.5 top-1/2 size-8 -translate-y-1/2"
                                                 onClick={() => setShowKey((current) => !current)}
-                                                aria-label={showKey ? 'Hide API key' : 'Show API key'}
+                                                aria-label={t(
+                                                    showKey ? 'providerSettings.hideKey' : 'providerSettings.showKey',
+                                                )}
                                             >
                                                 {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
                                             </button>
@@ -1369,30 +1447,32 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                         setApiKey('');
                                                     }}
                                                 >
-                                                    Clear saved key
+                                                    {t('providerSettings.clearSavedKey')}
                                                 </button>
                                             ) : null}
                                             {willRemoveKey ? (
                                                 <>
                                                     <p className="m-0 text-footnote text-amber">
-                                                        The saved key will be removed when you save.
+                                                        {t('providerSettings.willRemoveKey')}
                                                     </p>
                                                     <button
                                                         type="button"
                                                         className="inline-flex min-h-8 items-center text-footnote text-muted transition hover:text-parchment"
                                                         onClick={() => setRemoveKey(false)}
                                                     >
-                                                        Undo
+                                                        {t('providerSettings.undo')}
                                                     </button>
                                                 </>
                                             ) : null}
                                         </div>
                                         <p className="field-hint">
-                                            Stored in <code>data/secrets.json</code> on the server. The browser only
-                                            receives a &ldquo;has key&rdquo; flag.
+                                            <RichMessage
+                                                message={t('providerSettings.secretsHint')}
+                                                slots={{ file: <code>data/secrets.json</code> }}
+                                            />
                                         </p>
                                         {form.kind === 'ollama' ? (
-                                            <p className="field-hint">Ollama usually needs no key; leave this blank.</p>
+                                            <p className="field-hint">{t('providerSettings.ollamaNoKey')}</p>
                                         ) : null}
                                     </FormSection>
 
@@ -1403,14 +1483,14 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 className="transition group-open:rotate-180"
                                                 aria-hidden="true"
                                             />
-                                            Advanced
+                                            {t('providerSettings.advanced')}
                                             <span className="text-footnote text-muted">
-                                                {headerCount} custom header{headerCount === 1 ? '' : 's'}
+                                                {tp('customHeaders', headerCount)}
                                             </span>
                                         </summary>
                                         <div className="mt-4 space-y-2">
                                             {form.headers.length === 0 ? (
-                                                <p className="text-xs text-muted">No custom headers.</p>
+                                                <p className="text-xs text-muted">{t('providerSettings.noHeaders')}</p>
                                             ) : null}
                                             {form.headers.map((row) => (
                                                 <div
@@ -1420,8 +1500,8 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     <input
                                                         className="input-shell py-2 text-xs"
                                                         value={row.name}
-                                                        placeholder="Header name"
-                                                        aria-label="Header name"
+                                                        placeholder={t('providerSettings.headerName')}
+                                                        aria-label={t('providerSettings.headerName')}
                                                         spellCheck={false}
                                                         onChange={(event) =>
                                                             updateHeader(row.id, { name: event.target.value })
@@ -1430,8 +1510,8 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     <input
                                                         className="input-shell py-2 text-xs"
                                                         value={row.value}
-                                                        placeholder="Value"
-                                                        aria-label="Header value"
+                                                        placeholder={t('providerSettings.headerValue')}
+                                                        aria-label={t('providerSettings.headerValue')}
                                                         spellCheck={false}
                                                         onChange={(event) =>
                                                             updateHeader(row.id, { value: event.target.value })
@@ -1454,7 +1534,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                             setError(null);
                                                             clearTest();
                                                         }}
-                                                        aria-label="Remove header"
+                                                        aria-label={t('providerSettings.removeHeader')}
                                                     >
                                                         <X size={14} />
                                                     </button>
@@ -1484,18 +1564,20 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 }}
                                             >
                                                 <Plus size={14} />
-                                                Add header
+                                                {t('providerSettings.addHeader')}
                                             </button>
                                             <p className="field-hint">
-                                                Sent with every request. Some providers need headers such as{' '}
-                                                <code>HTTP-Referer</code>.
+                                                <RichMessage
+                                                    message={t('providerSettings.headersHint')}
+                                                    slots={{ header: <code>HTTP-Referer</code> }}
+                                                />
                                             </p>
                                         </div>
                                     </details>
 
                                     <FormSection
-                                        title="Provider state"
-                                        description="Disabled providers are skipped when CatCup picks a model."
+                                        title={t('providerSettings.sectionState')}
+                                        description={t('providerSettings.sectionStateHint')}
                                     >
                                         <div className="flex items-start gap-3">
                                             <button
@@ -1521,12 +1603,14 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                             </button>
                                             <div className="min-w-0">
                                                 <p id={switchId} className="text-sm font-medium text-parchment">
-                                                    Enabled
+                                                    {t('providerSettings.enabled')}
                                                 </p>
                                                 <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                                                    {isActive
-                                                        ? 'The active provider stays enabled. Choose another provider first if you want to disable it.'
-                                                        : 'Enabled providers can be selected for chats and fallback.'}
+                                                    {t(
+                                                        isActive
+                                                            ? 'providerSettings.enabledActiveHint'
+                                                            : 'providerSettings.enabledHint',
+                                                    )}
                                                 </p>
                                             </div>
                                         </div>
@@ -1534,8 +1618,8 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
 
                                     {mode === 'existing' ? (
                                         <FormSection
-                                            title="Provider actions"
-                                            description="Duplicate this configuration, or remove it and its saved key."
+                                            title={t('providerSettings.sectionActions')}
+                                            description={t('providerSettings.sectionActionsHint')}
                                         >
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <button
@@ -1545,7 +1629,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     disabled={createBusy}
                                                 >
                                                     {createBusy ? <Spinner size={15} /> : <Copy size={15} />}
-                                                    Duplicate provider
+                                                    {t('providerSettings.duplicate')}
                                                 </button>
                                                 <button
                                                     type="button"
@@ -1554,22 +1638,22 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                     disabled={
                                                         deleteProvider.isPending || settings.providers.length <= 1
                                                     }
-                                                    title={
+                                                    title={t(
                                                         settings.providers.length <= 1
-                                                            ? 'Keep at least one provider'
-                                                            : 'Delete this provider and its saved key'
-                                                    }
+                                                            ? 'providerSettings.keepOne'
+                                                            : 'providerSettings.deleteHint',
+                                                    )}
                                                 >
                                                     {deleteProvider.isPending ? (
                                                         <Spinner size={15} />
                                                     ) : (
                                                         <Trash2 size={15} />
                                                     )}
-                                                    Delete provider
+                                                    {t('providerSettings.delete')}
                                                 </button>
                                             </div>
                                             {settings.providers.length <= 1 ? (
-                                                <p className="field-hint">Keep at least one provider.</p>
+                                                <p className="field-hint">{t('providerSettings.keepOne')}</p>
                                             ) : null}
                                         </FormSection>
                                     ) : null}
@@ -1605,7 +1689,11 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                     </span>
                                     <span className="max-h-24 min-w-0 flex-1 overflow-y-auto">
                                         <span className="font-medium text-parchment">
-                                            {currentResult.ok ? 'Connection OK' : 'Connection failed'}
+                                            {t(
+                                                currentResult.ok
+                                                    ? 'providerSettings.connectionOk'
+                                                    : 'providerSettings.connectionFailed',
+                                            )}
                                         </span>
                                         {' — '}
                                         {currentResult.message}
@@ -1620,7 +1708,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                                 return next;
                                             })
                                         }
-                                        aria-label="Dismiss connection result"
+                                        aria-label={t('providerSettings.dismissResult')}
                                     >
                                         <X size={13} />
                                     </button>
@@ -1630,23 +1718,23 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                             <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line-soft px-4 py-3 md:px-5">
                                 <div className="mr-auto flex items-center gap-2 text-xs text-muted">
                                     {mode === 'new' ? (
-                                        <span>Not saved yet</span>
+                                        <span>{t('providerSettings.notSavedYet')}</span>
                                     ) : dirty ? (
                                         <>
                                             <span className="size-1.5 rounded-full bg-amber" aria-hidden="true" />
-                                            <span className="text-amber">Unsaved changes</span>
+                                            <span className="text-amber">{t('providerSettings.unsavedChanges')}</span>
                                             <button
                                                 type="button"
                                                 className="inline-flex min-h-8 items-center text-muted transition hover:text-parchment"
                                                 onClick={discard}
                                             >
-                                                Discard
+                                                {t('providerSettings.discard')}
                                             </button>
                                         </>
                                     ) : savedFlash ? (
                                         <>
                                             <Check size={13} className="text-sage" />
-                                            <span className="text-sage">Saved</span>
+                                            <span className="text-sage">{t('providerSettings.savedBadge')}</span>
                                         </>
                                     ) : null}
                                 </div>
@@ -1657,16 +1745,16 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                     disabled={testBusy || saveBusy || !form}
                                 >
                                     {testBusy ? <Spinner size={15} /> : <PlugZap size={15} />}
-                                    Test connection
+                                    {t('providerSettings.testConnection')}
                                 </button>
                                 {mode === 'new' ? (
                                     <>
                                         <button type="button" className="btn-ghost" onClick={cancelCreate}>
-                                            Cancel
+                                            {t('common.cancel')}
                                         </button>
                                         <button type="submit" className="btn-primary" disabled={createBusy}>
                                             {createBusy ? <Spinner size={15} /> : <Plus size={15} />}
-                                            Create provider
+                                            {t('providerSettings.createProvider')}
                                         </button>
                                     </>
                                 ) : (
@@ -1676,7 +1764,7 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
                                         disabled={!dirty || updateBusy || testBusy}
                                     >
                                         {updateBusy ? <Spinner size={15} /> : <Save size={15} />}
-                                        Save changes
+                                        {t('providerSettings.saveChanges')}
                                     </button>
                                 )}
                             </footer>
@@ -1687,11 +1775,11 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
 
             <ConfirmDialog
                 open={pendingNav !== null}
-                title="Save changes first?"
-                description="Your provider changes have not been saved. Save them before continuing, or discard the edits."
-                confirmLabel="Save and continue"
-                alternateLabel="Discard changes"
-                cancelLabel="Keep editing"
+                title={t('providerSettings.leaveTitle')}
+                description={t('providerSettings.leaveBody')}
+                confirmLabel={t('providerSettings.saveAndContinue')}
+                alternateLabel={t('providerSettings.discardChanges')}
+                cancelLabel={t('providerSettings.keepEditing')}
                 onConfirm={() => void saveAndApplyPending()}
                 onAlternate={discardAndApplyPending}
                 onCancel={() => setPendingNav(null)}
@@ -1701,10 +1789,12 @@ export function ProviderSettings({ settings, handleRef }: ProviderSettingsProps)
 
             <ConfirmDialog
                 open={deleteOpen}
-                title={`Delete ${selectedProvider?.name || form?.name.trim() || 'this provider'}?`}
-                description="Its configuration and saved API key are removed. Chats that use it will fail until another provider is active."
-                confirmLabel="Delete provider"
-                cancelLabel="Keep provider"
+                title={t('providerSettings.deleteTitle', {
+                    name: selectedProvider?.name || form?.name.trim() || t('providerSettings.thisProvider'),
+                })}
+                description={t('providerSettings.deleteBody')}
+                confirmLabel={t('providerSettings.delete')}
+                cancelLabel={t('providerSettings.keepProvider')}
                 tone="danger"
                 onConfirm={() => void removeProvider()}
                 onCancel={() => setDeleteOpen(false)}

@@ -2,8 +2,11 @@ import type { ImStatusView } from '@catcup/shared';
 import { MessageCircle, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
+import { RichMessage } from '../i18n/parts';
 import { api } from '../lib/api';
 import { type RegisterSettingsDraft, useSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Spinner } from './Spinner';
 
@@ -20,6 +23,8 @@ import { Spinner } from './Spinner';
  * is — which is the same contract the provider key field keeps.
  */
 export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettingsDraft }) {
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
     const settings = useSettings().data;
     const pushToast = useAppStore((state) => state.pushToast);
 
@@ -57,10 +62,10 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
             const result = await api.updateImSettings(form);
             setStatus(result.status);
             markSaved();
-            pushToast('Bot settings saved.', 'success');
+            pushToast(t('imSettings.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save the bot settings.', 'error');
+            pushErrorToast('imSettings.saveFailed', error);
             return false;
         } finally {
             setBusy(false);
@@ -81,9 +86,9 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
         try {
             const result = await api.setImToken('');
             setStatus(result.status);
-            pushToast('Bot token removed.', 'success');
+            pushToast(t('imSettings.tokenRemoved'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not remove the token.', 'error');
+            pushErrorToast('imSettings.tokenRemoveFailed', error);
         } finally {
             setBusy(false);
         }
@@ -93,28 +98,30 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
         <div className="space-y-5 p-5">
             <p className="flex items-center gap-2 text-sm text-parchment">
                 <MessageCircle className="size-4 text-muted" />
-                Talk to a character from Telegram
+                {t('imSettings.heading')}
             </p>
             <p className="text-footnote leading-relaxed text-muted">
-                The bot polls Telegram directly — no public address, no webhook, nothing exposed to the network. Only
-                the one user id below can reach it; every other message is ignored without a reply. Message text and
-                replies <strong className="text-parchment-dim">do travel through Telegram</strong> when this is on. See
-                the security page.
+                <RichMessage
+                    message={t('imSettings.intro')}
+                    slots={{
+                        throughTelegram: (
+                            <strong className="text-parchment-dim">{t('imSettings.throughTelegram')}</strong>
+                        ),
+                    }}
+                />{' '}
+                {t('imSettings.securityPage')}
             </p>
-            <p className="text-footnote leading-relaxed text-muted">
-                The owner id is also where notifications go — a private chat with the bot, which works before you have
-                ever messaged it. Leave it empty and there is nowhere to send them.
-            </p>
+            <p className="text-footnote leading-relaxed text-muted">{t('imSettings.ownerNote')}</p>
 
             <div>
                 <label className="label-text" htmlFor="im-token">
-                    Bot token
+                    {t('imSettings.token')}
                 </label>
                 <div className="flex gap-2">
                     <input
                         id="im-token"
                         className="input-shell font-mono text-xs"
-                        placeholder={status?.hasToken ? 'A token is stored — type to replace it' : '123456:ABC-DEF…'}
+                        placeholder={status?.hasToken ? t('imSettings.tokenStored') : '123456:ABC-DEF…'}
                         type="password"
                         value={token}
                         onChange={(event) => setToken(event.target.value)}
@@ -126,16 +133,16 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
                             onClick={() => void clearToken()}
                             type="button"
                         >
-                            Remove
+                            {t('imSettings.remove')}
                         </button>
                     ) : null}
                 </div>
-                <p className="field-hint">From @BotFather in Telegram. Stored on the server, never shown again.</p>
+                <p className="field-hint">{t('imSettings.tokenHint')}</p>
             </div>
 
             <div>
                 <label className="label-text" htmlFor="im-owner">
-                    Your Telegram user id
+                    {t('imSettings.ownerId')}
                 </label>
                 <input
                     id="im-owner"
@@ -144,10 +151,7 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
                     value={form.ownerId}
                     onChange={(event) => set('ownerId', event.target.value)}
                 />
-                <p className="field-hint">
-                    The only account allowed to talk to the bot. Leave it empty to allow nobody — which is not the same
-                    as allowing everyone.
-                </p>
+                <p className="field-hint">{t('imSettings.ownerIdHint')}</p>
             </div>
 
             <label className="flex items-start gap-2 text-sm text-parchment-dim">
@@ -158,10 +162,8 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
                     onChange={(event) => set('enabled', event.target.checked)}
                 />
                 <span>
-                    Receive messages
-                    <span className="mt-0.5 block text-footnote text-muted">
-                        Starts polling when saved, and again on the next start.
-                    </span>
+                    {t('imSettings.receive')}
+                    <span className="mt-0.5 block text-footnote text-muted">{t('imSettings.receiveHint')}</span>
                 </span>
             </label>
 
@@ -173,26 +175,25 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
                     onChange={(event) => set('notifyOnReply', event.target.checked)}
                 />
                 <span>
-                    Tell me when a reply finishes
-                    <span className="mt-0.5 block text-footnote text-muted">
-                        Only for a reply you were not watching. Works with receiving off above — a notification needs
-                        the token, not the poll loop.
-                    </span>
+                    {t('imSettings.notify')}
+                    <span className="mt-0.5 block text-footnote text-muted">{t('imSettings.notifyHint')}</span>
                 </span>
             </label>
 
             {status ? (
                 <div className="rounded-lg border border-line-soft bg-surface/60 px-3 py-2 text-xs">
                     <p className="text-parchment-dim">
-                        {status.running ? 'Polling now.' : 'Not polling.'}
-                        {status.bot ? ` Connected to @${status.bot.username}.` : ''}
+                        {t(status.running ? 'imSettings.polling' : 'imSettings.notPolling')}
+                        {status.bot ? t('imSettings.connected', { username: status.bot.username }) : ''}
                     </p>
                     {status.error ? <p className="mt-1 text-danger">{status.error}</p> : null}
                 </div>
             ) : null}
 
             <div className="flex items-center justify-end gap-3">
-                <p className="text-footnote text-muted">{dirty || token.length > 0 ? 'Unsaved changes.' : 'Saved.'}</p>
+                <p className="text-footnote text-muted">
+                    {t(dirty || token.length > 0 ? 'shared.unsaved' : 'shared.saved')}
+                </p>
                 <button
                     type="button"
                     className="btn-primary"
@@ -200,7 +201,7 @@ export function ImSettings({ registerDraft }: { registerDraft?: RegisterSettings
                     onClick={() => void save()}
                 >
                     {busy ? <Spinner size={15} /> : <Save size={15} />}
-                    Save
+                    {t('common.save')}
                 </button>
             </div>
         </div>

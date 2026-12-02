@@ -88,7 +88,7 @@ export function MainApp() {
     const sidebarOpen = useAppStore((state) => state.sidebarOpen);
     const setSidebarOpen = useAppStore((state) => state.setSidebarOpen);
     const pushToast = useAppStore((state) => state.pushToast);
-    const { t } = useI18n();
+    const { t, tp } = useI18n();
     const pushErrorToast = useErrorToast();
 
     const authStatus = useAuthStatus();
@@ -288,12 +288,9 @@ export function MainApp() {
         try {
             const result = await addSampleMutation.mutateAsync();
             selectCharacter(result.character.id);
-            pushToast(
-                result.created ? 'Added the sample character.' : 'The sample character is already in your library.',
-                'success',
-            );
+            pushToast(t(result.created ? 'app.sampleAdded' : 'app.sampleAlready'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not add the sample character.', 'error');
+            pushErrorToast('app.addSampleFailed', error);
         }
     };
 
@@ -314,7 +311,7 @@ export function MainApp() {
                 'success',
             );
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not change where this card lives.', 'error');
+            pushErrorToast('app.moveCardFailed', error);
         }
     };
 
@@ -322,18 +319,18 @@ export function MainApp() {
     const handleSwitchProvider = async (id: string) => {
         const provider = settings?.providers.find((item) => item.id === id);
         if (!provider) {
-            pushToast('That provider no longer exists.', 'error');
+            pushToast(t('app.providerGone'), 'error');
             return;
         }
         if (!provider.enabled) {
-            pushToast('Enable this provider before using it.', 'error');
+            pushToast(t('app.providerDisabled'), 'error');
             return;
         }
         try {
             await updateSettingsMutation.mutateAsync({ activeProviderId: id });
-            pushToast(`${provider.name} is now active.`, 'success');
+            pushToast(t('app.providerActive', { name: provider.name }), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not switch the provider.', 'error');
+            pushErrorToast('app.switchProviderFailed', error);
         }
     };
     const logoutMutation = useLogout();
@@ -348,9 +345,9 @@ export function MainApp() {
             await activateProfile.mutateAsync(id);
             resetSelection();
             const name = profilesQuery.data?.profiles.find((profile) => profile.id === id)?.name ?? 'profile';
-            pushToast(`Switched to ${name}.`, 'success');
+            pushToast(t('app.switchedProfile', { name }), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not switch the profile.', 'error');
+            pushErrorToast('app.switchProfileFailed', error);
         }
     };
 
@@ -361,7 +358,7 @@ export function MainApp() {
         try {
             const result = await importMutation.mutateAsync({ files });
             if (result.imported.length > 0) {
-                pushToast(`Imported ${pluralize(result.imported.length, 'character')}.`, 'success');
+                pushToast(t('app.imported', { cards: tp('libraryCharacters', result.imported.length) }), 'success');
                 const first = result.imported[0];
                 if (first && !selectedCharacterId && !selectedGroupId) {
                     selectCharacter(first.id);
@@ -371,10 +368,10 @@ export function MainApp() {
                 pushToast(`${error.fileName}: ${error.message}`, 'error');
             }
             if (result.imported.length === 0 && result.errors.length === 0) {
-                pushToast('No character files were found in the selection.', 'info');
+                pushToast(t('app.noFilesFound'), 'info');
             }
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Import failed.', 'error');
+            pushErrorToast('app.importFailed', error);
         }
     };
 
@@ -427,7 +424,7 @@ export function MainApp() {
 
             const cards = Array.from(event.dataTransfer?.files ?? []).filter((file) => CARD_FILE.test(file.name));
             if (cards.length === 0) {
-                pushToast('Drop a .png, .json, .charx or .catcup character card.', 'info');
+                pushToast(t('app.dropRefused'), 'info');
                 return;
             }
             void importRef.current(cards);
@@ -443,14 +440,14 @@ export function MainApp() {
             window.removeEventListener('dragleave', onDragLeave);
             window.removeEventListener('drop', onDrop);
         };
-    }, [pushToast]);
+    }, [pushToast, t]);
 
     const handleBulkErrors = (errors: Array<{ message: string }>) => {
         if (errors.length === 0) {
             return;
         }
         pushToast(
-            `${pluralize(errors.length, 'character')} could not be updated: ${errors[0]?.message ?? 'unknown error'}`,
+            `${pluralize(errors.length, 'character')} could not be updated: ${errors[0]?.message ?? t('chatActions.unknownError')}`,
             'warning',
         );
     };
@@ -498,7 +495,8 @@ export function MainApp() {
                 onSuccess: (result) => {
                     if (result.characters.length > 0) {
                         pushToast(
-                            `${favorite ? 'Added' : 'Removed'} ${pluralize(result.characters.length, 'character')} ${favorite ? 'to' : 'from'} favorites.`,
+                            t(favorite ? 'app.bulkFavorited' : 'app.bulkUnfavorited') +
+                                ` (${tp('libraryCharacters', result.characters.length)})`,
                             'success',
                         );
                     }
@@ -516,7 +514,8 @@ export function MainApp() {
                 onSuccess: (result) => {
                     if (result.characters.length > 0) {
                         pushToast(
-                            `${mode === 'add' ? 'Added' : 'Removed'} the tag "${tag}" ${mode === 'add' ? 'to' : 'from'} ${pluralize(result.characters.length, 'character')}.`,
+                            t(mode === 'add' ? 'app.bulkTagged' : 'app.bulkUntagged', { tag }) +
+                                ` (${tp('libraryCharacters', result.characters.length)})`,
                             'success',
                         );
                     }
@@ -533,7 +532,10 @@ export function MainApp() {
             {
                 onSuccess: (result) => {
                     if (result.deleted.length > 0) {
-                        pushToast(`Deleted ${pluralize(result.deleted.length, 'character')}.`, 'success');
+                        pushToast(
+                            t('app.deleted', { cards: tp('libraryCharacters', result.deleted.length) }),
+                            'success',
+                        );
                     }
                     handleBulkErrors(result.errors);
                 },
@@ -552,9 +554,9 @@ export function MainApp() {
             );
             selectChat(chat.chatId);
             setGreetingMode(null);
-            pushToast('New chat started.', 'success');
+            pushToast(t('app.newChat'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not create a chat.', 'error');
+            pushErrorToast('app.createChatFailed', error);
         }
     };
 
@@ -562,9 +564,9 @@ export function MainApp() {
         try {
             await setGreetingMutation.mutateAsync(greetingIndex);
             setGreetingMode(null);
-            pushToast('Greeting switched.', 'success');
+            pushToast(t('app.greetingSwitched'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not switch the greeting.', 'error');
+            pushErrorToast('app.switchGreetingFailed', error);
         }
     };
 
@@ -598,9 +600,9 @@ export function MainApp() {
             if (useAppStore.getState().selectedGroupId === groupId) {
                 selectChat(chat.chatId);
             }
-            pushToast('New group chat started.', 'success');
+            pushToast(t('app.newGroupChat'), 'success');
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not create a group chat.', 'error');
+            pushErrorToast('app.createGroupChatFailed', error);
         }
     };
 
@@ -625,7 +627,7 @@ export function MainApp() {
                 selectChat(chat.chatId);
             }
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not start the first group chat.', 'error');
+            pushErrorToast('app.startGroupChatFailed', error);
         }
     };
 
@@ -637,10 +639,10 @@ export function MainApp() {
             // hidden there, so this is the stale-tab path; say what happened
             // rather than reporting a failure that leaves the app unchanged.
             if (error instanceof ApiError && error.code === 'NO_PASSWORD') {
-                pushToast('This install has no password, so there is no session to sign out of.', 'info');
+                pushToast(t('app.noPasswordSession'), 'info');
                 return;
             }
-            pushToast(error instanceof Error ? error.message : 'Sign out failed.', 'error');
+            pushErrorToast('app.signOutFailed', error);
         }
     };
 
@@ -656,7 +658,7 @@ export function MainApp() {
                     type="button"
                     className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] md:hidden"
                     onClick={() => setSidebarOpen(false)}
-                    aria-label="Close library"
+                    aria-label={t('sidebar.closeLibrary')}
                 />
             ) : null}
 
@@ -798,14 +800,12 @@ export function MainApp() {
             <Modal
                 open={greetingMode !== null}
                 onClose={() => setGreetingMode(null)}
-                title={greetingMode === 'switch' ? 'Switch greeting' : 'Start a new chat'}
+                title={t(greetingMode === 'switch' ? 'app.switchGreeting' : 'app.startNewChat')}
                 widthClassName="max-w-2xl"
             >
                 <div className="max-h-[70vh] space-y-2 overflow-y-auto p-5">
                     <p className="text-sm leading-relaxed text-muted">
-                        {greetingMode === 'switch'
-                            ? 'Replace the opening message. The rest of the conversation is kept.'
-                            : 'Choose the greeting this chat opens with. Alternate greetings come from the character card.'}
+                        {t(greetingMode === 'switch' ? 'app.switchGreetingBody' : 'app.chooseGreeting')}
                     </p>
                     {greetings.map((greeting) => (
                         <button
@@ -820,7 +820,9 @@ export function MainApp() {
                             disabled={createChatMutation.isPending || setGreetingMutation.isPending}
                         >
                             <div className="mb-1 text-footnote uppercase tracking-wider text-muted">
-                                {greeting.index === 0 ? 'First message' : `Alternate greeting ${greeting.index}`}
+                                {greeting.index === 0
+                                    ? t('app.firstMessage')
+                                    : t('app.alternateGreeting', { index: greeting.index })}
                             </div>
                             <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">
                                 {macroContext ? substituteMacros(greeting.text, macroContext) : greeting.text}
@@ -833,8 +835,8 @@ export function MainApp() {
             {dragging ? (
                 <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-ink/80 backdrop-blur-sm">
                     <div className="rounded-2xl border-2 border-dashed border-amber/60 px-10 py-8 text-center">
-                        <p className="font-display text-lg text-parchment">Drop a character card</p>
-                        <p className="mt-1 text-sm text-muted">PNG, JSON, CharX or CatCup package</p>
+                        <p className="font-display text-lg text-parchment">{t('app.dropCardTitle')}</p>
+                        <p className="mt-1 text-sm text-muted">{t('app.dropCardHint')}</p>
                     </div>
                 </div>
             ) : null}

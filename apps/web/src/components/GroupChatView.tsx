@@ -55,6 +55,8 @@ import { useGeneration } from '../hooks/useGeneration';
 import type { ImageChatTarget } from '../hooks/useImages';
 import { useFollowTranscript, useStopSpeechOnChatChange, useTranscriptScroll } from '../hooks/useTranscript';
 import { useTts } from '../hooks/useTts';
+import type { PathNames } from '../i18n/core';
+import type { Messages } from '../i18n/en';
 import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
@@ -94,7 +96,12 @@ interface GroupChatViewProps {
     onEditGroup: () => void;
 }
 
-const ACTIVATION_LABELS = ['Natural order', 'List order', 'Manual', 'Pooled order'];
+const ACTIVATION_LABELS: PathNames<Messages>[] = [
+    'groupChatView.activationNatural',
+    'groupChatView.activationList',
+    'groupChatView.activationManual',
+    'groupChatView.activationPooled',
+];
 
 /** SillyTavern narrator messages are `is_system: false` but carry this type. */
 function isNarrator(message: ChatMessage): boolean {
@@ -131,7 +138,7 @@ export function GroupChatView({
     onOpenSettings,
     onEditGroup,
 }: GroupChatViewProps) {
-    const { t } = useI18n();
+    const { t, tp } = useI18n();
     const pushToast = useAppStore((state) => state.pushToast);
     const chatQuery = useGroupChat(group.id, selectedChatId);
     const updateMessageMutation = useUpdateGroupMessage(group.id, selectedChatId);
@@ -304,7 +311,7 @@ export function GroupChatView({
         : lastMessage
           ? speakerOf(lastMessage)
           : (enabledMembers[0] ?? null);
-    const streamingName = streamingMember?.name ?? 'The group';
+    const streamingName = streamingMember?.name ?? t('groupChatView.theGroup');
     const streamingAvatar = streamingMember?.avatarUrl ?? null;
 
     useFollowTranscript(scrollToBottom, {
@@ -380,7 +387,7 @@ export function GroupChatView({
         const reply = generation.lastReply;
         if (reply?.extra?.stopped) {
             setAutoMode(false);
-            setAutoStopReason('Auto mode stopped when the reply was interrupted.');
+            setAutoStopReason(t('groupChatView.autoStopped'));
             return;
         }
         const delay = Math.max(0, group.auto_mode_delay ?? 5);
@@ -452,7 +459,7 @@ export function GroupChatView({
             stripAsterisks: tts.settings?.stripAsterisks,
         });
         if (!text) {
-            pushToast('This message has nothing to speak.', 'info');
+            pushToast(t('groupChatView.nothingToSpeak'), 'info');
             return;
         }
         void tts.speak(key, text, tts.voiceFor(narrator ? undefined : speakerOf(message)?.id, narrator));
@@ -516,8 +523,8 @@ export function GroupChatView({
     const handleCopy = (text: string) => {
         void navigator.clipboard
             .writeText(text)
-            .then(() => pushToast('Copied to clipboard.', 'success'))
-            .catch(() => pushToast('Could not copy the message.', 'error'));
+            .then(() => pushToast(t('groupChatView.copied'), 'success'))
+            .catch(() => pushToast(t('groupChatView.copyFailed'), 'error'));
     };
 
     const handlePersonaChange = (personaId: string | null) => {
@@ -661,7 +668,12 @@ export function GroupChatView({
             className="relative z-20 flex shrink-0 items-center gap-3 border-b border-line-soft bg-ink/60 px-3 py-3 backdrop-blur md:px-6"
             style={titleBarHeight > 0 ? { paddingTop: titleBarHeight + 12 } : undefined}
         >
-            <button type="button" className="icon-btn md:hidden" onClick={onOpenSidebar} aria-label="Open library">
+            <button
+                type="button"
+                className="icon-btn md:hidden"
+                onClick={onOpenSidebar}
+                aria-label={t('groupChatView.openLibrary')}
+            >
                 <Menu size={19} />
             </button>
 
@@ -675,16 +687,19 @@ export function GroupChatView({
                 <h2 className="truncate font-display text-lg leading-tight text-parchment">{group.name}</h2>
                 <p className="truncate text-xs text-muted">
                     {enabledMembers.length === group.memberDetails.length
-                        ? `${group.memberDetails.length} members`
-                        : `${enabledMembers.length} of ${group.memberDetails.length} members`}
+                        ? tp('groupMembersEnabled', group.memberDetails.length)
+                        : t('groupChatView.membersOf', {
+                              enabled: enabledMembers.length,
+                              total: group.memberDetails.length,
+                          })}
                     {' · '}
-                    {ACTIVATION_LABELS[group.activation_strategy] ?? 'Natural order'}
+                    {t(ACTIVATION_LABELS[group.activation_strategy] ?? 'groupChatView.activationNatural')}
                 </p>
             </div>
 
             <div className="flex min-w-0 items-center justify-end gap-1.5">
                 <Select<string>
-                    label="Select group chat"
+                    label={t('groupChatView.selectChat')}
                     hideLabel
                     size="xs"
                     className="max-w-[150px] sm:max-w-[190px]"
@@ -692,7 +707,7 @@ export function GroupChatView({
                     onChange={handleSelectChat}
                     disabled={chats.length === 0 || chatsLoading}
                     options={chats.map((chat) => ({ value: chat.id, label: chat.title }))}
-                    emptyLabel="No chats"
+                    emptyLabel={t('groupChatView.noChats')}
                     trailingSlot={
                         chatsLoading ? (
                             <Spinner size={12} className="shrink-0 text-muted" />
@@ -704,7 +719,7 @@ export function GroupChatView({
 
                 {personas.length > 1 ? (
                     <Select<string>
-                        label="Persona for this chat"
+                        label={t('groupChatView.personaForChat')}
                         hideLabel
                         size="xs"
                         className="hidden max-w-[140px] sm:block"
@@ -714,7 +729,12 @@ export function GroupChatView({
                         options={[
                             {
                                 value: '',
-                                label: `Default (${personas.find((item) => item.id === activePersonaId)?.name ?? personas[0]?.name})`,
+                                label: t('groupChatView.personaDefault', {
+                                    name:
+                                        personas.find((item) => item.id === activePersonaId)?.name ??
+                                        personas[0]?.name ??
+                                        '',
+                                }),
                             },
                             ...personas.map((item) => ({ value: item.id, label: item.name })),
                         ]}
@@ -726,8 +746,8 @@ export function GroupChatView({
                     className="icon-btn"
                     onClick={onNewChat}
                     disabled={creatingChat}
-                    title="New group chat"
-                    aria-label="New group chat"
+                    title={t('groupChatView.newChat')}
+                    aria-label={t('groupChatView.newChat')}
                 >
                     {creatingChat ? <Spinner size={16} /> : <Plus size={18} />}
                 </button>
@@ -737,11 +757,9 @@ export function GroupChatView({
                         type="button"
                         className="hidden max-w-[170px] items-center gap-1.5 rounded-lg border border-line/70 px-2.5 py-1.5 text-xs transition hover:border-amber/40 hover:text-parchment lg:flex"
                         onClick={() => onOpenSettings('providers')}
-                        title={
-                            providerReady
-                                ? `${provider.name} is ready`
-                                : `${provider.name} may need an API key. Open Settings → Providers.`
-                        }
+                        title={t(providerReady ? 'groupChatView.providerReady' : 'groupChatView.providerNeedsKey', {
+                            name: provider.name,
+                        })}
                     >
                         <span
                             className={
@@ -761,7 +779,7 @@ export function GroupChatView({
                             </span>
                         ) : null}
                         <span className="sr-only">
-                            {providerReady ? 'Active provider is ready' : 'Active provider may need a key'}
+                            {t(providerReady ? 'groupChatView.providerReadySr' : 'groupChatView.providerNeedsKeySr')}
                             {modelFallback ? ` ${modelFallback}` : ''}
                         </span>
                     </button>
@@ -808,11 +826,9 @@ export function GroupChatView({
                     {!selectedChatId ? (
                         <EmptyState
                             icon={<Users size={34} className="text-amber/80" />}
-                            title="The table is set"
+                            title={t('groupChatView.tableTitle')}
                             description={
-                                chatsLoading
-                                    ? 'Looking for your group chats…'
-                                    : 'Start a group chat and every member introduces themselves before you speak.'
+                                chatsLoading ? t('groupChatView.lookingForChats') : t('groupChatView.tableBody')
                             }
                             action={
                                 <button
@@ -822,7 +838,7 @@ export function GroupChatView({
                                     disabled={creatingChat || chatsLoading}
                                 >
                                     {creatingChat ? <Spinner size={16} /> : <MessageSquarePlus size={17} />}
-                                    Start a group chat
+                                    {t('groupChatView.startChat')}
                                 </button>
                             }
                         />
@@ -833,11 +849,15 @@ export function GroupChatView({
                     ) : chatQuery.isError ? (
                         <EmptyState
                             icon={<X size={30} className="text-danger" />}
-                            title="This group chat could not be opened"
-                            description={chatQuery.error instanceof Error ? chatQuery.error.message : 'Unknown error'}
+                            title={t('groupChatView.openFailed')}
+                            description={
+                                chatQuery.error instanceof Error
+                                    ? chatQuery.error.message
+                                    : t('groupChatView.unknownError')
+                            }
                             action={
                                 <button type="button" className="btn-ghost" onClick={() => void chatQuery.refetch()}>
-                                    Try again
+                                    {t('groupChatView.tryAgain')}
                                 </button>
                             }
                         />
@@ -846,8 +866,8 @@ export function GroupChatView({
                             {visibleMessages.length === 0 && !generation.streaming && !optimisticMessage ? (
                                 <EmptyState
                                     icon={<Users size={30} className="text-amber/70" />}
-                                    title="Nobody has spoken yet"
-                                    description="Say something, and the group will answer in turn."
+                                    title={t('groupChatView.firstWordTitle')}
+                                    description={t('groupChatView.firstWordBody')}
                                 />
                             ) : null}
 
@@ -935,10 +955,10 @@ export function GroupChatView({
                                         className="btn-ghost"
                                         onClick={handleContinue}
                                         disabled={actionsDisabled || enabledMembers.length === 0}
-                                        title="Continue the last reply"
+                                        title={t('groupChatView.continueHint')}
                                     >
                                         <Play size={15} />
-                                        Continue
+                                        {t('groupChatView.continue')}
                                     </button>
                                 </div>
                             ) : null}
@@ -957,7 +977,7 @@ export function GroupChatView({
                             type="button"
                             className="icon-btn size-7 shrink-0"
                             onClick={generation.clearError}
-                            aria-label="Dismiss error"
+                            aria-label={t('groupChatView.dismissError')}
                         >
                             <X size={14} />
                         </button>
@@ -978,9 +998,9 @@ export function GroupChatView({
                     <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-2 text-xs text-muted">
                         {group.activation_strategy === 2 ? (
                             <>
-                                <span>Reply as</span>
+                                {t('groupChatView.replyAs')}
                                 <Select<string>
-                                    label="Who replies next"
+                                    label={t('groupChatView.whoReplies')}
                                     hideLabel
                                     size="xs"
                                     value={manualSpeaker}
@@ -991,16 +1011,11 @@ export function GroupChatView({
                                         label: member.name,
                                     }))}
                                 />
-                                <span className="hidden text-muted sm:inline">
-                                    Manual group: you choose who answers.
-                                </span>
+                                <span className="hidden text-muted sm:inline">{t('groupChatView.manualHint')}</span>
                             </>
                         ) : null}
                         {canAutoMode ? (
-                            <label
-                                className="ml-auto flex items-center gap-2"
-                                title="Ask for the next member's reply a few seconds after each one finishes."
-                            >
+                            <label className="ml-auto flex items-center gap-2" title={t('groupChatView.autoModeHint')}>
                                 <input
                                     type="checkbox"
                                     className="size-3.5 accent-amber"
@@ -1008,7 +1023,7 @@ export function GroupChatView({
                                     onChange={toggleAutoMode}
                                     disabled={!selectedChatId || generation.streaming}
                                 />
-                                <span>Auto mode</span>
+                                {t('groupChatView.autoMode')}
                                 <span className="text-muted">{group.auto_mode_delay ?? 5}s</span>
                             </label>
                         ) : null}
@@ -1020,8 +1035,8 @@ export function GroupChatView({
             <Composer
                 placeholder={
                     enabledMembers.length === 0 && group.memberDetails.length > 0
-                        ? 'All members are muted or missing their cards'
-                        : `Message ${group.name}…`
+                        ? t('groupChatView.allMuted')
+                        : t('groupChatView.messageGroup', { name: group.name })
                 }
                 disabled={!selectedChatId || enabledMembers.length === 0}
                 streaming={generation.streaming}
@@ -1072,13 +1087,19 @@ export function GroupChatView({
             <ConfirmDialog
                 open={pendingDelete !== null}
                 tone="danger"
-                title={pendingDelete?.kind === 'chat' ? 'Delete this group chat?' : 'Delete this message?'}
-                description={
+                title={t(
                     pendingDelete?.kind === 'chat'
-                        ? 'The group chat file is removed from disk. The group and its other chats are kept.'
-                        : 'The message is removed from the group chat file. Messages after it move up one place.'
-                }
-                confirmLabel={pendingDelete?.kind === 'chat' ? 'Delete chat' : 'Delete message'}
+                        ? 'chatActions.deleteGroupChatTitle'
+                        : 'chatActions.deleteMessageTitle',
+                )}
+                description={t(
+                    pendingDelete?.kind === 'chat'
+                        ? 'chatActions.deleteGroupChatBody'
+                        : 'chatActions.deleteGroupMessageBody',
+                )}
+                confirmLabel={t(
+                    pendingDelete?.kind === 'chat' ? 'chatActions.deleteChat' : 'chatActions.deleteMessage',
+                )}
                 onCancel={() => setPendingDelete(null)}
                 onConfirm={() => {
                     if (pendingDelete?.kind === 'chat') {

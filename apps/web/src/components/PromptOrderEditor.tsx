@@ -3,7 +3,9 @@ import { ArrowDown, ArrowUp, Save } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { usePreset, useUpdatePreset } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { type RegisterSettingsDraft, useSettingsDraftHandle } from '../lib/settingsDraft';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { Select } from './Select';
 import { Spinner } from './Spinner';
@@ -30,6 +32,8 @@ export function PromptOrderEditor({
     const presetQuery = usePreset(presetId);
     const updatePreset = useUpdatePreset(presetId);
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
+    const pushErrorToast = useErrorToast();
 
     const [draft, setDraft] = useState<Draft | null>(null);
     const loadedRef = useRef(false);
@@ -74,13 +78,13 @@ export function PromptOrderEditor({
                 prompt_order: [{ character_id: GLOBAL_PROMPT_ORDER_ID, order: current.order }],
             });
             setBaseline(current);
-            pushToast('Prompt order saved.', 'success');
+            pushToast(t('promptOrder.saved'), 'success');
             return true;
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save the prompt order.', 'error');
+            pushErrorToast('promptOrder.saveFailed', error);
             return false;
         }
-    }, [updatePreset, pushToast]);
+    }, [updatePreset, pushToast, pushErrorToast, t]);
 
     /**
      * A moved, toggled or reordered entry is an unsaved edit.
@@ -104,7 +108,7 @@ export function PromptOrderEditor({
     }
 
     if (draft.order.length === 0) {
-        return <p className="text-sm text-muted">This preset has no prompt order. Export it and edit the JSON.</p>;
+        return <p className="text-sm text-muted">{t('promptOrder.empty')}</p>;
     }
 
     const definitionOf = (identifier: string) => draft.prompts.find((prompt) => prompt.identifier === identifier);
@@ -154,10 +158,7 @@ export function PromptOrderEditor({
 
     return (
         <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-muted">
-                Move entries with the arrows, turn them off with the checkbox, and switch a prompt between the ordered
-                list and an in-chat injection.
-            </p>
+            <p className="text-sm leading-relaxed text-muted">{t('promptOrder.intro')}</p>
 
             <ol className="space-y-2">
                 {draft.order.map((entry, index) => {
@@ -219,7 +220,7 @@ export function PromptOrderEditor({
                                     }
                                     options={[
                                         { value: '0', label: 'Relative' },
-                                        { value: '1', label: 'At depth' },
+                                        { value: '1', label: t('promptOrder.atDepth') },
                                     ]}
                                 />
                             </div>
@@ -227,7 +228,7 @@ export function PromptOrderEditor({
                             {absolute && prompt ? (
                                 <div className="mt-2 flex flex-wrap items-center gap-3 pl-8 text-xs text-muted">
                                     <label className="flex items-center gap-1">
-                                        Depth
+                                        {t('promptOrder.depth')}
                                         <input
                                             type="number"
                                             min={0}
@@ -242,7 +243,7 @@ export function PromptOrderEditor({
                                         />
                                     </label>
                                     <label className="flex items-center gap-1">
-                                        Order
+                                        {t('promptOrder.order')}
                                         <input
                                             type="number"
                                             min={0}
@@ -257,9 +258,9 @@ export function PromptOrderEditor({
                                         />
                                     </label>
                                     <span className="flex items-center gap-1">
-                                        Role
+                                        {t('promptOrder.role')}
                                         <Select<string>
-                                            label={`Role for ${entry.identifier}`}
+                                            label={t('promptOrder.roleFor', { name: entry.identifier })}
                                             hideLabel
                                             size="sm"
                                             value={prompt.role ?? 'system'}

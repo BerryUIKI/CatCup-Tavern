@@ -3,9 +3,11 @@ import { Play, RefreshCw, RotateCw, Sparkles, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAliasEstimate, useApplyAliases, useSettings } from '../hooks/data';
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
 import { streamAliases } from '../lib/sse';
+import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
 import { AliasReview, type AliasReviewRow, keptOf, rowsFromRun } from './AliasReview';
 import { Modal } from './Modal';
@@ -41,6 +43,8 @@ export function AliasGenerateDialog({
     onlyUid?: number;
     onClose: () => void;
 }) {
+    const { t, tp } = useI18n();
+    const pushErrorToast = useErrorToast();
     const [step, setStep] = useState<Step>('run');
     const [includeExisting, setIncludeExisting] = useState(true);
     const [model, setModel] = useState('');
@@ -225,16 +229,22 @@ export function AliasGenerateDialog({
     const save = async () => {
         const entries = rows.filter((row) => row.accepted).map((row) => ({ uid: row.uid, aliases: keptOf(row) }));
         if (entries.length === 0) {
-            pushToast('Nothing was kept, so nothing was written.', 'info');
+            pushToast(t('shared.nothingKept'), 'info');
             onClose();
             return;
         }
         try {
             const result = await apply.mutateAsync({ runId: run?.id ?? null, entries });
-            pushToast(`Wrote aliases for ${result.updated} ${result.updated === 1 ? 'entry' : 'entries'}.`, 'success');
+            pushToast(
+                t('aliases.wrote', {
+                    count: result.updated,
+                    entry: tp('aliasEntries', result.updated),
+                }),
+                'success',
+            );
             onClose();
         } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'The aliases could not be written', 'error');
+            pushErrorToast('aliases.writeFailed', error);
         }
     };
 
@@ -246,7 +256,7 @@ export function AliasGenerateDialog({
         <Modal
             open={open}
             onClose={onClose}
-            title={onlyUid === undefined ? 'Generate aliases' : 'Refresh this entry’s aliases'}
+            title={onlyUid === undefined ? t('aliases.generateTitle') : t('aliases.refreshTitle')}
             widthClassName="max-w-3xl"
         >
             <div className="space-y-4 p-5">
@@ -255,20 +265,18 @@ export function AliasGenerateDialog({
                         <section className="rounded-xl border border-line bg-surface/40 p-4">
                             <p className="text-sm text-parchment">{bookId}</p>
                             <p className="mt-1 text-xs text-muted">
-                                {onlyUid === undefined ? 'Every entry in this book' : 'Only the entry you opened'}
+                                {onlyUid === undefined ? t('aliases.everyEntry') : t('aliases.onlyEntry')}
                                 {estimate
-                                    ? ` · ${estimate.requests} request${estimate.requests === 1 ? '' : 's'} · about ${estimate.promptTokens.toLocaleString()} prompt tokens`
+                                    ? t('aliases.cost', {
+                                          requests: tp('importRequests', estimate.requests),
+                                          tokens: estimate.promptTokens.toLocaleString(),
+                                      })
                                     : ''}
                             </p>
-                            <p className="mt-2 text-xs leading-relaxed text-muted">
-                                One request per entry. The model sees the entry’s keywords, title and content, and
-                                proposes the other names it should answer to. Nothing is written until you review it,
-                                and the changes go in a file beside the book rather than into it.
-                            </p>
+                            <p className="mt-2 text-xs leading-relaxed text-muted">{t('aliases.explain')}</p>
                             {estimate && estimate.empty > 0 ? (
                                 <p className="mt-1 text-footnote text-muted">
-                                    {estimate.empty} empty {estimate.empty === 1 ? 'entry is' : 'entries are'} skipped,
-                                    because there is nothing for the model to read.
+                                    {tp('aliasesEmptySkipped', estimate.empty)}
                                 </p>
                             ) : null}
                         </section>
@@ -276,22 +284,19 @@ export function AliasGenerateDialog({
                         <div className="space-y-2">
                             <Select<string>
                                 id="alias-model"
-                                label="Model"
+                                label={t('shared.model')}
                                 disabled={!ready || models.length === 0}
                                 value={model}
                                 onChange={setModel}
                                 options={[
-                                    { value: '', label: 'Provider default' },
+                                    { value: '', label: t('aliases.providerDefault') },
                                     ...models.map((item) => ({ value: item, label: item })),
                                 ]}
                             />
                             {!ready || models.length === 0 ? (
-                                <p className="field-hint text-danger">
-                                    Generating aliases needs an enabled provider with at least one model. Configure one
-                                    in Settings → Providers.
-                                </p>
+                                <p className="field-hint text-danger">{t('aliases.needsProvider')}</p>
                             ) : (
-                                <p className="field-hint">The choice applies to this run only; it is not saved.</p>
+                                <p className="field-hint">{t('aliases.runOnly')}</p>
                             )}
                         </div>
 
@@ -303,10 +308,9 @@ export function AliasGenerateDialog({
                                 type="checkbox"
                             />
                             <span>
-                                Include entries that already have aliases
+                                {t('aliases.includeExisting')}
                                 <span className="mt-0.5 block text-footnote text-muted">
-                                    Off means only entries with none are asked about, which is what a second pass over a
-                                    partly finished book wants.
+                                    {t('aliases.includeExistingHint')}
                                 </span>
                             </span>
                         </label>
@@ -349,22 +353,22 @@ export function AliasGenerateDialog({
                             {runningId ? (
                                 <button className="btn-ghost" onClick={() => void stop()} type="button">
                                     <Square className="size-3.5" />
-                                    Stop
+                                    {t('aliases.stop')}
                                 </button>
                             ) : run?.status === 'running' ? (
                                 <button className="btn-primary" onClick={reattach} type="button">
                                     <RotateCw className="size-4" />
-                                    Join the run in progress
+                                    {t('aliases.joinRun')}
                                 </button>
                             ) : resumable ? (
                                 <>
                                     <button className="btn-primary" onClick={resume} type="button">
                                         <RotateCw className="size-4" />
-                                        Resume
+                                        {t('aliases.resume')}
                                     </button>
                                     <button className="btn-ghost" onClick={start} type="button">
                                         <Play className="size-3.5" />
-                                        Start over
+                                        {t('aliases.startOver')}
                                     </button>
                                 </>
                             ) : (
@@ -375,14 +379,10 @@ export function AliasGenerateDialog({
                                     type="button"
                                 >
                                     {busy ? <Spinner size={15} /> : <Sparkles className="size-4" />}
-                                    Start
+                                    {t('aliases.start')}
                                 </button>
                             )}
-                            {resumable ? (
-                                <p className="text-footnote text-muted">
-                                    Resume keeps every entry that already has an answer; only the rest is asked again.
-                                </p>
-                            ) : null}
+                            {resumable ? <p className="text-footnote text-muted">{t('aliases.resumeHint')}</p> : null}
                         </div>
                     </>
                 ) : null}
@@ -398,14 +398,12 @@ export function AliasGenerateDialog({
                                 type="button"
                             >
                                 {apply.isPending ? <Spinner size={15} /> : <RefreshCw className="size-4" />}
-                                Write kept names
+                                {t('aliases.writeKept')}
                             </button>
                             <button className="btn-ghost" onClick={() => setStep('run')} type="button">
-                                Back
+                                {t('aliases.back')}
                             </button>
-                            <p className="text-footnote text-muted">
-                                Saved beside the book; the book file is not touched.
-                            </p>
+                            <p className="text-footnote text-muted">{t('aliases.savedBeside')}</p>
                         </div>
                     </>
                 ) : null}

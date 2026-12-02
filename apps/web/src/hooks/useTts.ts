@@ -4,6 +4,7 @@
 import { splitSpeechText } from '@catcup/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useI18n } from '../i18n/I18nProvider';
 import { api } from '../lib/api';
 import { useAppStore } from '../store/app';
 import { useSettings } from './data';
@@ -53,6 +54,7 @@ export function useTts() {
     const settings = useSettings().data?.tts;
     const enabled = settings?.enabled ?? false;
     const pushToast = useAppStore((state) => state.pushToast);
+    const { t } = useI18n();
     const [speakingKey, setSpeakingKey] = useState<string | null>(null);
     const runRef = useRef(0);
     const abortRef = useRef<AbortController | null>(null);
@@ -91,7 +93,7 @@ export function useTts() {
     const speakSystem = useCallback(
         async (text: string, voiceId: string, runId: number) => {
             if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-                throw new Error('This browser does not support speech synthesis.');
+                throw new Error(t('ttsSettings.noSpeech'));
             }
             const synth = window.speechSynthesis;
             synth.cancel();
@@ -152,7 +154,7 @@ export function useTts() {
                 });
             }
         },
-        [settings?.rate, settings?.pitch],
+        [settings?.rate, settings?.pitch, t],
     );
 
     const speakRemote = useCallback(async (text: string, voiceId: string, runId: number) => {
