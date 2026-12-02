@@ -27,6 +27,18 @@ menu that answered in a Windows dialog, in English, with nothing left on screen.
 
 - **About is shorter.** The two long lists moved behind a `<details>` whose summary is **What works, and what does not** and their combined count; the page opens on the banner, the update panel and the password panel instead of several screens of bullet points.
 
+### Fixed
+
+- **A model draft that read nothing is now a failure, not an empty success.** When the provider refused or
+  mis-answered every chapter, the run finished with `status: "done"`, an empty draft and a four-word note,
+  and the review step offered **Accept selected** — which wrote an empty world info book. Such a run is now
+  `failed`, the dialog stays on the run step, and the reason is on screen; **Accept** is disabled when every
+  row is unticked.
+- **A failed request says what failed.** Undici reduces every network failure to `fetch failed` and keeps the
+  reason in `cause`, so the chapter list and the run record named nothing a person could act on. The cause is
+  now appended — `fetch failed: connect ECONNREFUSED 127.0.0.1:11434` — and each skipped chapter says whether
+  the provider refused the request or the reply could not be parsed, instead of one fixed sentence.
+
 ## 0.6.3 — 2026-12-02
 
 ### Summary

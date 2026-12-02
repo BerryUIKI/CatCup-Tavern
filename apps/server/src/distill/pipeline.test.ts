@@ -131,8 +131,9 @@ describe('analyzeChunk', () => {
                 chapter: 'Chapter 1',
                 signal: new AbortController().signal,
             });
-            expect(result?.characters[0]?.name).toBe('Mira');
-            expect(distillAnalysisSchema.safeParse(result).success).toBe(true);
+            expect(result.analysis?.characters[0]?.name).toBe('Mira');
+            expect(distillAnalysisSchema.safeParse(result.analysis).success).toBe(true);
+            expect(result.unreachable).toBe(false);
         } finally {
             await stub.close();
         }
@@ -149,7 +150,7 @@ describe('analyzeChunk', () => {
                 chapter: 'Chapter 1',
                 signal: new AbortController().signal,
             });
-            expect(result?.characters).toHaveLength(1);
+            expect(result.analysis?.characters).toHaveLength(1);
         } finally {
             await stub.close();
         }
@@ -166,10 +167,35 @@ describe('analyzeChunk', () => {
                 chapter: 'Chapter 1',
                 signal: new AbortController().signal,
             });
-            expect(result).toBeNull();
+            expect(result.analysis).toBeNull();
+            // The reply arrived and could not be read: that is a model problem,
+            // not a provider one, and the row has to say which.
+            expect(result.unreachable).toBe(false);
+            expect(result.problem).toBeTruthy();
         } finally {
             await stub.close();
         }
+    });
+
+    it('marks a request that never arrived as unreachable and says why', async () => {
+        // A port that was listening and is not any more: the failure is
+        // `fetch failed` with the real reason in `cause`. A hard-coded port is
+        // not usable — fetch refuses 1, 9 and the rest of its blocked list
+        // before it ever opens a socket.
+        const stub = await stubProvider(['unused']);
+        await stub.close();
+        const result = await analyzeChunk({
+            provider: await providerConfig(stub.baseUrl),
+            apiKey: undefined,
+            model: 'stub-model',
+            text: 'Mira lit the lamp.',
+            chapter: 'Chapter 1',
+            signal: new AbortController().signal,
+        });
+        expect(result.analysis).toBeNull();
+        expect(result.unreachable).toBe(true);
+        // Not the bare `fetch failed`: the row has to name what refused it.
+        expect(result.problem).toContain('ECONNREFUSED');
     });
 
     it('restates the instructions after the passage, so book text cannot become the last instruction', async () => {
