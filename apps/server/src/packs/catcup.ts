@@ -19,7 +19,7 @@ import {
 import type { z } from 'zod';
 import { type PackAsset, readMediaAssets } from '../storage/packMedia.js';
 import { readSkinAssets, type SkinAsset } from '../storage/skinAssets.js';
-import { type ArchiveEntry, entryText, findEntry, readArchive } from './archive.js';
+import { type ArchiveEntry, entryText, findEntry, looksGzipped, readArchive } from './archive.js';
 /**
  * One container, many formats: the `.catcup` reader.
  *
@@ -251,8 +251,20 @@ function readSkinCss(manifest: SkinManifest, entries: ArchiveEntry[]): string | 
     return result.scoped ? source : null;
 }
 
-/** Whether a buffer starts like a ZIP, so a wrong file is refused before parsing. */
+/**
+ * Whether a buffer is a package this build can open.
+ *
+ * A ZIP is the container; a gzip of one is the same package as most tools and
+ * upload paths will hand it over, and `readArchive` expands it. Both are
+ * accepted here so the "not an archive" refusal is reserved for files that are
+ * genuinely not one, rather than for a person who compressed their package.
+ */
 export function looksLikeArchive(buffer: Buffer): boolean {
+    return isZip(buffer) || looksGzipped(buffer);
+}
+
+/** Whether a buffer starts like a ZIP. */
+function isZip(buffer: Buffer): boolean {
     return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
 }
 
