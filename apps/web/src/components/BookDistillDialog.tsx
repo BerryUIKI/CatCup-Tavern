@@ -173,6 +173,14 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                         done: (event) => {
                             setRun(event.run);
                             setRunningId(null);
+                            // A run that read nothing comes back with an empty
+                            // draft and `failed`. Sending that to the review
+                            // sheet would offer Accept for nothing, so the run
+                            // stays on this step and the reason is on screen.
+                            if (event.run.status === 'failed') {
+                                pushToast(event.run.message ?? t('bookDistill.runFailed'), 'error');
+                                return;
+                            }
                             if (event.run.draft) {
                                 setDraft({ entries: event.run.draft.entries, characters: event.run.draft.characters });
                                 setWorldName(book?.name ?? event.run.bookName);
@@ -246,8 +254,24 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
         }
     };
 
+    const chunkSummary = run
+        ? t('bookDistill.chaptersProgress', {
+              done: run.chunks.filter((chunk) => chunk.state === 'done').length,
+              total: run.chunks.length,
+          })
+        : '';
+
+    /**
+     * There is nothing to accept when every row is unticked.
+     *
+     * Accepting that writes an empty world info book — a real file, in the
+     * library, with no entries — and the dialog then says it wrote nothing.
+     * The review sheet exists to choose; a choice of nothing is Back or close.
+     */
+    const nothingTicked = draft !== null && [...draft.entries, ...draft.characters].every((row) => !row.accepted);
+
     const acceptDraft = async () => {
-        if (!draft) {
+        if (!draft || nothingTicked) {
             return;
         }
         try {
@@ -270,13 +294,6 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
             pushToast(error instanceof Error ? error.message : t('bookDistill.writeFailed'), 'error');
         }
     };
-
-    const chunkSummary = run
-        ? t('bookDistill.chaptersProgress', {
-              done: run.chunks.filter((chunk) => chunk.state === 'done').length,
-              total: run.chunks.length,
-          })
-        : '';
 
     return (
         <Modal open={open} onClose={onClose} title={t('bookDistill.title')} widthClassName="max-w-4xl">
@@ -471,10 +488,13 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                             <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-line-soft p-3">
                                 <ul className="space-y-1">
                                     {run.chunks.map((chunk) => (
-                                        <li className="flex items-center gap-2 text-xs" key={chunk.index}>
+                                        <li
+                                            className="flex items-start gap-2 text-xs"
+                                            key={`${chunk.stage}-${chunk.index}`}
+                                        >
                                             <span
                                                 className={cn(
-                                                    'size-1.5 shrink-0 rounded-full',
+                                                    'mt-1 size-1.5 shrink-0 rounded-full',
                                                     chunk.state === 'done'
                                                         ? 'bg-sage'
                                                         : chunk.state === 'running'
@@ -484,11 +504,21 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                                                             : 'bg-line',
                                                 )}
                                             />
-                                            <span className="truncate text-parchment-dim">{chunk.label}</span>
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-parchment-dim">{chunk.label}</span>
+                                                {chunk.message ? (
+                                                    <span className="block text-footnote leading-relaxed text-danger">
+                                                        {chunk.message}
+                                                    </span>
+                                                ) : null}
+                                            </span>
                                         </li>
                                     ))}
                                 </ul>
                                 <p className="pt-1 text-footnote text-muted">{chunkSummary}</p>
+                                {run.status === 'failed' && run.message ? (
+                                    <p className="text-footnote leading-relaxed text-danger">{run.message}</p>
+                                ) : null}
                             </div>
                         ) : null}
 
@@ -529,7 +559,7 @@ export function BookDistillDialog({ open, onClose }: { open: boolean; onClose: (
                         <div className="flex items-center gap-2">
                             <button
                                 className="btn-primary"
-                                disabled={accept.isPending}
+                                disabled={accept.isPending || nothingTicked}
                                 onClick={() => void acceptDraft()}
                                 type="button"
                             >

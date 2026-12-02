@@ -18,7 +18,7 @@ import { saveRun } from '../storage/distillRuns.js';
 import { getActiveProvider, getProviderSecret, getSettings } from '../storage/settings.js';
 import { createWorld } from '../storage/worlds.js';
 import { NEW_ENTRY_DEFAULTS } from '../worldinfo/entries.js';
-import { analyzeChunk } from './analyze.js';
+import { type AnalyzeOutcome, analyzeChunk } from './analyze.js';
 import { chunkBook, chunkBudget } from './chunk.js';
 import { mergeAnalyses } from './merge.js';
 import { outlineClusters } from './outline.js';
@@ -176,6 +176,34 @@ function chapterOf(sections: readonly Section[], chunk: { sections: number[] }):
 }
 
 /**
+ * Why one chapter was skipped, worded for the row.
+ *
+ * A provider that never answered and a model that answered unintelligibly are
+ * different problems with different fixes, and a row that only says "skipped"
+ * makes a person guess which one they have.
+ */
+function skipMessage(outcome: AnalyzeOutcome): string {
+    const problem = outcome.problem ?? 'no answer';
+    return outcome.unreachable
+        ? `The provider refused the request: ${problem}.`
+        : `The model’s reply could not be read: ${problem}.`;
+}
+
+/**
+ * Why a run read nothing at all.
+ *
+ * The first failure is quoted rather than the last, because a run that fails
+ * every chapter almost always fails them the same way, and the first one is the
+ * one a person can act on.
+ */
+function nothingReadMessage(analyses: readonly AnalyzeOutcome[], unreachable: boolean, provider: string): string {
+    const problem = analyses.find((item) => item.problem)?.problem ?? 'no answer';
+    return unreachable
+        ? `Nothing could be read: ${provider || 'the provider'} could not be reached (${problem}). Check the provider in Settings → Providers.`
+        : `Nothing could be read: the model’s replies could not be parsed (${problem}). Try a larger model.`;
+}
+
+/**
  * Start a sections run.
  *
  * The draft is built from the stored source file, so it always reflects what
@@ -312,7 +340,12 @@ async function executeSections(state: RunState, sections: readonly { title: stri
  * Each stage waits for the one before it — a merge cannot start until every
  * chunk has been read — so the progress rows fill in three waves. A chunk whose
  * reply could not be used is marked incomplete and the run carries on; the
- * finished record says which chapters were skipped.
+ * finished record says which chapters were skipped and why.
+ *
+ * A run where **nothing** could be read did not distil anything. Reporting that
+ * as `done` with an empty draft would invite a person to press Accept and get an
+ * empty world book, which is what a provider outage looks like from the outside.
+ * So it is a failed run whose message names the reason.
  */
 async function executeModel(state: RunState, context: ModelContext): Promise<void> {
     const { run, controller } = state;
@@ -321,6 +354,7 @@ async function executeModel(state: RunState, context: ModelContext): Promise<voi
     try {
         const analyses: Awaited<ReturnType<typeof analyzeChunk>>[] = [];
         const chapters: string[] = [];
+        let unreachable = false;
 
         for (const [index, chunk] of context.chunks.entries()) {
             if (controller.signal.aborted) {
@@ -336,7 +370,7 @@ async function executeModel(state: RunState, context: ModelContext): Promise<voi
                 emit(state, { type: 'chunk', chunk: row, found: { entries: 0, characters: 0 } });
             }
 
-            const analysis = await analyzeChunk({
+            const outcome = await analyzeChunk({
                 provider: context.provider,
                 apiKey: context.apiKey,
                 model: context.model,
@@ -344,19 +378,20 @@ async function executeModel(state: RunState, context: ModelContext): Promise<voi
                 chapter,
                 signal: controller.signal,
             });
-            analyses.push(analysis);
+            analyses.push(outcome);
+            unreachable ||= outcome.unreachable === true;
 
             if (row) {
-                row.state = analysis ? 'done' : 'incomplete';
-                if (!analysis) {
-                    row.message = 'The model’s reply could not be read; this chapter was skipped.';
+                row.state = outcome.analysis ? 'done' : 'incomplete';
+                if (!outcome.analysis) {
+                    row.message = skipMessage(outcome);
                 }
                 emit(state, {
                     type: 'chunk',
                     chunk: row,
                     found: {
-                        entries: analyses.reduce((sum, item) => sum + (item?.facts.length ?? 0), 0),
-                        characters: analyses.reduce((sum, item) => sum + (item?.characters.length ?? 0), 0),
+                        entries: analyses.reduce((sum, item) => sum + (item.analysis?.facts.length ?? 0), 0),
+                        characters: analyses.reduce((sum, item) => sum + (item.analysis?.characters.length ?? 0), 0),
                     },
                 });
             }
@@ -366,13 +401,18 @@ async function executeModel(state: RunState, context: ModelContext): Promise<voi
             await new Promise((resolve) => setImmediate(resolve));
         }
 
+        const read = analyses.filter((item) => item.analysis).length;
+        if (read === 0 && analyses.length > 0) {
+            throw new Error(nothingReadMessage(analyses, unreachable, context.provider.name));
+        }
+
         const skipped = run.chunks.filter((row) => row.state === 'incomplete').length;
         if (skipped > 0) {
             run.message = `${skipped} chapter${skipped === 1 ? '' : 's'} could not be read and were skipped.`;
         }
 
         const clusters = await mergeAnalyses({
-            analyses,
+            analyses: analyses.map((item) => item.analysis),
             chapters,
             provider: context.provider,
             apiKey: context.apiKey,

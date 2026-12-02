@@ -226,7 +226,11 @@ In **sections only** a run, its keys come from its chapter title. `Chapter 3` ha
 
 **A model draft found little, or nothing**
 
-Two causes, both visible in the run. A chapter marked **incomplete** means the provider's reply could not be read twice — usually a model too small to follow the JSON contract, or a request cut off by `maxTokens`. And entities need to be mentioned to be written up: one mention gets a thin row, two or more get their own request. If almost everything is thin, the model is summarising rather than extracting; try a larger one.
+Every chapter in the run carries its own reason when it could not be read; the run's message says so too, and a run that read **nothing at all** is marked failed rather than finished. Three causes:
+
+- **Every chapter says the provider refused the request**, with a reason such as `connect ECONNREFUSED 127.0.0.1:11434` or `HTTP 404`. Nothing reached the provider, so no model could answer. Check the base URL and that the server is running — an Ollama install that reports itself as running can still have no listener on `11434`, and a `custom` provider whose address is mistyped fails the same way. Fix it in **Settings → Providers** and run again.
+- **The replies could not be parsed.** The provider answered, but not with the JSON object the pipeline needs, twice — usually a model too small to follow the contract, or a request cut off by `maxTokens`. Try a larger model.
+- **Some chapters were read.** Entities need to be mentioned to be written up: one mention gets a thin row, two or more get their own request. If almost everything is thin, the model is summarising rather than extracting.
 
 **A model draft costs more than expected**
 

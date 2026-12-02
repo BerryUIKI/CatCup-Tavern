@@ -830,7 +830,9 @@ Start a run and stream its progress. The response **is** the event stream, so th
 
 `model` may name a model the active provider serves; without one the profile's preferred model applies, then the provider default. The choice is **not** persisted — there is no second model setting to keep in step. With no enabled provider the request is a `400`.
 
-A chunk whose reply cannot be read is retried once and then marked **incomplete**; the run carries on and its record says which chapters were skipped. One unreadable chapter never fails a book.
+A chunk whose reply cannot be read is retried once and then marked **incomplete**, with `chunk.message` naming what went wrong — the provider refusing the request (and the reason, such as `connect ECONNREFUSED 127.0.0.1:11434`, not the bare `fetch failed`) or a reply that could not be parsed. The run carries on and its record says which chapters were skipped. One unreadable chapter never fails a book.
+
+A run where **every** chunk was incomplete is `status: "failed"`, not `done`: it read nothing, so its `draft` is `null` and its `message` names the reason and where to fix it. Reporting that as a successful empty draft is what lets a provider outage look like a finished run and invites Accept on nothing.
 
 The events are the ones in `packages/shared/src/schemas/distill.ts`:
 

@@ -174,11 +174,21 @@ describe('sections mode', () => {
             .map((line) => JSON.parse(line.slice(5).trim()) as { type: string; run?: Record<string, unknown> });
 
         const done = events.find((event) => event.type === 'done');
-        // One unreadable chapter costs that chapter, not the book.
-        const run = done?.run as { status: string; chunks: { state: string }[]; draft: { entries: unknown[] } };
-        expect(run.status).toBe('done');
+        const run = done?.run as {
+            status: string;
+            message?: string;
+            chunks: { state: string; message?: string }[];
+            draft: { entries: unknown[] };
+        };
+        // Every chapter failed here, so nothing was read. That is a failed run,
+        // not a successful empty one: Accept on an empty draft would write an
+        // empty world book, which is what a provider outage looks like.
+        expect(run.status).toBe('failed');
+        expect(run.message).toContain('Nothing could be read');
+        // The reason is on the row rather than a fixed "was skipped" sentence.
         expect(run.chunks.every((chunk) => chunk.state === 'incomplete')).toBe(true);
-        expect(run.draft.entries).toEqual([]);
+        expect(run.chunks.every((chunk) => (chunk.message ?? '').includes('HTTP 500'))).toBe(true);
+        expect(run.draft).toBeNull();
     });
 
     it('404s a run for a book that does not exist', async () => {

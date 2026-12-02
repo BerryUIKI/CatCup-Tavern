@@ -61,14 +61,31 @@ async function complete(input: AnalyzeInput, messages: PromptMessage[], signal: 
 }
 
 /**
+ * What one chunk's request produced.
+ *
+ * A request that never arrived and a reply that could not be read are both "no
+ * analysis", but they are not the same thing to a person: one is a provider to
+ * start or a URL to fix, the other is a model too small to follow the contract.
+ * The reason travels with the outcome so the row can say which it was.
+ */
+export interface AnalyzeOutcome {
+    analysis: DistillAnalysis | null;
+    /** Why there is no analysis, worded for the row. */
+    problem?: string;
+    /** True when no reply ever arrived, as opposed to a reply that could not be read. */
+    unreachable?: boolean;
+}
+
+/**
  * Analyse one chunk, retrying once on a reply that is not usable.
  *
- * Returns `null` when both attempts fail. That is deliberately not an error:
- * one unreadable chapter should cost that chapter, not the whole book, and the
- * review sheet names the sections that were skipped.
+ * A missing analysis is deliberately not an error: one unreadable chapter should
+ * cost that chapter, not the whole book, and the progress list names the
+ * chapters that were skipped and why.
  */
-export async function analyzeChunk(input: AnalyzeInput): Promise<DistillAnalysis | null> {
+export async function analyzeChunk(input: AnalyzeInput): Promise<AnalyzeOutcome> {
     let lastProblem = '';
+    let unreachable = false;
     let messages = prompt(input.text, input.chapter);
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -79,14 +96,16 @@ export async function analyzeChunk(input: AnalyzeInput): Promise<DistillAnalysis
             if (input.signal.aborted) {
                 throw error;
             }
-            lastProblem = errorMessage(error);
+            lastProblem = errorMessage(error) || 'the request failed';
+            unreachable = true;
             continue;
         }
 
         const parsed = distillAnalysisSchema.safeParse(extractJson(raw));
         if (parsed.success) {
-            return parsed.data;
+            return { analysis: parsed.data, unreachable: false };
         }
+        unreachable = false;
 
         lastProblem = parsed.error.issues[0]?.message ?? 'the reply was not the expected JSON';
         // The second attempt gets the failure named, which is what repairs a
@@ -103,5 +122,5 @@ export async function analyzeChunk(input: AnalyzeInput): Promise<DistillAnalysis
     }
 
     console.warn(`[distill] Analysis of "${input.chapter}" was unusable: ${lastProblem}`);
-    return null;
+    return { analysis: null, problem: lastProblem, unreachable };
 }
