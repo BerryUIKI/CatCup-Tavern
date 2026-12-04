@@ -66,15 +66,21 @@ export function EntityArt({
 }
 
 /** The lock badge an entity row carries when it cannot be opened yet. */
-export function LockBadge({ requireNames }: { requireNames: string[] }) {
+export function LockBadge({ requireNames, showHint = false }: { requireNames: string[]; showHint?: boolean }) {
     const { t } = useI18n();
+    const hint = requireNames.length > 0 ? t('game.unlock', { tasks: requireNames.join(', ') }) : t('game.locked');
     return (
-        <span
-            className="inline-flex items-center gap-1 rounded-full border border-line-soft px-2 py-0.5 text-caption text-muted"
-            title={requireNames.length > 0 ? t('game.unlock', { tasks: requireNames.join(', ') }) : t('game.locked')}
-        >
-            <Lock size={11} aria-hidden="true" />
-            {t('game.locked')}
+        <span className="inline-flex flex-col gap-1">
+            <span
+                className="inline-flex items-center gap-1 self-start rounded-full border border-line-soft px-2 py-0.5 text-caption text-muted"
+                title={hint}
+            >
+                <Lock size={11} aria-hidden="true" />
+                {t('game.locked')}
+            </span>
+            {/* The hint on screen, not only in a tooltip: a pack whose first page is
+                mostly locked rows reads as broken unless the row says what opens it. */}
+            {showHint && requireNames.length > 0 ? <span className="text-caption text-muted">{hint}</span> : null}
         </span>
     );
 }
@@ -132,6 +138,11 @@ export function EntityRow({
                 </span>
                 {entity.description ? (
                     <span className="mt-0.5 block truncate text-caption text-muted">{entity.description}</span>
+                ) : null}
+                {!unlocked && requireNames.length > 0 ? (
+                    <span className="mt-0.5 block truncate text-caption text-amber/80">
+                        {t('game.unlock', { tasks: requireNames.join(', ') })}
+                    </span>
                 ) : null}
             </span>
             <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
@@ -197,8 +208,13 @@ export function EntityCard({
                     <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
                 </span>
                 {!unlocked ? (
-                    <span className="absolute inset-0 flex items-center justify-center bg-ink/60">
+                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/60 px-2 text-center">
                         <LockBadge requireNames={requireNames} />
+                        {requireNames.length > 0 ? (
+                            <span className="line-clamp-2 text-caption leading-snug text-parchment-dim">
+                                {t('game.unlock', { tasks: requireNames.join(', ') })}
+                            </span>
+                        ) : null}
                     </span>
                 ) : null}
             </div>

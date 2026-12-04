@@ -150,7 +150,9 @@ export function EntityDetailView({
                     <h2 className="font-display text-xl text-parchment">{entity.name}</h2>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
                         <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
-                        {!unlocked ? <LockBadge requireNames={requiredTaskNames(bundle, entity, completed)} /> : null}
+                        {!unlocked ? (
+                            <LockBadge showHint requireNames={requiredTaskNames(bundle, entity, completed)} />
+                        ) : null}
                     </div>
                 </div>
             </header>
