@@ -154,6 +154,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
         unchanged: '没有任何变化。',
         entities: '内容',
         tier: '第 {tier} 阶',
+        displayGrid: '以图片显示',
+        displayList: '以列表显示',
         directives: {
             timer: '计时',
             picture: '图片',

@@ -13,7 +13,7 @@ import {
     meterFraction,
     stateValue,
 } from '../../lib/game';
-import { DoneBadge, EntityArt, EntityRow, LockBadge, requiredTaskNames, useGate } from './shared';
+import { DoneBadge, EntityArt, EntityCard, EntityRow, LockBadge, requiredTaskNames, useGate } from './shared';
 
 /**
  * The host's views.
@@ -48,12 +48,50 @@ function titleOf(view: GameView, fallback: string): string {
     return view.title ?? fallback;
 }
 
-export function EntityListView({ bundle, view, viewId, onNavigate }: ViewProps) {
+/** How an `entity_list` lays itself out. The person chooses; the pack does not. */
+export type EntityListDisplay = 'list' | 'grid';
+
+export function EntityListView({
+    bundle,
+    view,
+    viewId,
+    onNavigate,
+    display = 'list',
+}: ViewProps & { display?: EntityListDisplay }) {
     const { t } = useI18n();
     const { completed, gated } = useGate(bundle);
     const entities = entitiesFor(bundle, view);
     const groups = useMemo(() => groupedEntities(entities, view.groupBy), [entities, view.groupBy]);
     const detail = view.detail ?? viewId;
+
+    if (display === 'grid') {
+        return (
+            <div className="space-y-6 p-4">
+                {groups.map((group) => (
+                    <section key={group.key || 'all'} aria-label={group.key || titleOf(view, t('game.entities'))}>
+                        {group.key ? (
+                            <h3 className="mb-2 px-1 text-caption font-medium uppercase tracking-wide text-muted">
+                                {view.groupBy === 'tier' ? t('game.tier', { tier: group.key }) : group.key}
+                            </h3>
+                        ) : null}
+                        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                            {group.entities.map((entity) => (
+                                <EntityCard
+                                    key={entity.id}
+                                    bundle={bundle}
+                                    entity={entity}
+                                    completed={completed}
+                                    gated={gated}
+                                    requireNames={requiredTaskNames(bundle, entity, completed)}
+                                    onOpen={() => onNavigate(detail, { entityId: entity.id })}
+                                />
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6 p-4">

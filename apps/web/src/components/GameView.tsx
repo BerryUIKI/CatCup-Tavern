@@ -1,5 +1,5 @@
 import type { GameSaveBundle, GameView as GameViewDefinition } from '@catcup/shared';
-import { ChevronRight, Menu } from 'lucide-react';
+import { ChevronRight, LayoutGrid, List, Menu } from 'lucide-react';
 import { useState } from 'react';
 
 import { useI18n } from '../i18n/I18nProvider';
@@ -9,6 +9,7 @@ import { CheckpointPanel } from './game/Checkpoints';
 import { TaskRunnerView } from './game/TaskRunner';
 import {
     EntityDetailView,
+    type EntityListDisplay,
     EntityListView,
     FeedView,
     GalleryView,
@@ -18,6 +19,36 @@ import {
     type ViewProps,
     WardrobeView,
 } from './game/views';
+
+/**
+ * Display preference for `entity_list` views, remembered per view id.
+ *
+ * A pack with hundreds of entities reads as a catalogue in list form and as a
+ * shelf in grid form; which one fits is the person's call, so it is a host
+ * setting rather than something the pack declares. Survives a reload in
+ * `localStorage`, like the character library's sort.
+ */
+const DISPLAY_STORAGE_KEY = 'catcup.game.entityListDisplay';
+
+function readDisplays(): Record<string, EntityListDisplay> {
+    try {
+        const raw = window.localStorage.getItem(DISPLAY_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, EntityListDisplay>) : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeDisplay(viewId: string, display: EntityListDisplay): void {
+    try {
+        const displays = readDisplays();
+        displays[viewId] = display;
+        window.localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(displays));
+    } catch {
+        // A preference that cannot persist is a preference that resets; the
+        // toggle still works for this session.
+    }
+}
 
 /**
  * One run of a game, as the main pane.
@@ -55,6 +86,7 @@ export function GameView({
     const { t } = useI18n();
     const [focus, setFocus] = useState<Focus>({ viewId: bundle.views.main });
     const [checkpointsOpen, setCheckpointsOpen] = useState(false);
+    const [displays, setDisplays] = useState<Record<string, EntityListDisplay>>(readDisplays);
 
     const views = viewList(bundle.views.views);
     // A pack updated under a save can retire the view it was opened on; falling
@@ -62,6 +94,12 @@ export function GameView({
     const current = bundle.views.views[focus.viewId] ?? bundle.views.views[bundle.views.main];
     const currentId = bundle.views.views[focus.viewId] ? focus.viewId : bundle.views.main;
     const completed = completedSet(bundle);
+    const display: EntityListDisplay = displays[currentId] ?? 'list';
+    const toggleDisplay = () => {
+        const next = display === 'list' ? 'grid' : 'list';
+        setDisplays((previous) => ({ ...previous, [currentId]: next }));
+        writeDisplay(currentId, next);
+    };
 
     const props: ViewProps = {
         bundle,
@@ -122,6 +160,24 @@ export function GameView({
                         {view.title ?? t(`game.views.${view.view}`)}
                     </button>
                 ))}
+                {current?.view === 'entity_list' ? (
+                    <button
+                        type="button"
+                        onClick={toggleDisplay}
+                        aria-pressed={display === 'grid'}
+                        title={t(display === 'list' ? 'game.displayGrid' : 'game.displayList')}
+                        className="ml-auto shrink-0 rounded-lg px-2 py-1 text-muted transition hover:text-parchment-dim"
+                    >
+                        {display === 'list' ? (
+                            <LayoutGrid size={14} aria-hidden="true" />
+                        ) : (
+                            <List size={14} aria-hidden="true" />
+                        )}
+                        <span className="sr-only">
+                            {t(display === 'list' ? 'game.displayGrid' : 'game.displayList')}
+                        </span>
+                    </button>
+                ) : null}
             </nav>
 
             {bundle.problems.length > 0 ? (
@@ -144,6 +200,7 @@ export function GameView({
                     writeBusy={writeBusy}
                     completed={completed}
                     entityId={focus.entityId ?? null}
+                    display={display}
                 />
             </div>
 
@@ -170,6 +227,7 @@ function ViewBody({
     onDismissTask,
     writeBusy,
     completed,
+    display,
 }: ViewProps & {
     focus: Focus;
     entityId: string | null;
@@ -177,11 +235,12 @@ function ViewBody({
     onDismissTask: GameViewProps['onDismissTask'];
     writeBusy: boolean;
     completed: ReadonlySet<string>;
+    display: EntityListDisplay;
 }) {
     const props = { bundle, view, viewId, onNavigate };
     switch (view.view) {
         case 'entity_list':
-            return <EntityListView {...props} />;
+            return <EntityListView {...props} display={display} />;
         case 'entity_detail':
             return <EntityDetailView {...props} focus={focus.entityId ? { entityId: focus.entityId } : null} />;
         case 'task_runner':

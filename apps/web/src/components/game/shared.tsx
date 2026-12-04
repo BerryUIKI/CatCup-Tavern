@@ -152,6 +152,78 @@ export function EntityRow({
     );
 }
 
+/**
+ * An entity as a picture card, for an `entity_list` in grid display.
+ *
+ * The same contract as `EntityRow` — open when unlocked, read when not — at a
+ * size where the art leads and the name follows. A pack with no art for the
+ * entity falls back to the initial, exactly as the row does.
+ */
+export function EntityCard({
+    bundle,
+    entity,
+    completed,
+    gated,
+    onOpen,
+    requireNames,
+}: {
+    bundle: GameSaveBundle;
+    entity: GameEntityView;
+    completed: ReadonlySet<string>;
+    gated: boolean;
+    onOpen?: () => void;
+    requireNames: string[];
+}) {
+    const { t } = useI18n();
+    const unlocked = entityUnlocked(entity, completed, gated);
+    const progress = entityProgress(entity, completed);
+    const url = mediaUrl(bundle, mediaOf(entity.media) ?? '');
+    const content = (
+        <>
+            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg border border-line-soft bg-surface-2">
+                {url ? (
+                    <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                ) : (
+                    // The initial, as the row draws it: a pack with no art still has names.
+                    <span
+                        className="flex h-full w-full items-center justify-center bg-surface-2 font-display text-parchment-dim"
+                        style={{ fontSize: 40 }}
+                        aria-hidden="true"
+                    >
+                        {entity.name.slice(0, 1)}
+                    </span>
+                )}
+                <span className="absolute right-1 top-1">
+                    <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
+                </span>
+                {!unlocked ? (
+                    <span className="absolute inset-0 flex items-center justify-center bg-ink/60">
+                        <LockBadge requireNames={requireNames} />
+                    </span>
+                ) : null}
+            </div>
+            <span className="mt-1 block w-full truncate px-0.5 text-center text-caption text-parchment">
+                {entity.name}
+            </span>
+        </>
+    );
+
+    if (!onOpen || !unlocked) {
+        return <li className="opacity-70">{content}</li>;
+    }
+    return (
+        <li>
+            <button
+                type="button"
+                onClick={onOpen}
+                className="flex w-full flex-col items-center rounded-lg text-left transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-amber"
+            >
+                {content}
+            </button>
+        </li>
+    );
+}
+
 /** The names of the tasks an entity still needs, for a lock badge's tooltip. */
 export function requiredTaskNames(
     bundle: GameSaveBundle,
