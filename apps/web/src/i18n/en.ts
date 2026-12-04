@@ -156,6 +156,8 @@ export const en = {
         unchanged: 'Nothing changed.',
         entities: 'Entities',
         tier: 'Tier {tier}',
+        displayGrid: 'Show as pictures',
+        displayList: 'Show as a list',
         directives: {
             timer: 'Timer',
             picture: 'Picture',
