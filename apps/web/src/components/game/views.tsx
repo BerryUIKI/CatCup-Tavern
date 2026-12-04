@@ -51,12 +51,15 @@ function titleOf(view: GameView, fallback: string): string {
 /** How an `entity_list` lays itself out. The person chooses; the pack does not. */
 export type EntityListDisplay = 'list' | 'grid';
 
+/** The grid, because a pack's pictures are usually why it carries them. */
+export const DEFAULT_ENTITY_LIST_DISPLAY: EntityListDisplay = 'grid';
+
 export function EntityListView({
     bundle,
     view,
     viewId,
     onNavigate,
-    display = 'list',
+    display = DEFAULT_ENTITY_LIST_DISPLAY,
 }: ViewProps & { display?: EntityListDisplay }) {
     const { t } = useI18n();
     const { completed, gated } = useGate(bundle);

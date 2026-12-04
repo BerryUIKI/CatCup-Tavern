@@ -8,6 +8,7 @@ import { completedSet, viewList } from '../lib/game';
 import { CheckpointPanel } from './game/Checkpoints';
 import { TaskRunnerView } from './game/TaskRunner';
 import {
+    DEFAULT_ENTITY_LIST_DISPLAY,
     EntityDetailView,
     type EntityListDisplay,
     EntityListView,
@@ -24,8 +25,10 @@ import {
  * Display preference for `entity_list` views, remembered per view id.
  *
  * A pack with hundreds of entities reads as a catalogue in list form and as a
- * shelf in grid form; which one fits is the person's call, so it is a host
- * setting rather than something the pack declares. Survives a reload in
+ * shelf in grid form, and a pack's art is usually why it was made at all — so
+ * the grid is the default and the list is there when a pack has no pictures or
+ * the names are what matters. Which one fits is the person's call, so it is a
+ * host setting rather than something the pack declares. Survives a reload in
  * `localStorage`, like the character library's sort.
  */
 const DISPLAY_STORAGE_KEY = 'catcup.game.entityListDisplay';
@@ -94,7 +97,7 @@ export function GameView({
     const current = bundle.views.views[focus.viewId] ?? bundle.views.views[bundle.views.main];
     const currentId = bundle.views.views[focus.viewId] ? focus.viewId : bundle.views.main;
     const completed = completedSet(bundle);
-    const display: EntityListDisplay = displays[currentId] ?? 'list';
+    const display: EntityListDisplay = displays[currentId] ?? DEFAULT_ENTITY_LIST_DISPLAY;
     const toggleDisplay = () => {
         const next = display === 'list' ? 'grid' : 'list';
         setDisplays((previous) => ({ ...previous, [currentId]: next }));
