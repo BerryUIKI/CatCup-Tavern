@@ -24,6 +24,7 @@ export function GameLibrary({
     onSelectSave,
     onStart,
     onRemovePack,
+    onRemoveSave,
     onInstall,
     onAddSample,
     installing,
@@ -38,6 +39,7 @@ export function GameLibrary({
     onSelectSave: (id: string) => void;
     onStart: (packId: string) => void;
     onRemovePack: (pack: GamePackSummary) => void;
+    onRemoveSave: (save: GameSaveSummary) => void;
     onInstall: (files: File[]) => void;
     onAddSample: () => void;
     installing: boolean;
@@ -61,7 +63,7 @@ export function GameLibrary({
         );
     }
 
-    if (packs.length === 0) {
+    if (packs.length === 0 && saves.length === 0) {
         return (
             <div className="space-y-2 px-1 py-4 text-center">
                 <Gamepad2 size={22} className="mx-auto text-muted" aria-hidden="true" />
@@ -115,22 +117,35 @@ export function GameLibrary({
                     <ul className="space-y-1">
                         {shownSaves.map((save) => (
                             <li key={save.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => onSelectSave(save.id)}
-                                    aria-current={save.id === selectedSaveId ? 'true' : undefined}
+                                <div
                                     className={cn(
-                                        'w-full rounded-xl border px-3 py-2 text-left transition',
+                                        'flex items-center gap-1 rounded-xl border pr-1 transition',
                                         save.id === selectedSaveId
                                             ? 'border-amber/40 bg-surface-2'
                                             : 'border-transparent hover:border-line-soft hover:bg-surface/60',
                                     )}
                                 >
-                                    <span className="block truncate text-sm text-parchment">{save.name}</span>
-                                    <span className="block truncate text-caption text-muted">
-                                        {save.pack ? save.pack.name : t('game.packMissing')}
-                                    </span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectSave(save.id)}
+                                        aria-current={save.id === selectedSaveId ? 'true' : undefined}
+                                        className="min-w-0 flex-1 rounded-xl px-3 py-2 text-left"
+                                    >
+                                        <span className="block truncate text-sm text-parchment">{save.name}</span>
+                                        <span className="block truncate text-caption text-muted">
+                                            {save.pack ? save.pack.name : t('game.packMissing')}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onRemoveSave(save)}
+                                        aria-label={t('game.removeRun', { name: save.name })}
+                                        title={t('game.removeRun', { name: save.name })}
+                                        className="icon-btn size-7 shrink-0 text-muted hover:text-danger"
+                                    >
+                                        <Trash2 size={13} />
+                                    </button>
+                                </div>
                             </li>
                         ))}
                     </ul>
