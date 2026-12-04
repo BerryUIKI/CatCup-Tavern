@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal; `0.6.4` puts an update check on the About page, opens a gzip-wrapped `.catcup` instead of refusing it, and makes a distillation run that read nothing report a failure.
+All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal; `0.6.4` puts an update check on the About page, opens a gzip-wrapped `.catcup` instead of refusing it, and makes a distillation run that read nothing report a failure; `0.6.5` makes a game's entity lists readable as a picture grid and tells a person what unlocks a locked entity.
 
-## Unreleased
+## 0.6.5 — 2026-12-04
+
+### Summary
+
+Two interface additions to game mode, both answering the same complaint: a large pack read as an
+unreadable wall of rows with no way in. Entity lists can now be shown as a picture grid, and a
+locked entity says on screen what finishes it.
+
+- **Entity lists as a picture grid.** A list/grid toggle on every `entity_list` view, remembered
+  per view; the grid draws each entity's art with its name and progress badge.
+- **What unlocks a locked entity, on screen.** The hint that lived only in a tooltip now shows in
+  the list row, the grid card's lock overlay, and the detail header.
 
 ### Added
 
@@ -12,6 +23,11 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
   locked entity shows its lock over a dimmed card, the same contract the list row has. The choice is
   the person's, not the pack's: it is remembered per view in `localStorage`, and a pack with no art
   falls back to the same initials the rows use. The English and 简体中文 decks carry the two new strings.
+- **A locked entity says what unlocks it.** The unlock hint lived only in the lock badge's tooltip,
+  so a pack whose first page is mostly locked rows read as broken rather than gated. The list row
+  renders it under the description, the grid card shows it inside the lock overlay, and the detail
+  header renders it under the badge. No new strings — `game.unlock` already carried the sentence in
+  both decks.
 
 ## 0.6.4 — 2026-12-03
 
