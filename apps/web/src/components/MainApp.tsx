@@ -21,6 +21,7 @@ import {
     useCreateChat,
     useCreateGameSave,
     useCreateGroupChat,
+    useDeleteGameSave,
     useDismissGameTask,
     useGamePacks,
     useGameSave,
@@ -44,6 +45,7 @@ import { ApiError } from '../lib/api';
 import { pluralize } from '../lib/format';
 import { useErrorToast } from '../lib/toast';
 import { useAppStore } from '../store/app';
+import { confirm } from '../store/confirm';
 import { BookDistillDialog } from './BookDistillDialog';
 import { CharacterEditor } from './CharacterEditor';
 import { ChatView } from './ChatView';
@@ -122,6 +124,7 @@ export function MainApp() {
     const gameQuery = useGameSave(selectedGameId);
     const createGameSave = useCreateGameSave();
     const removeGamePack = useRemoveGamePack();
+    const deleteGameSave = useDeleteGameSave();
     const importGamePack = useImportGamePack();
     const addSampleGame = useAddSampleGamePack();
     const [startingPackId, setStartingPackId] = useState<string | null>(null);
@@ -258,6 +261,29 @@ export function MainApp() {
             pushToast(t('game.packRemoved', { name: pack.name }), 'success');
         } catch (error) {
             pushErrorToast('game.removeFailed', error);
+        }
+    };
+
+    const handleRemoveGameSave = async (save: { id: string; name: string }) => {
+        if (
+            deleteGameSave.isPending ||
+            !(await confirm({
+                title: t('game.removeRunTitle', { name: save.name }),
+                description: t('game.removeRunBody'),
+                confirmLabel: t('game.removeRunConfirm'),
+                tone: 'danger',
+            }))
+        ) {
+            return;
+        }
+        try {
+            await deleteGameSave.mutateAsync(save.id);
+            if (useAppStore.getState().selectedGameId === save.id) {
+                selectGame(null);
+            }
+            pushToast(t('game.runRemoved', { name: save.name }), 'success');
+        } catch (error) {
+            pushErrorToast('game.runRemoveFailed', error);
         }
     };
 
@@ -686,6 +712,7 @@ export function MainApp() {
                 onSelectGame={selectGame}
                 onStartGame={(packId) => void handleStartGame(packId)}
                 onRemoveGamePack={(pack) => void handleRemoveGamePack(pack)}
+                onRemoveGameSave={(save) => void handleRemoveGameSave(save)}
                 onInstallGamePacks={(files) => void handleInstallGamePacks(files)}
                 onAddSampleGame={() => void handleAddSampleGame()}
                 installingGamePack={importGamePack.isPending}

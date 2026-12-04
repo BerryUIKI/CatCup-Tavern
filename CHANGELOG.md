@@ -4,6 +4,10 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+### Added
+
+- **Delete game runs** from the Games sidebar, including runs whose pack is no longer installed. Confirmation explains what is permanently removed.
+
 ### Changed
 
 - **A game's entity lists open as a picture grid.** The toggle added in `0.6.5` defaulted to the list,

@@ -1566,11 +1566,19 @@ export function useCreateGameSave() {
     });
 }
 
+/**
+ * Delete a run.
+ *
+ * Drops the deleted save's own cache entry along with the list: the list is
+ * refetched anyway, and an entry left behind would be served again by a stale
+ * pane that still holds the id.
+ */
 export function useDeleteGameSave() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (id: string) => api.games.remove(id),
-        onSuccess: () => {
+        onSuccess: (_result, id) => {
+            queryClient.removeQueries({ queryKey: queryKeys.game(id) });
             void queryClient.invalidateQueries({ queryKey: queryKeys.games });
         },
     });

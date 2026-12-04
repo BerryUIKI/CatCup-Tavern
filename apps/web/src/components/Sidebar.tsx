@@ -56,6 +56,7 @@ interface SidebarProps {
     onSelectGame: (id: string) => void;
     onStartGame: (packId: string) => void;
     onRemoveGamePack: (pack: GamePackSummary) => void;
+    onRemoveGameSave: (save: GameSaveSummary) => void;
     onInstallGamePacks: (files: File[]) => void;
     onAddSampleGame: () => void;
     installingGamePack: boolean;
@@ -131,6 +132,7 @@ export function Sidebar({
     onSelectGame,
     onStartGame,
     onRemoveGamePack,
+    onRemoveGameSave,
     onInstallGamePacks,
     onAddSampleGame,
     installingGamePack,
@@ -337,6 +339,7 @@ export function Sidebar({
                         onSelectSave={onSelectGame}
                         onStart={onStartGame}
                         onRemovePack={onRemoveGamePack}
+                        onRemoveSave={onRemoveGameSave}
                         onInstall={onInstallGamePacks}
                         onAddSample={onAddSampleGame}
                         installing={installingGamePack}

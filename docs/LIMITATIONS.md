@@ -76,6 +76,7 @@ This page describes the repository as it stands, which is what `0.6.5` ships. Ea
 
 **Playing a game**
 
+- **Delete a run** from the **Open** list, even after its pack has been uninstalled. Confirming permanently removes its progress and checkpoints without removing the pack or chat history.
 - **Install a game pack**: a `.catcup` whose manifest says `catcup.game`, from the **Games** tab. Every file it names is verified before anything is written, and a package with a reference that cannot resolve is refused with the file, the field and the reason. A pack already installed at another version asks before it is replaced.
 - **The sample game ships with the app.** **Add the sample game** installs a small two-subject pack that shows the format working: six tasks of four kinds, one currency, two pictures, and a pack that runs with no provider configured at all.
 - **Start a run**, and the main pane becomes the pack's own views: entity lists and details, a task runner, progress bars, gauges. The pack chooses which view to draw; it cannot supply code. An entity list opens as a grid of its pictures and can be switched to a list — the toggle is the host's, remembered per view, and works on any pack with or without art.

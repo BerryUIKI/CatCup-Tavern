@@ -110,6 +110,13 @@ export const en = {
         packVersion: 'version {version}',
         packCounts: 'Content: {entities} · Media: {media}',
         packMissing: 'The pack this run came from is no longer installed.',
+        removeRun: 'Delete run "{name}"',
+        removeRunTitle: 'Delete "{name}"?',
+        removeRunBody:
+            'This permanently deletes the run’s progress and checkpoints. The installed pack and chat history are kept.',
+        removeRunConfirm: 'Delete run',
+        runRemoved: '"{name}" was deleted.',
+        runRemoveFailed: 'That run could not be deleted.',
         noSaveYet: 'Start a run to open this game.',
         removePack: 'Remove pack',
         removePackTitle: 'Remove "{name}"?',
