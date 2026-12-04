@@ -1,19 +1,39 @@
 # Changelog
 
-All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal; `0.6.4` puts an update check on the About page, opens a gzip-wrapped `.catcup` instead of refusing it, and makes a distillation run that read nothing report a failure; `0.6.5` makes a game's entity lists readable as a picture grid and tells a person what unlocks a locked entity.
+All notable changes to CatCup Tavern are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). `0.1.0` records the M0 scaffold; `0.2.0` is the first early-access release; `0.2.1` is a compatibility patch; `0.3.0` is the M2 feature release; `0.3.1` adds profiles and book distillation; `0.3.2` asks providers for a request protocol, adds a first-class custom-provider entry and replaces every native dropdown with a CatCup control, and fixes the desktop console window, the Add-model button closing the Providers panel, and Sign out appearing with no password; `0.4.0` adds the Telegram channel, world info aliases and lexical retrieval, append-only summaries, two more request protocols, a self-drawn desktop title bar and the landing page, and completes the removal of the adapted code; `0.5.0` adds the appearance and skin system, the `.catcup` container discriminated by its manifest, creating a character from nothing, and the first cuts of the stage C interface work. `0.5.1` adds a Chinese interface, chosen per profile, with the first surfaces translated and the rest tracked by a lint gate; `0.6.1` is a documentation and tooling release — the `catcup-distill` skill, a validator that agrees with the host, and short release notes — with no gameplay change; `0.6.0` is game mode's first release — a `.catcup.game` pack installs, a run checkpoints, and a model changes its state through a sentinel block with no tool calling; `0.6.3` completes the interface translation begun in `0.5.1`, so every screen, dialog and toast reads in English or 简体中文 and the gate fails on a new literal; `0.6.4` puts an update check on the About page, opens a gzip-wrapped `.catcup` instead of refusing it, and makes a distillation run that read nothing report a failure; `0.6.5` makes a game's entity lists readable as a picture grid and tells a person what unlocks a locked entity; `0.6.6` makes the grid a list's default and adds a delete entry for a run.
 
-## Unreleased
+## 0.6.6 — 2026-12-05
+
+### Summary
+
+A small game-mode release on top of 0.6.5, both from the same session of using it. An entity list now
+opens as a picture grid, and a run can be deleted instead of staying in the list forever.
+
+- **Entity lists open as a picture grid.** The grid is the default; a person who prefers the list keeps
+  it, per view, across reloads.
+- **Delete a run** from the Games sidebar — including runs whose pack was uninstalled, which now have a
+  way out. Confirmation says what goes: progress and checkpoints, not the pack or chat history.
 
 ### Added
 
-- **Delete game runs** from the Games sidebar, including runs whose pack is no longer installed. Confirmation explains what is permanently removed.
+- **Delete a run** from the Games sidebar. A run could be started but never removed: the server route
+  `DELETE /api/games/:id` and the client's `useDeleteGameSave` both existed and nothing called either,
+  so every run a person tried stayed in the **Open** list for good — including runs whose pack was
+  uninstalled, which the list deliberately keeps visible. Each row now carries a trash button that
+  opens the app's own danger-toned confirm (Cancel focused), and the body names exactly what is
+  permanently removed: the run's progress and checkpoints. The installed pack stays, and so does chat
+  history; a chat bound to the run simply stops being a game chat. Deleting the run on screen returns
+  the pane to the library, and the deleted save's query cache entry is dropped. The empty-state gate
+  was keyed on the pack list alone, which hid the Open list whenever every pack was uninstalled — the
+  exact case where orphaned runs need deleting — and now stays open while runs exist. English and
+  简体中文 decks carry the five new strings.
 
 ### Changed
 
-- **A game's entity lists open as a picture grid.** The toggle added in `0.6.5` defaulted to the list,
-  which put a pack's art — usually the reason it carries art at all — behind a click on every view. The
-  grid is now the default; a person who prefers the list still gets it on every reload, because the
-  choice is still remembered per view.
+- **An entity list opens as a picture grid.** The toggle added in `0.6.5` defaulted to the list, which
+  put a pack's art — usually the reason it carries art at all — behind a click on every view. The grid
+  is now the default; a person who prefers the list still gets it on every reload, because the choice
+  is still remembered per view.
 
 ## 0.6.5 — 2026-12-04
 

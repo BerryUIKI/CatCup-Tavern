@@ -15,6 +15,7 @@ This directory is the project handbook. Start with the path that matches your ro
 - **0.5.1 released** (2026-11-29): the interface speaks Chinese — `ui.language` is per profile and chosen in Settings → Appearance. The sign-in
   screen, the library rail, the profile switcher, the Settings navigation and the appearance panel are translated, and
   `scripts/check-i18n.mjs` tracks the rest so it cannot grow. See [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **0.6.6 released** (2026-12-05): an entity list opens as a picture grid by default — the list is one toggle away and remembered per view — and a run can be deleted from the Games sidebar, including one whose pack was uninstalled, with a confirmation that names what is removed and what stays.
 - **0.6.5 released** (2026-12-04): a game's entity lists can be shown as a picture grid — a list/grid toggle on every `entity_list` view, remembered per view — and a locked entity says on screen what unlocks it, in the row, the grid card and the detail header.
 - **0.6.4 released** (2026-12-03): Settings → About can check for updates and install one in the desktop app, and reports in the panel rather than a Windows dialog; its two long capability lists moved behind a disclosure.
 - **0.6.3 released** (2026-12-02): the interface translation is complete — every screen, dialog, menu, empty state and toast reads in English or 简体中文, strings chosen by a ternary are covered, and `scripts/check-i18n.mjs` fails the build on a new English literal.
