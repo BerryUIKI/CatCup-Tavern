@@ -430,6 +430,7 @@ dependencies = [
 name = "catcup-desktop"
 version = "0.6.6"
 dependencies = [
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -437,6 +438,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "tokio",
  "windows-sys 0.61.2",
 ]
 

@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod chrome;
+mod updates;
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -64,7 +65,11 @@ impl ShellLog {
 fn open_log_file(data_dir: &Path) -> Option<File> {
     let path = data_dir.join("shell.log");
     rotate_log(&path);
-    OpenOptions::new().create(true).append(true).open(&path).ok()
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .ok()
 }
 
 /// Keep the log from growing across launches.
@@ -73,7 +78,9 @@ fn open_log_file(data_dir: &Path) -> Option<File> {
 /// means a chatty launch cannot fill the disk.
 fn rotate_log(path: &Path) {
     const LIMIT: u64 = 4 * 1024 * 1024;
-    let too_big = std::fs::metadata(path).map(|meta| meta.len() > LIMIT).unwrap_or(false);
+    let too_big = std::fs::metadata(path)
+        .map(|meta| meta.len() > LIMIT)
+        .unwrap_or(false);
     if !too_big {
         return;
     }
@@ -103,13 +110,19 @@ fn plain_path(path: &std::path::Path) -> PathBuf {
 fn node_binary() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(directory) = exe.parent() {
-            let bundled = directory.join(if cfg!(windows) { "catcup-node.exe" } else { "catcup-node" });
+            let bundled = directory.join(if cfg!(windows) {
+                "catcup-node.exe"
+            } else {
+                "catcup-node"
+            });
             if bundled.exists() {
                 return plain_path(&bundled);
             }
         }
     }
-    std::env::var("CATCUP_NODE").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("node"))
+    std::env::var("CATCUP_NODE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("node"))
 }
 
 /// The server entry: bundled resources when packaged, the workspace build when
@@ -164,8 +177,14 @@ fn start_server(app: &tauri::App) -> Result<(Child, u16), String> {
         .env("CATCUP_DESKTOP", "1")
         // The page draws the title bar, and the shell hit-tests it. Both read
         // these numbers, so they are passed rather than duplicated.
-        .env("CATCUP_TITLE_BAR_HEIGHT", chrome::TITLE_BAR_HEIGHT.to_string())
-        .env("CATCUP_TITLE_BAR_BUTTON_WIDTH", chrome::BUTTON_WIDTH.to_string())
+        .env(
+            "CATCUP_TITLE_BAR_HEIGHT",
+            chrome::TITLE_BAR_HEIGHT.to_string(),
+        )
+        .env(
+            "CATCUP_TITLE_BAR_BUTTON_WIDTH",
+            chrome::BUTTON_WIDTH.to_string(),
+        )
         .env("CATCUP_TITLE_BAR_BUTTON_ORDER", chrome::BUTTON_ORDER)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -290,7 +309,9 @@ fn show_message<R: Runtime>(app: &AppHandle<R>, message: String, kind: MessageDi
 /// `Ok(None)` means this build is current. The version compared is the shell's
 /// own, not the server's: they are released together, but only the app version
 /// decides whether an update installs.
-async fn find_update<R: Runtime>(app: &AppHandle<R>) -> Result<Option<tauri_plugin_updater::Update>, String> {
+async fn find_update<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<Option<tauri_plugin_updater::Update>, String> {
     let updater = app
         .updater()
         .map_err(|error| format!("Could not start the update check: {error}"))?;
@@ -307,13 +328,16 @@ async fn find_update<R: Runtime>(app: &AppHandle<R>) -> Result<Option<tauri_plug
 /// Windows the installer does not return — it exits the app and starts it again
 /// — so the returned version is only reachable on the platforms that ship a
 /// bundle this shell replaces in place.
-async fn install_update<R: Runtime>(app: &AppHandle<R>, update: tauri_plugin_updater::Update) -> Result<String, String> {
+///
+/// The `Update` is passed in because the plugin verifies the bytes against the
+/// signature that `Update` carries; the same manifest entry that produced the
+/// download has to be the one that installs it.
+async fn install_update<R: Runtime>(
+    app: &AppHandle<R>,
+    update: tauri_plugin_updater::Update,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
     let version = update.version.clone();
-    let bytes = update
-        .download(|_, _| {}, || {})
-        .await
-        .map_err(|error| format!("CatCup Tavern {version} could not be downloaded: {error}"))?;
-
     stop_sidecar(app);
 
     update
@@ -326,14 +350,24 @@ async fn install_update<R: Runtime>(app: &AppHandle<R>, update: tauri_plugin_upd
 ///
 /// Runs in the background so the menu stays responsive, and uses a dialog
 /// rather than the page because the tray is reachable with no window open and a
-/// release build has no console to report to.
+/// release build has no console to report to. It keeps its old behaviour — a
+/// release it finds is installed, not merely downloaded — because a person who
+/// picks "Check for Updates…" has already asked to update; the automatic mode
+/// only governs checks nobody asked for.
 fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
+        // The tray's own dialog is the report, so the automatic path's
+        // announcement is not needed here and the check only looks: the install
+        // below fetches the release with the `Update` it was found through.
         let update = match find_update(&handle).await {
             Ok(Some(update)) => update,
             Ok(None) => {
-                show_message(&handle, "CatCup Tavern is up to date.".into(), MessageDialogKind::Info);
+                show_message(
+                    &handle,
+                    "CatCup Tavern is up to date.".into(),
+                    MessageDialogKind::Info,
+                );
                 return;
             }
             Err(message) => {
@@ -342,10 +376,29 @@ fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
             }
         };
 
-        if let Err(message) = install_update(&handle, update).await {
+        let bytes = match updates::download_update(&update).await {
+            Ok(bytes) => bytes,
+            Err(message) => {
+                show_message(&handle, message, MessageDialogKind::Error);
+                return;
+            }
+        };
+        if let Err(message) = install_update(&handle, update, bytes).await {
             show_message(&handle, message, MessageDialogKind::Error);
         }
     });
+}
+
+/// The state Settings → About draws, without touching the network.
+#[tauri::command]
+async fn update_status(app: AppHandle) -> Result<serde_json::Value, String> {
+    let state = app.state::<updates::UpdateState>();
+    let current = app.package_info().version.to_string();
+    Ok(updates::status_json(
+        &current,
+        &state.prefs(),
+        state.found().as_ref(),
+    ))
 }
 
 /// The update check Settings → About offers.
@@ -355,24 +408,35 @@ fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
 /// stays on screen and reads in the interface's language; the error string is
 /// the shell's own line, which the page shows beneath its translated sentence.
 ///
-/// `serde_json::Value` rather than a struct with a derived `Serialize`: the
-/// crate already depends on `serde_json`, and a command that returns three
-/// fields does not need `serde` added to the dependency list for it.
+/// A check also runs on launch and every day on its own (see `updates.rs`), and
+/// this shares its implementation, so a manual check and an automatic one cannot
+/// disagree about what is waiting.
 #[tauri::command]
 async fn update_check(app: AppHandle) -> Result<serde_json::Value, String> {
     let current = app.package_info().version.to_string();
-    match find_update(&app).await? {
-        Some(update) => Ok(serde_json::json!({
-            "current": current,
-            "version": update.version,
-            "notes": update.body,
-        })),
-        None => Ok(serde_json::json!({
-            "current": current,
-            "version": serde_json::Value::Null,
-            "notes": serde_json::Value::Null,
-        })),
-    }
+    let log = update_log(&app);
+    updates::check_and_download(&app, &log).await?;
+    let state = app.state::<updates::UpdateState>();
+    Ok(updates::status_json(
+        &current,
+        &state.prefs(),
+        state.found().as_ref(),
+    ))
+}
+
+/// Turn the automatic update check on, off, or onto reporting only.
+#[tauri::command]
+async fn update_set_mode(app: AppHandle, mode: String) -> Result<serde_json::Value, String> {
+    let parsed = updates::Mode::parse(&mode)
+        .ok_or_else(|| format!("{mode} is not one of off, check or download."))?;
+    let state = app.state::<updates::UpdateState>();
+    let prefs = state.set_mode(&app, parsed)?;
+    let current = app.package_info().version.to_string();
+    Ok(updates::status_json(
+        &current,
+        &prefs,
+        state.found().as_ref(),
+    ))
 }
 
 /// Download and install the release `update_check` found, returning its version.
@@ -382,10 +446,29 @@ async fn update_check(app: AppHandle) -> Result<serde_json::Value, String> {
 /// shows it.
 #[tauri::command]
 async fn update_install(app: AppHandle) -> Result<String, String> {
-    let update = find_update(&app)
-        .await?
-        .ok_or_else(|| "CatCup Tavern is already on the newest release.".to_string())?;
-    install_update(&app, update).await
+    let log = update_log(&app);
+    updates::install_found(&app, &log).await
+}
+
+/// The shell log the update code writes to, beside the data directory.
+///
+/// `start_server` opens the same file for the server's pipes; this is a second
+/// handle to it, for the lines the update loop writes when the window is not
+/// there to read them. The directory is resolved the same way the server's is,
+/// so `CATCUP_DATA_DIR` puts both logs in the folder it names rather than
+/// splitting them across two.
+fn update_log<R: Runtime>(app: &AppHandle<R>) -> ShellLog {
+    let from_env = std::env::var("CATCUP_DATA_DIR")
+        .ok()
+        .map(|value| value.trim().to_string());
+    let dir = match from_env.filter(|value| !value.is_empty()) {
+        Some(value) => PathBuf::from(value),
+        None => app
+            .path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir()),
+    };
+    ShellLog::open(&dir)
 }
 
 /// Put an icon in the notification area, with a menu that can open the window
@@ -474,7 +557,9 @@ fn card_path(raw: &str) -> Option<PathBuf> {
     }
 
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-    CARD_EXTENSIONS.contains(&extension.as_str()).then_some(path)
+    CARD_EXTENSIONS
+        .contains(&extension.as_str())
+        .then_some(path)
 }
 
 /// The card paths among a set of arguments.
@@ -482,7 +567,9 @@ fn card_path(raw: &str) -> Option<PathBuf> {
 /// The executable path that every launch carries is filtered out by the
 /// extension check, so callers do not have to skip the first argument.
 fn card_paths(args: &[String]) -> Vec<PathBuf> {
-    args.iter().filter_map(|argument| card_path(argument)).collect()
+    args.iter()
+        .filter_map(|argument| card_path(argument))
+        .collect()
 }
 
 /// Ask the page to import these cards, then reload it so the library shows them.
@@ -583,12 +670,15 @@ fn main() {
         // Both are mandatory: the plugin panics at startup rather than quietly
         // disabling updates if either is missing.
         .plugin(tauri_plugin_updater::Builder::new().build())
-        // Settings → About's update button. The tray calls the same functions
-        // directly, so both surfaces check, download and install the same way;
-        // this only adds the page's way of asking. The commands are reachable
-        // from the page's remote (loopback) origin only through the `about`
-        // capability, and they are the one permission it carries.
-        .invoke_handler(tauri::generate_handler![update_check, update_install])
+        // Settings → About's update panel and the automatic check. The commands
+        // are reachable from the page's remote (loopback) origin only through
+        // the `about` capability, and they are the only commands it carries.
+        .invoke_handler(tauri::generate_handler![
+            update_status,
+            update_check,
+            update_install,
+            update_set_mode
+        ])
         // Closing the window hides it to the tray instead of quitting, so the
         // server keeps streaming while the window is out of the way. Quit from
         // the tray calls `exit` directly, which does not raise this event.
@@ -599,6 +689,15 @@ fn main() {
             }
         })
         .setup(|app| {
+            // The automatic update preference. Managed here, before the window
+            // exists, because `update_status` answers from it as soon as the
+            // page loads. A missing or unreadable `updates.json` reads as the
+            // default (check and download) and never fails the launch.
+            let update_prefs = updates::prefs_path(app.handle())
+                .map(|path| updates::read_prefs(&path))
+                .unwrap_or_default();
+            app.manage(updates::UpdateState::new(update_prefs));
+
             let (child, port) = start_server(app).map_err(Box::<dyn std::error::Error>::from)?;
             println!("[shell] server ready on port {port}");
 
@@ -640,6 +739,13 @@ fn main() {
             drop(window);
 
             install_tray(app)?;
+
+            // The automatic update check: once a launch, then once a day.
+            // Started after the tray, so a failure to build the window never
+            // leaves a loop behind, and it reads the mode on every turn so a
+            // change from About takes effect without a restart.
+            updates::spawn_loop(app.handle().clone(), update_log(app.handle()));
+
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -660,7 +766,10 @@ mod tests {
     /// is exactly the shape that the URL parser used to swallow.
     fn card_file(extension: &str) -> PathBuf {
         let mut path = std::env::temp_dir();
-        path.push(format!("catcup-card-path-{}.{extension}", std::process::id()));
+        path.push(format!(
+            "catcup-card-path-{}.{extension}",
+            std::process::id()
+        ));
         std::fs::write(&path, b"card").expect("could not write the test card");
         path
     }
@@ -697,7 +806,10 @@ mod tests {
     #[test]
     fn ignores_arguments_that_are_not_files() {
         // A second launch forwards the whole command line, executable first.
-        let args = vec!["C:\\Program Files\\CatCup\\catcup-desktop.exe".to_string(), "--flag".to_string()];
+        let args = vec![
+            "C:\\Program Files\\CatCup\\catcup-desktop.exe".to_string(),
+            "--flag".to_string(),
+        ];
         assert!(card_paths(&args).is_empty());
     }
 }
@@ -709,8 +821,9 @@ mod job {
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
 
     /// A job object that kills everything inside it when its last handle closes.

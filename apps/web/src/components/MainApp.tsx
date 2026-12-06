@@ -40,6 +40,7 @@ import {
     useShareItem,
     useUpdateSettings,
 } from '../hooks/data';
+import { useUpdateNotice } from '../hooks/useUpdateNotice';
 import { useI18n } from '../i18n/I18nProvider';
 import { ApiError } from '../lib/api';
 import { pluralize } from '../lib/format';
@@ -92,6 +93,9 @@ export function MainApp() {
     const pushToast = useAppStore((state) => state.pushToast);
     const { t, tp } = useI18n();
     const pushErrorToast = useErrorToast();
+    // The desktop shell's background download, announced once. A browser has no
+    // shell to ask, so this is inert there.
+    useUpdateNotice();
 
     const authStatus = useAuthStatus();
     // An open desktop session has no password, so there is nothing to sign out
