@@ -1,13 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { queryKeys, useSetPassword } from '../hooks/data';
 import { aboutText } from '../i18n/en';
 import { useI18n } from '../i18n/I18nProvider';
 import { zhAboutText } from '../i18n/zh-CN';
 import { api } from '../lib/api';
-import { canCheckForUpdates, checkForUpdates, installUpdate } from '../lib/updates';
+import {
+    canCheckForUpdates,
+    checkForUpdates,
+    getUpdateStatus,
+    installUpdate,
+    onUpdateReady,
+    setUpdateMode,
+    type UpdateMode,
+    type UpdateStatus,
+} from '../lib/updates';
+import { Select, type SelectOption } from './Select';
 import { Spinner } from './Spinner';
 
 /**
@@ -71,38 +81,96 @@ export function AboutTab() {
 }
 
 /**
- * The version this install is, and the update check.
+ * The version this install is, whether a newer one exists, and how the shell
+ * looks for it on its own.
  *
- * Two shapes, one panel. The desktop shell can look for a release and install
- * it, so it gets a button; a browser is served by whatever server it is talking
- * to, so it gets the version and a line saying where updates come from. The
- * check reports in the panel rather than a native dialog, because it is a
- * low-stakes question asked inside the interface and its answer should stay
- * where it was asked.
+ * Two shapes, one panel. The desktop shell can look for a release, download it
+ * and install it, so it gets a button and the automatic-check row; a browser is
+ * served by whatever server it is talking to, so it gets the version and a line
+ * saying where updates come from. The check reports in the panel rather than a
+ * native dialog, because it is a low-stakes question asked inside the interface
+ * and its answer should stay where it was asked.
+ *
+ * The panel opens on what the shell already knows, not on a fresh request: the
+ * automatic check runs on launch and daily, so by the time anyone opens About a
+ * download may already be waiting. Clicking **Check for updates** is the way to
+ * ask again, and it shares its implementation with the automatic one.
  */
 function UpdatePanel({ serverVersion }: { serverVersion: string }) {
     const { t } = useI18n();
     const desktop = canCheckForUpdates();
+    const [status, setStatus] = useState<UpdateStatus | null>(null);
     const [checking, setChecking] = useState(false);
+    const [savingMode, setSavingMode] = useState(false);
     const [installing, setInstalling] = useState(false);
-    // `found` is the shell's answer. `version` is what the shell says it runs,
-    // which differs from the server's only if the two halves were mixed.
-    const [found, setFound] = useState<{ version: string | null; notes: string | null } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [installed, setInstalled] = useState<string | null>(null);
+
+    // The state the shell holds, read once when the panel appears and kept
+    // current by the announcement a finished background download emits.
+    useEffect(() => {
+        if (!desktop) {
+            return;
+        }
+        let live = true;
+        void getUpdateStatus()
+            .then((next) => {
+                if (live) {
+                    setStatus(next);
+                }
+            })
+            .catch(() => {
+                // A shell that cannot answer yet (the window is still loading)
+                // is not an error worth showing; the button asks again.
+            });
+
+        let stop: (() => void) | null = null;
+        void onUpdateReady(() => {
+            // Re-read rather than building the status from the event: the
+            // event carries the version and notes, and the shell is the only
+            // place that knows whether the bytes are really there.
+            void getUpdateStatus()
+                .then((next) => {
+                    if (live) {
+                        setStatus(next);
+                    }
+                })
+                .catch(() => {});
+        }).then((off) => {
+            stop = off;
+            if (!live) {
+                off();
+            }
+        });
+
+        return () => {
+            live = false;
+            stop?.();
+        };
+    }, [desktop]);
 
     const check = async () => {
         setChecking(true);
         setError(null);
         setInstalled(null);
         try {
-            const result = await checkForUpdates();
-            setFound({ version: result.version, notes: result.notes });
+            setStatus(await checkForUpdates());
         } catch (caught) {
-            setFound(null);
             setError(caught instanceof Error ? caught.message : t('about.updateFailed'));
         } finally {
             setChecking(false);
+        }
+    };
+
+    const changeMode = async (mode: UpdateMode) => {
+        setSavingMode(true);
+        setError(null);
+        try {
+            setStatus(await setUpdateMode(mode));
+        } catch (caught) {
+            setError(caught instanceof Error ? caught.message : t('about.updateModeFailed'));
+        } finally {
+            setSavingMode(false);
         }
     };
 
@@ -112,13 +180,21 @@ function UpdatePanel({ serverVersion }: { serverVersion: string }) {
         try {
             const version = await installUpdate();
             // Windows does not come back from this: the installer exits the app.
-            setInstalled(version || (found?.version ?? ''));
+            setInstalled(version || (status?.version ?? ''));
         } catch (caught) {
             setError(caught instanceof Error ? caught.message : t('about.installFailed'));
         } finally {
             setInstalling(false);
         }
     };
+
+    const available = status?.version ?? null;
+    const downloaded = status?.downloaded ?? false;
+    const modes: SelectOption<UpdateMode>[] = [
+        { value: 'download', label: t('about.modeDownload'), description: t('about.modeDownloadHint') },
+        { value: 'check', label: t('about.modeCheck'), description: t('about.modeCheckHint') },
+        { value: 'off', label: t('about.modeOff'), description: t('about.modeOffHint') },
+    ];
 
     return (
         <section className="rounded-xl border border-brass/25 bg-brass/5 p-4">
@@ -144,44 +220,62 @@ function UpdatePanel({ serverVersion }: { serverVersion: string }) {
 
             {desktop ? null : <p className="mt-2 text-footnote leading-relaxed text-muted">{t('about.desktopOnly')}</p>}
 
-            {found ? (
+            {desktop ? (
                 <div className="mt-3 border-t border-line-soft pt-3">
-                    {found.version ? (
-                        <>
-                            <p className="text-sm text-parchment">
-                                {t('about.updateAvailable', { version: found.version })}
-                            </p>
-                            {found.notes ? (
-                                <details className="mt-2">
-                                    <summary className="cursor-pointer text-xs text-parchment-dim">
-                                        {t('about.updateNotes')}
-                                    </summary>
-                                    <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-muted">
-                                        {found.notes}
-                                    </p>
-                                </details>
-                            ) : null}
-                            <div className="mt-3 flex flex-wrap items-center gap-3">
-                                <button
-                                    type="button"
-                                    className="btn-primary"
-                                    onClick={() => void install()}
-                                    disabled={installing || installed !== null}
-                                >
-                                    {installing ? <Spinner size={14} /> : null}
-                                    {installing ? t('about.installing') : t('about.installUpdate')}
-                                </button>
-                                <span className="text-footnote text-muted">
-                                    {installed
-                                        ? t('about.installedRestart', { version: installed })
-                                        : t('about.restartHint')}
-                                </span>
-                            </div>
-                        </>
-                    ) : (
-                        <p className="text-sm text-sage">{t('about.upToDate')}</p>
-                    )}
+                    <Select
+                        value={status?.mode ?? 'download'}
+                        options={modes}
+                        onChange={(mode) => void changeMode(mode)}
+                        label={t('about.autoUpdate')}
+                        description={t('about.autoUpdateHint')}
+                        disabled={savingMode || status === null}
+                        id="about-auto-update"
+                    />
                 </div>
+            ) : null}
+
+            {available ? (
+                <div className="mt-3 border-t border-line-soft pt-3">
+                    <p className="text-sm text-parchment">{t('about.updateAvailable', { version: available })}</p>
+                    {status?.notes ? (
+                        <details className="mt-2">
+                            <summary className="cursor-pointer text-xs text-parchment-dim">
+                                {t('about.updateNotes')}
+                            </summary>
+                            <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-muted">
+                                {status.notes}
+                            </p>
+                        </details>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => void install()}
+                            disabled={installing || installed !== null}
+                        >
+                            {installing ? <Spinner size={14} /> : null}
+                            {installing ? t('about.installing') : t('about.installAndRestart')}
+                        </button>
+                        <span className="text-footnote text-muted">
+                            {installed
+                                ? t('about.installedRestart', { version: installed })
+                                : downloaded
+                                  ? t('about.updateDownloaded')
+                                  : t('about.restartHint')}
+                        </span>
+                    </div>
+                </div>
+            ) : null}
+
+            {desktop && !available && !checking && status && status.lastCheck === 0 ? (
+                <p className="mt-3 border-t border-line-soft pt-3 text-footnote leading-relaxed text-muted">
+                    {t('about.notCheckedYet')}
+                </p>
+            ) : null}
+
+            {desktop && !available && !checking && status && status.lastCheck > 0 ? (
+                <p className="mt-3 border-t border-line-soft pt-3 text-sm text-sage">{t('about.upToDate')}</p>
             ) : null}
 
             {error ? (
