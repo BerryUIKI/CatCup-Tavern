@@ -100,15 +100,16 @@ export function taskRefusal(
     if (completed.has(found.task.id)) {
         return 'That practice is already done.';
     }
+    if (found.task.kind === 'composite' && found.task.children?.length) {
+        return 'Finish the child tasks to complete this practice.';
+    }
     if (!hasCompletionSet) {
-        // Without a completion set there is no record to check, so a task is
-        // repeatable; refusing would make the only playable game an empty one.
+        // Without a completion set there is no record to check, so a leaf task
+        // stays repeatable and ungated.
         return null;
     }
-    // Every ancestor has to be done first — a composite is its children, so a
-    // child cannot be finished before the thing that lists it.
     for (const ancestor of found.ancestors) {
-        if (!completed.has(ancestor.id)) {
+        if (ancestor.kind !== 'composite' && !completed.has(ancestor.id)) {
             return `Finish "${ancestor.label}" first.`;
         }
     }
@@ -169,20 +170,43 @@ export function applyCompletion(input: {
     state: StoredState;
     declarations: Parameters<typeof applyEffects>[0]['declarations'];
     namespace: string;
-    task: GameTaskDefinition;
+    found: FoundTask;
 }): { result: ReturnType<typeof applyEffects> } | { refusal: string } {
-    const hasCompletionSet = completionKey(input.declarations) !== null;
+    const { state, declarations, namespace, found } = input;
+    const hasCompletionSet = completionKey(declarations) !== null;
+    const apply = (task: GameTaskDefinition, current: StoredState) =>
+        applyEffects({ state: current, declarations, namespace, effects: completionEffects(task, hasCompletionSet) });
+    let recording = found.task;
     try {
-        const result = applyEffects({
-            state: input.state,
-            declarations: input.declarations,
-            namespace: input.namespace,
-            effects: completionEffects(input.task, hasCompletionSet),
-        });
+        const result = apply(recording, state);
+        if (!hasCompletionSet) {
+            return { result };
+        }
+
+        const changes = new Map(result.changes.map((change) => [change.key, change]));
+        for (const parent of [...found.ancestors].reverse()) {
+            const completed = completedTasks(result.state, namespace, declarations);
+            if (parent.kind !== 'composite' || !parent.children?.every((child) => completed.has(child.id))) {
+                break;
+            }
+            if (completed.has(parent.id)) {
+                continue;
+            }
+            recording = parent;
+            const next = apply(parent, result.state);
+            result.state = next.state;
+            for (const change of next.changes) {
+                const previous = changes.get(change.key);
+                changes.set(change.key, previous ? { ...change, before: previous.before } : change);
+            }
+            result.directives.push(...next.directives);
+            result.picks.push(...next.picks);
+        }
+        result.changes = [...changes.values()];
         return { result };
     } catch (error) {
         if (error instanceof EffectRejectedError) {
-            return { refusal: `"${input.task.label}" could not be recorded: ${error.reason}` };
+            return { refusal: `"${recording.label}" could not be recorded: ${error.reason}` };
         }
         throw error;
     }

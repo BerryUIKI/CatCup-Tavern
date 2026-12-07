@@ -536,7 +536,7 @@ Slices are ordered so each one ships something usable, and so the state layer ex
 2. **Plugin format, loader and install** — `.catcup` parsing with its `format` discriminator, `formatVersion` and `engine.min` checks, install/uninstall, and the Games tab listing what is installed. Nothing renders yet.
 3. **State, saves and checkpoints** — `games/<gameId>/`, the state write path, automatic checkpoints and the eviction ring.
 4. **Views and the Games surface** — `entity_list`, `entity_detail`, `gallery`, `progress`, `schedule`, `meter`, `feed`, `wardrobe`. A pack becomes browsable.
-5. **The task runner** — `instant`, `duration`, `timed`, `sequence`, `rhythm`, `counter`, `composite`. A pack becomes completable, with no model involved.
+5. **The task runner** — `instant`, `duration`, `timed`, `sequence`, `rhythm`, `counter`, `composite`. A pack becomes completable, with no model involved. A composite must allow its children to run before it is done; the last child records and rewards newly completed parents in the same write ([#242](https://github.com/BerryUIKI/CatCup-Tavern/issues/242)).
 6. **Tools, the sentinel block, and the director** — action parsing and validation, the five effect kinds, and Story mode as the built-in plugin. The AI starts changing state.
 7. **Media** — `media/index.json` verification and the read-only route, so packs carry pictures and audio.
 8. **Rollback** — both behaviours in the UI.

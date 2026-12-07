@@ -266,6 +266,25 @@ export async function commitState(
     });
 }
 
+/** Read, resolve and record a task against the latest state under the save's lock. */
+export async function commitTaskCompletion<T extends { state: StoredState }>(
+    id: string,
+    complete: () => Promise<{ result: T; label: string }>,
+): Promise<(T & { checkpoint: GameCheckpoint }) | null> {
+    let directory: string;
+    try {
+        directory = saveDirectory(id);
+    } catch {
+        return null;
+    }
+    return withFileLock(directory, async () => {
+        const { result, label } = await complete();
+        await writeJsonFile(stateFile(id), result.state);
+        const checkpoint = await writeCheckpoint(id, result.state, { kind: 'auto', reason: 'task-completed', label });
+        return { ...result, checkpoint };
+    });
+}
+
 /**
  * Write a checkpoint and evict what the ring no longer keeps.
  *

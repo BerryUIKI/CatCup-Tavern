@@ -1,4 +1,4 @@
-import type { GameStateDeclaration } from '@catcup/shared';
+import type { GameStateDeclaration, GameTaskDefinition } from '@catcup/shared';
 import { describe, expect, it } from 'vitest';
 
 import { applyEffects, initialState } from './state.js';
@@ -125,9 +125,15 @@ describe('taskRefusal', () => {
         expect(taskRefusal(found('b'), completedTasks(emptyState(), NS, DECLS), true)).toContain('Subject two');
     });
 
-    it('refuses a child until its parent is done', () => {
-        const completed = new Set(['a']);
-        expect(taskRefusal(found('child'), completed, true)).toContain('The whole drill');
+    it('allows a child and refuses direct completion of its non-empty composite', () => {
+        expect(taskRefusal(found('child'), new Set(), true)).toBeNull();
+        expect(taskRefusal(found('composite'), new Set(), true)).toContain('child tasks');
+        expect(taskRefusal(found('composite'), new Set(), false)).toContain('child tasks');
+    });
+
+    it('allows direct completion of an empty composite', () => {
+        const foundEmpty = found('composite');
+        expect(taskRefusal({ ...foundEmpty, task: { ...foundEmpty.task, children: [] } }, new Set(), true)).toBeNull();
     });
 });
 
@@ -153,12 +159,66 @@ describe('durationRefusal', () => {
 });
 
 describe('applyCompletion', () => {
+    const index = indexTasks(ENTITIES);
+    const leaf = (id: string): GameTaskDefinition => ({
+        id,
+        kind: 'instant',
+        label: id,
+        onComplete: [{ kind: 'state', key: 'credits', op: 'add', by: 1 }],
+        dismissCost: [],
+    });
+    const first = leaf('first');
+    const second = leaf('second');
+    const inner: GameTaskDefinition = { ...leaf('inner'), kind: 'composite', children: [first, second] };
+    const outer: GameTaskDefinition = { ...leaf('outer'), kind: 'composite', children: [inner] };
+    const complete = (
+        task: GameTaskDefinition,
+        ancestors: GameTaskDefinition[],
+        state = emptyState(),
+        declarations = DECLS,
+    ) => applyCompletion({ state, declarations, namespace: NS, found: { task, ancestors, entity: ENTITIES[0]! } });
+
+    it('awards the first child alone, then cascades inside out with one change per key', () => {
+        const before = complete(first, [outer, inner]);
+        if (!('result' in before)) throw new Error(before.refusal);
+        expect(before.result.state['ex.completed']).toEqual(['first']);
+        const after = complete(second, [outer, inner], before.result.state);
+        if (!('result' in after)) throw new Error(after.refusal);
+        expect(after.result.state['ex.completed']).toEqual(['first', 'second', 'inner', 'outer']);
+        expect(after.result.changes.filter(({ key }) => key === 'ex.credits')).toEqual([
+            { key: 'ex.credits', before: 1, after: 4 },
+        ]);
+    });
+
+    it('discards staged completions if an ancestor reward fails', () => {
+        const state = Object.assign(emptyState(), { 'ex.completed': ['first'] });
+        const broken = { ...outer, onComplete: [{ kind: 'state' as const, key: 'gold', op: 'add' as const, by: 1 }] };
+        expect(complete(second, [broken, inner], state)).toEqual({
+            refusal: expect.stringContaining('"outer"'),
+        });
+        expect(state['ex.completed']).toEqual(['first']);
+        expect(state['ex.credits']).toBe(0);
+    });
+
+    it('does not pay a parent already recorded', () => {
+        const state = { ...emptyState(), 'ex.completed': ['first', 'inner'] };
+        const after = complete(second, [outer, inner], state);
+        if (!('result' in after)) throw new Error(after.refusal);
+        expect(after.result.state['ex.credits']).toBe(2);
+        expect(after.result.state['ex.completed']).toEqual(['first', 'inner', 'second', 'outer']);
+    });
+
+    it('records an empty composite like a leaf', () => {
+        const after = complete({ ...inner, children: [] }, []);
+        if (!('result' in after)) throw new Error(after.refusal);
+        expect(after.result.state['ex.completed']).toEqual(['inner']);
+    });
     it('records the task and awards its effects in one state', () => {
         const applied = applyCompletion({
             state: emptyState(),
             declarations: DECLS,
             namespace: NS,
-            task: ENTITIES[0]!.tasks[0]!,
+            found: index.get('a')!,
         });
         if (!('result' in applied)) {
             throw new Error('expected a completion');
@@ -175,7 +235,7 @@ describe('applyCompletion', () => {
             onComplete: [{ kind: 'state' as const, key: 'gold', op: 'add' as const, by: 1 }],
             dismissCost: [],
         };
-        const applied = applyCompletion({ state: emptyState(), declarations: DECLS, namespace: NS, task: broken });
+        const applied = complete(broken, []);
         expect('refusal' in applied && applied.refusal).toContain('gold');
     });
 
@@ -185,7 +245,7 @@ describe('applyCompletion', () => {
             state: initialState(noSet, NS),
             declarations: noSet,
             namespace: NS,
-            task: ENTITIES[0]!.tasks[0]!,
+            found: index.get('a')!,
         });
         if (!('result' in applied)) {
             throw new Error('expected a completion');

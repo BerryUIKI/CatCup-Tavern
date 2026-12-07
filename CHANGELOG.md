@@ -14,6 +14,10 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 - The About panel's install button reads **Install and restart**, and says when the installer is already downloaded instead of implying a wait. The tray's **Check for Updates…** is unchanged — it still checks and installs, because picking it is already a request to update.
 
+### Fixed
+
+- **Composite tasks no longer block their own children.** Finishing the last child records and rewards newly completed parent tasks in the same save and checkpoint. The runner shows each child's own completion status without duplicating its controls.
+
 ## 0.6.6 — 2026-12-05
 
 ### Summary

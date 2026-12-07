@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 
 import type { FastifyInstance } from 'fastify';
+import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createProfileDataDir, fixturePath, TEST_PROFILE_ID } from '../testHelpers/profile.js';
@@ -229,6 +230,88 @@ describe('deleting a save', () => {
 
         const packs = (await call('GET', '/api/game-packs')).json() as { packs: Array<{ id: string }> };
         expect(packs.packs.map((pack) => pack.id)).toContain('sample-tavern-lessons');
+    });
+});
+
+describe('composite completion', () => {
+    it('serializes sibling completions and checkpoints the parent reward with the last child', async () => {
+        const files = {
+            'manifest.json': {
+                format: 'catcup.game',
+                formatVersion: 1,
+                id: 'composite-test',
+                name: 'Composite Test',
+                version: '1.0.0',
+                namespace: 'ct',
+                state: 'state.json',
+                views: 'views.json',
+                content: ['content/test.json'],
+            },
+            'state.json': {
+                keys: {
+                    completed: { type: 'set', of: 'string', default: [] },
+                    credits: { type: 'integer', default: 0 },
+                },
+            },
+            'views.json': { mainView: 'runner', views: { runner: { view: 'task_runner' } } },
+            'content/test.json': {
+                entities: [
+                    {
+                        id: 'first',
+                        name: 'First',
+                        tasks: [
+                            {
+                                id: 'parent',
+                                label: 'Parent',
+                                kind: 'composite',
+                                children: ['left', 'right'].map((id) => ({ id, label: id, kind: 'instant' })),
+                                onComplete: [{ kind: 'state', key: 'credits', op: 'add', by: 5 }],
+                            },
+                        ],
+                    },
+                    {
+                        id: 'next',
+                        name: 'Next',
+                        requires: ['parent'],
+                        tasks: [{ id: 'next-task', label: 'Next task', kind: 'instant' }],
+                    },
+                ],
+            },
+        };
+        const { previewPack, installPack } = await import('../storage/gamePacks.js');
+        const pack = await previewPack(
+            Buffer.from(
+                zipSync(
+                    Object.fromEntries(
+                        Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value))]),
+                    ),
+                ),
+            ),
+        );
+        expect(pack.problems).toEqual([]);
+        await installPack(pack.pack);
+        const created = await call('POST', '/api/games', { packId: 'composite-test', name: 'Composite' });
+        expect(created.statusCode).toBe(201);
+        const saveUrl = `/api/games/${encodeURIComponent(created.json().save.id)}`;
+        const complete = (id: string) => call('POST', `${saveUrl}/tasks/${id}/complete`);
+        expect((await complete('parent')).statusCode).toBe(400);
+        expect((await complete('next-task')).statusCode).toBe(400);
+        const siblings = await Promise.all([complete('left'), complete('right')]);
+        expect(siblings.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+        const { checkpoints } = (await call('GET', `${saveUrl}/saves`)).json();
+        expect(checkpoints).toHaveLength(2);
+        expect(checkpoints[0].state['ct.completed']).toHaveLength(1);
+        expect(checkpoints[0].state['ct.credits']).toBe(0);
+        expect(checkpoints[1].state['ct.completed']).toEqual([
+            ...new Set([
+                ...checkpoints[0].state['ct.completed'],
+                checkpoints[0].state['ct.completed'][0] === 'left' ? 'right' : 'left',
+                'parent',
+            ]),
+        ]);
+        expect(checkpoints[1].state['ct.credits']).toBe(5);
+        expect((await complete('left')).statusCode).toBe(400);
+        expect((await complete('next-task')).statusCode).toBe(200);
     });
 });
 

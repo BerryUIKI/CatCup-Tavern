@@ -70,9 +70,12 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
     const { t } = useI18n();
     const entity = bundle.entities.find((candidate) => candidate.id === entityId) ?? bundle.entities[0] ?? null;
     const tasks = useMemo(() => (entity ? entityTasks(entity) : []), [entity]);
+    const inlineChildren = new Set(
+        tasks.flatMap((task) => (task.kind === 'composite' ? (task.children ?? []).map((child) => child.id) : [])),
+    );
     const shown = taskId
-        ? tasks.filter((task) => task.id === taskId || task.children?.some((c) => c.id === taskId))
-        : tasks;
+        ? tasks.filter((task) => task.id === taskId)
+        : tasks.filter((task) => !inlineChildren.has(task.id));
 
     if (!entity || shown.length === 0) {
         return <p className="p-4 text-sm text-muted">{t('game.noSaveYet')}</p>;
@@ -92,7 +95,7 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
                 <TaskPanel
                     key={task.id}
                     task={task}
-                    done={completed.has(task.id)}
+                    completed={completed}
                     busy={busy}
                     onComplete={onComplete}
                     onDismiss={onDismiss}
@@ -104,13 +107,13 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
 
 function TaskPanel({
     task,
-    done,
+    completed,
     busy,
     onComplete,
     onDismiss,
 }: {
     task: GameTaskDefinition;
-    done: boolean;
+    completed: ReadonlySet<string>;
     busy: boolean;
     onComplete: TaskRunnerProps['onComplete'];
     onDismiss: TaskRunnerProps['onDismiss'];
@@ -119,6 +122,8 @@ function TaskPanel({
     const [started, setStarted] = useState(false);
     const [step, setStep] = useState(0);
     const [count, setCount] = useState(0);
+    const done = completed.has(task.id);
+    const hasChildren = task.kind === 'composite' && Boolean(task.children?.length);
     const seconds = task.seconds ?? 0;
     const { elapsed, reset } = useClock(seconds, started && !done && task.kind !== 'instant');
 
@@ -143,7 +148,7 @@ function TaskPanel({
                 {done ? <span className="text-caption text-sage">{t('game.tasksDone')}</span> : null}
             </div>
 
-            {done ? null : task.kind === 'instant' ? (
+            {done && !hasChildren ? null : task.kind === 'instant' || (task.kind === 'composite' && !hasChildren) ? (
                 <div className="mt-3">
                     <button type="button" className="btn-primary px-3 py-1.5 text-sm" disabled={busy} onClick={finish}>
                         {t('game.finish')}
@@ -250,7 +255,7 @@ function TaskPanel({
                         <li key={child.id}>
                             <TaskPanel
                                 task={child}
-                                done={done}
+                                completed={completed}
                                 busy={busy}
                                 onComplete={onComplete}
                                 onDismiss={onDismiss}
