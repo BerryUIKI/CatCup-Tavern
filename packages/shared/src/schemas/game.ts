@@ -77,6 +77,11 @@ export const gameManifestSchema = z.looseObject({
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
 
+export interface GamePackFieldNote {
+    file: string;
+    path: string;
+}
+
 // --- state.json ------------------------------------------------------------
 
 /**
@@ -255,7 +260,7 @@ export interface GameTaskDefinition {
     [key: string]: unknown;
 }
 
-export const gameTaskSchema: z.ZodType<GameTaskDefinition> = z.looseObject({
+const gameTaskShape = {
     id: z.string().min(1).max(120),
     kind: z.enum(GAME_TASK_KINDS),
     label: z.string().min(1).max(300),
@@ -269,7 +274,8 @@ export const gameTaskSchema: z.ZodType<GameTaskDefinition> = z.looseObject({
     children: z.array(z.lazy(() => gameTaskSchema)).optional(),
     onComplete: z.array(gameEffectSchema).default([]),
     dismissCost: z.array(gameEffectSchema).default([]),
-});
+};
+export const gameTaskSchema: z.ZodType<GameTaskDefinition> = z.looseObject(gameTaskShape);
 
 /**
  * One entity: a course, a class, an item, an achievement.
@@ -356,6 +362,14 @@ export const gameViewSchema = z.looseObject({
     seconds: z.number().int().min(1).max(3600).optional(),
 });
 export type GameView = z.infer<typeof gameViewSchema>;
+
+/** Schema keys for non-blocking import notes. Loose parsing still preserves other keys. */
+export const GAME_PACK_FIELD_KEYS = {
+    manifest: Object.keys(gameManifestSchema.shape),
+    entity: Object.keys(gameEntitySchema.shape),
+    task: Object.keys(gameTaskShape),
+    view: Object.keys(gameViewSchema.shape),
+};
 
 export const gameViewsFileSchema = z.looseObject({
     format: z.literal('catcup.gameViews').default('catcup.gameViews'),

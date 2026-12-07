@@ -123,6 +123,9 @@ export const en = {
         removePackTitle: 'Remove "{name}"?',
         removePackBody: 'Runs started from this pack are kept, but they cannot open until it is installed again.',
         packRemoved: '"{name}" was removed.',
+        packNotesTitle: 'Game pack installed with notes',
+        packNotesDescription:
+            'This version does not recognize these fields. They were kept in the pack but have no effect.',
         packInstalled: '"{name}" was installed.',
         sampleAlready: 'The sample game is already installed.',
         importPack: 'Install a pack',

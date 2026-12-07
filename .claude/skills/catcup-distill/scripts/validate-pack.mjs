@@ -44,6 +44,26 @@ function fail(file, message) {
     PROBLEMS.push(`${file}: ${message}`);
 }
 
+// Kept in sync with GAME_PACK_FIELD_KEYS by skillValidator.test.ts.
+const GAME_FIELDS = {
+    manifest:
+        'format formatVersion id name version namespace engine state tools views content media skins defaultSkin description author license preview',
+    entity: 'id name description tier requires media tags tasks',
+    task: 'id kind label prompt seconds steps bpm beats audio count children onComplete dismissCost',
+    view: 'view title source detail groupBy media taskRunner grades keys seconds',
+};
+
+function fieldPath(parent, key) {
+    return /^[A-Za-z_$][\w$]*$/.test(key) ? (parent ? `${parent}.${key}` : key) : `${parent}[${JSON.stringify(key)}]`;
+}
+
+function noteUnknownFields(file, parent, value, kind) {
+    const known = GAME_FIELDS[kind].split(' ');
+    for (const key of Object.keys(value)) {
+        if (!known.includes(key)) note(file, `${fieldPath(parent, key)}: unknown field (kept but ignored)`);
+    }
+}
+
 function note(file, message) {
     NOTES.push(`${file}: ${message}`);
 }
@@ -420,6 +440,7 @@ function checkManifest(file) {
         fail(file, `formatVersion is ${JSON.stringify(manifest.formatVersion)} — write ${FORMAT_VERSION}`);
     }
 
+    noteUnknownFields(file, '', manifest, 'manifest');
     checkString(file, 'id', manifest.id, 120);
     checkString(file, 'name', manifest.name, 200);
     // `version` has a default in the schema, so a pack without one installs.
@@ -812,6 +833,7 @@ function checkTask(file, where, task, context) {
         return;
     }
 
+    noteUnknownFields(file, where, task, 'task');
     checkString(file, `${where}.id`, task.id, 120);
     checkString(file, `${where}.label`, task.label, 300);
     if (!TASK_KINDS.includes(task.kind)) {
@@ -908,6 +930,7 @@ function checkContent(gameDir, manifest, context) {
             } else {
                 entityIds.add(entity.id);
             }
+            noteUnknownFields(file, where, entity, 'entity');
             checkString(file, `${where}.id`, entity.id, 120, { required: false });
             checkString(file, `${where}.name`, entity.name, 300);
             checkString(file, `${where}.description`, entity.description, 4000, { required: false });
@@ -917,13 +940,6 @@ function checkContent(gameDir, manifest, context) {
 
             if (entity.tier !== undefined && typeof entity.tier !== 'number' && typeof entity.tier !== 'string') {
                 fail(file, `${where}.tier must be a number or a string`);
-            }
-
-            // The one that cost an author an evening: the reference used to
-            // document `actions`, the schema has `tasks`, and a pack written
-            // the old way installs and then shows a button that does nothing.
-            if (entity.actions !== undefined) {
-                fail(file, `${where} uses "actions"; the host reads "tasks", an array of task definitions`);
             }
 
             if (!Array.isArray(entity.tasks)) {
@@ -1000,6 +1016,7 @@ function checkViews(file, manifest, mediaIds) {
             fail(file, `"${name}" is not a view object`);
             continue;
         }
+        noteUnknownFields(file, fieldPath('views', name), view, 'view');
         if (view.type !== undefined && view.view === undefined) {
             fail(file, `"${name}" uses "type"; the host reads "view"`);
             continue;

@@ -30,6 +30,7 @@ import type {
     ExistingInstallPlan,
     ExistingInstallResult,
     GameCheckpoint,
+    GamePackFieldNote,
     GamePackSummary,
     GameSaveBundle,
     GameSaveSummary,
@@ -345,7 +346,7 @@ export const api = {
         import: (file: File, options: { replace?: boolean } = {}) => {
             const form = new FormData();
             form.append('file', file, file.name);
-            return request<{ pack: GamePackSummary; fileName: string }>(
+            return request<{ pack: GamePackSummary; fileName: string; notes?: GamePackFieldNote[] }>(
                 `/game-packs/import${options.replace ? '?replace=1' : ''}`,
                 { method: 'POST', body: form },
             );

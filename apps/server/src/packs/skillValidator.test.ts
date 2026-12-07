@@ -3,6 +3,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { GAME_PACK_FIELD_KEYS } from '@catcup/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { assetPath } from '../assets.js';
@@ -68,6 +69,28 @@ afterEach(async () => {
 });
 
 describe('the distill skill’s game-pack validator', () => {
+    it('keeps the standalone known keys in sync with the schemas', async () => {
+        const source = await readFile(VALIDATOR, 'utf8');
+        for (const [kind, keys] of Object.entries(GAME_PACK_FIELD_KEYS)) {
+            const list = source.match(new RegExp(`^ +${kind}:\\s*'([^']+)'`, 'm'))?.[1];
+            expect(list?.split(' ').sort()).toEqual([...keys].sort());
+        }
+    });
+
+    it('notes a misplaced task requires without rejecting the pack', async () => {
+        const packDir = await copySample();
+        const file = path.join(packDir, 'game', 'content', 'subjects.json');
+        const content = JSON.parse(await readFile(file, 'utf8'));
+        content.entities[0].tasks[0].requires = ['not-a-gate'];
+        await writeFile(file, JSON.stringify(content));
+        const result = runValidator(packDir);
+        expect(result.code).toBe(0);
+        expect(result.problems).toEqual([]);
+        expect(result.notes).toEqual(
+            expect.arrayContaining([expect.stringContaining('entities[0].tasks[0].requires: unknown field')]),
+        );
+    });
+
     it('reports nothing on the sample pack the app itself installs', () => {
         // The sample goes through `parsePack` and `resolveGame` in this build, so
         // the host has already said it is valid. A validator that disagrees is

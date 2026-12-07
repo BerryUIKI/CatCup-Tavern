@@ -1923,7 +1923,7 @@ A game pack is a `catcup.game` archive; [DATA-FORMATS.md](DATA-FORMATS.md#games)
 | -------- | ----------------------------------------------- | ---------------------------- | --------------------------------------- |
 | `GET`    | `/api/game-packs`                               | —                            | `{ packs: GamePackSummary[] }`          |
 | `GET`    | `/api/game-packs/:id`                           | —                            | `{ pack: InstalledGamePack }`           |
-| `POST`   | `/api/game-packs/import[?replace=1]`            | multipart `file`             | `{ pack, fileName }`                    |
+| `POST`   | `/api/game-packs/import[?replace=1]`            | multipart `file`             | `{ pack, fileName, notes }`             |
 | `POST`   | `/api/game-packs/sample`                        | —                            | `{ pack, created }`                     |
 | `DELETE` | `/api/game-packs/:id`                           | —                            | `{ removed: boolean }`                  |
 | `GET`    | `/api/game-packs/:id/media/*`                   | —                            | the declared file, or 404               |
@@ -1945,6 +1945,8 @@ A game pack is a `catcup.game` archive; [DATA-FORMATS.md](DATA-FORMATS.md#games)
 | `GET`    | `/api/groups/:groupId/chats/:chatId/game`       | —                            | `{ game: { gameId } \| null }`          |
 | `PUT`    | `/api/groups/:groupId/chats/:chatId/game`       | `{ gameId: string \| null }` | `{ game }`                              |
 | `GET`    | `/api/groups/:groupId/chats/:chatId/game/trace` | —                            | `{ trace: TurnTrace \| null }`          |
+
+A successful import includes `notes`, an array of `{ file, path }` locations for unknown keys on manifests, entities, tasks (including children), and view definitions. The keys are preserved but ignored; these notes do not block installation.
 
 `POST /api/game-packs/import` has to be told to take a newer version: without `?replace=1`, a second package for an installed id answers **409** and names the version that is there. An unresolvable reference answers **400** with the file, the field and the reason — `POST /api/game-packs/sample` assembles the pack that ships in `assets/samples/sample-game` and installs it through the same reader, so the writer and the reader prove each other.
 

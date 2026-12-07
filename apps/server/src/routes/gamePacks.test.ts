@@ -221,6 +221,54 @@ describe('installing a game pack', () => {
     });
 });
 
+it('installs and preserves unknown fields, reporting their exact paths', async () => {
+    const content = {
+        entities: [
+            {
+                id: 'c1',
+                name: 'Course',
+                typo: true,
+                tasks: [
+                    {
+                        id: 'parent',
+                        label: 'Parent',
+                        kind: 'composite',
+                        typo: true,
+                        children: [
+                            {
+                                id: 'child',
+                                label: 'Child',
+                                kind: 'instant',
+                                requires: ['not-a-gate'],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+    const response = await upload(
+        pack({
+            manifest: { typo: true },
+            files: {
+                'content/classes.json': JSON.stringify(content),
+                'views.json': JSON.stringify({ views: { 'list.main': { view: 'entity_list', typo: true } } }),
+            },
+        }),
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.json().notes).toEqual([
+        { file: 'manifest.json', path: 'typo' },
+        { file: 'content/classes.json', path: 'entities[0].typo' },
+        { file: 'content/classes.json', path: 'entities[0].tasks[0].typo' },
+        { file: 'content/classes.json', path: 'entities[0].tasks[0].children[0].requires' },
+        { file: 'views.json', path: 'views["list.main"].typo' },
+    ]);
+    const installed = await call('GET', '/api/game-packs/example-pack');
+    expect(installed.json().pack.content[0].body.entities[0].tasks[0].children[0].requires).toEqual(['not-a-gate']);
+    await call('DELETE', '/api/game-packs/example-pack');
+});
+
 describe('refusing a package, and writing nothing', () => {
     it('refuses a tool that names a state key nobody declared', async () => {
         const before = await packFolderNames();

@@ -120,6 +120,8 @@ export const zhCNMessages: DeepMirror<Messages> = {
         removePackTitle: '卸载「{name}」？',
         removePackBody: '由它开始的游玩记录会保留，但在重新安装之前无法打开。',
         packRemoved: '「{name}」已卸载。',
+        packNotesTitle: '游戏包已安装，有字段提示',
+        packNotesDescription: '当前版本不识别以下字段。字段已保留，但不会生效。',
         packInstalled: '「{name}」已安装。',
         sampleAlready: '示例游戏已经安装过了。',
         importPack: '安装游戏包',
