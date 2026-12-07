@@ -16,6 +16,7 @@ import { patchChatMetadata, readChat } from '../storage/chats.js';
 import { gamePackMedia, getPack } from '../storage/gamePacks.js';
 import {
     commitState,
+    commitTaskCompletion,
     createSave,
     getSave,
     listCheckpoints,
@@ -337,39 +338,33 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/games/:id/tasks/:taskId/complete', async (request) => {
         const { id, taskId } = taskParams.parse(request.params);
         const body = z.object({ elapsedSeconds: z.number().min(0).max(86400).optional() }).parse(request.body ?? {});
-        const { current, found, completed } = await resolveTask(id, taskId);
+        const completion = await commitTaskCompletion(id, async () => {
+            const { current, found, completed } = await resolveTask(id, taskId);
+            const hasCompletionSet = Object.hasOwn(current.pack.state, 'completed');
+            const refusal = taskRefusal(found, completed, hasCompletionSet);
+            if (refusal) {
+                throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
+            }
+            const timing = durationRefusal(found.task, body.elapsedSeconds);
+            if (timing) {
+                throw badRequest(timing, 'GAME_TASK_TOO_SOON');
+            }
 
-        const hasCompletionSet = Object.hasOwn(current.pack.state, 'completed');
-        const refusal = taskRefusal(found, completed, hasCompletionSet);
-        if (refusal) {
-            throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
-        }
-        const timing = durationRefusal(found.task, body.elapsedSeconds);
-        if (timing) {
-            throw badRequest(timing, 'GAME_TASK_TOO_SOON');
-        }
-
-        const applied = applyCompletion({
-            state: current.state,
-            declarations: current.pack.state,
-            namespace: current.pack.namespace,
-            task: found.task,
+            const applied = applyCompletion({
+                state: current.state,
+                declarations: current.pack.state,
+                namespace: current.pack.namespace,
+                found,
+            });
+            if ('refusal' in applied) {
+                throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
+            }
+            return { result: applied.result, label: found.task.label };
         });
-        if ('refusal' in applied) {
-            throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
+        if (!completion) {
+            throw notFound('Save not found');
         }
-
-        const checkpoint = await commitState(id, applied.result.state, {
-            reason: 'task-completed',
-            label: found.task.label,
-        });
-        return {
-            state: applied.result.state,
-            changes: applied.result.changes,
-            directives: applied.result.directives,
-            picks: applied.result.picks,
-            checkpoint,
-        };
+        return completion;
     });
 
     /**
