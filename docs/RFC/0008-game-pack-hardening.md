@@ -27,16 +27,16 @@ turn a plugin host into a game.
 Each item below was met in a real attempt to build a pack, not by reading the code. The verification
 against this build is in the issue for it; a summary:
 
-| Symptom | Root cause | Severity |
-| ------- | ---------- | -------- |
-| A multi-step task is impossible to finish | `composite` has no finish control, and its children are refused until it is done — a deadlock | **blocks play** |
-| A locked final exam opens on day one | `requires` is read only on entities; a task-level `requires` installs and does nothing | **silent** |
-| Task prompts are placeholder tokens | `$name` is substituted in effects only; `label`/`prompt`/`steps` are literal | author cost |
-| A 30-minute task cannot survive a reload | the clock, counter and step live in component state | **blocks play** |
-| The model awards the same reward twice | the prompt carries the tools, never the state | **silent** |
-| A refused action looks like a success | the rejection is in the trace only; nothing renders `extra.game` | **silent** |
-| A wrong `task.audio` id fails only when played | `task.audio` is never cross-checked against the media index | **silent** |
-| A "schedule" is a lock list | no completion carries a timestamp | author cost |
+| Symptom                                        | Root cause                                                                                    | Severity        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------- |
+| A multi-step task is impossible to finish      | `composite` has no finish control, and its children are refused until it is done — a deadlock | **blocks play** |
+| A locked final exam opens on day one           | `requires` is read only on entities; a task-level `requires` installs and does nothing        | **silent**      |
+| Task prompts are placeholder tokens            | `$name` is substituted in effects only; `label`/`prompt`/`steps` are literal                  | author cost     |
+| A 30-minute task cannot survive a reload       | the clock, counter and step live in component state                                           | **blocks play** |
+| The model awards the same reward twice         | the prompt carries the tools, never the state                                                 | **silent**      |
+| A refused action looks like a success          | the rejection is in the trace only; nothing renders `extra.game`                              | **silent**      |
+| A wrong `task.audio` id fails only when played | `task.audio` is never cross-checked against the media index                                   | **silent**      |
+| A "schedule" is a lock list                    | no completion carries a timestamp                                                             | author cost     |
 
 ## Part 1 — Stop silent failures
 
@@ -169,14 +169,14 @@ was stuck now plays.
 
 Each band is a release-shaped group of PRs; within a band, PRs are one concern each.
 
-| Band | What | Issues | Why here |
-| ---- | ---- | ------ | -------- |
-| **P0 — stop the bleeding** | `composite` cascade · unknown-field notes · task-kind CI fixture | #242, #244, #247 | These are silently wrong in the build people are using today |
-| **P1 — the model plays** | state line · refused-block marker | #245, #243 | Highest gameplay impact per line; unblocks every "the AI is just performing" complaint |
-| **P2 — the author can model** | `when` · `$key` text | #246, #248 | The ceiling on what a pack can express; `when` is the biggest lever |
-| **P3 — progress is real** | in-progress persistence · completion timestamps | #249, #250 | A timer and a counter must survive a reload; timestamps make `schedule` a schedule |
-| **P4 — the two front-end asks** | mode switch · developer panel (State tab reuses the trace) | #251, #170 | The switch is the "red box" ask; it lands after the engine stops failing so it does not open onto a stuck door |
-| **P5 — a game with a voice** | pack cards · game composer · media cross-check · card import errors · validator single-source | #252, #253, #254, #255, #256 | Larger, and each depends on the layer below it |
+| Band                            | What                                                                                          | Issues                       | Why here                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **P0 — stop the bleeding**      | `composite` cascade · unknown-field notes · task-kind CI fixture                              | #242, #244, #247             | These are silently wrong in the build people are using today                                                   |
+| **P1 — the model plays**        | state line · refused-block marker                                                             | #245, #243                   | Highest gameplay impact per line; unblocks every "the AI is just performing" complaint                         |
+| **P2 — the author can model**   | `when` · `$key` text                                                                          | #246, #248                   | The ceiling on what a pack can express; `when` is the biggest lever                                            |
+| **P3 — progress is real**       | in-progress persistence · completion timestamps                                               | #249, #250                   | A timer and a counter must survive a reload; timestamps make `schedule` a schedule                             |
+| **P4 — the two front-end asks** | mode switch · developer panel (State tab reuses the trace)                                    | #251, #170                   | The switch is the "red box" ask; it lands after the engine stops failing so it does not open onto a stuck door |
+| **P5 — a game with a voice**    | pack cards · game composer · media cross-check · card import errors · validator single-source | #252, #253, #254, #255, #256 | Larger, and each depends on the layer below it                                                                 |
 
 Rollback (RFC 0005 slice 8) is a prerequisite for the developer panel's editable State tab and stays
 where it is in M6's own sequencing — it is not re-scoped here.
