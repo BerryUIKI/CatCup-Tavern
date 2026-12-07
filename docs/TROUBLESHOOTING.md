@@ -56,7 +56,7 @@ First-run setup is accepted only from loopback. Open the app on the machine runn
 
 **Setup returns 409**
 
-`data/auth.json` already exists. Use login instead. If the password is lost, see “Password reset” below.
+`data/auth.json` already exists. Use login instead. If the password is lost, see “Forgot the account or access password” below.
 
 **Login says “Incorrect password”**
 
@@ -71,11 +71,18 @@ First-run setup is accepted only from loopback. Open the app on the machine runn
 - If the proxy or browser is stripping cookies, fix that first.
 - Deleting `data/auth.json` changes the session secret and invalidates all sessions; log in again.
 
-**Password reset**
+**Forgot the account or access password**
 
-If you know the current password, change it in Settings → About: every other device is signed out and this one stays in. That is the only route that does not touch files.
+CatCup Tavern is single-user: there is no username, email address, default `admin` login, or email recovery. **Welcome in** is the first-run setup screen, where you choose an access password. If you know the current password, change it from **Settings → About**; this signs out other devices.
 
-If the password is lost, stop the server, back up `data/`, delete `data/auth.json`, start the server and set a new password. This logs out every device. Do not delete `data/settings.json` unless you also want to reset providers.
+If you forgot the password, reset it on the computer that runs CatCup Tavern. If someone else runs the server, ask that administrator to do it:
+
+1. Stop the server or fully quit the desktop app, including the tray process.
+2. Find the active data directory: `CATCUP_DATA_DIR` if set, otherwise `data/` for a standard web install or the [desktop app data directory](DESKTOP.md#data-directory). Back up the directory somewhere private; it can contain API keys and password hashes.
+3. Remove only `auth.json` from the active directory. Do not delete the directory, `settings.json`, or any profile files.
+4. Restart the app. For web or LAN, open it on the server computer via `localhost` and choose a new password on **Welcome in**. Desktop opens without a password after the reset; set one in **Settings → About** if you want to protect access again.
+
+Resetting invalidates all previous sessions but does not remove chats, profiles, or game saves.
 
 **Sign out is missing**
 
