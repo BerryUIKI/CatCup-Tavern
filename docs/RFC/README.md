@@ -11,6 +11,7 @@ Proposals for features that are large enough to need agreement before code. An R
 | [0005](0005-game-mode.md)         | Game mode: three modes, a declarative plugin host      | [#169](https://github.com/BerryUIKI/CatCup-Tavern/issues/169) | Proposed                                    |
 | [0006](0006-workspaces.md)        | Workspaces: writing, authoring, developer panel        | [#170](https://github.com/BerryUIKI/CatCup-Tavern/issues/170) | Proposed                                    |
 | [0007](0007-skins-and-packs.md)   | One container: `.catcup`, discriminated by manifest    | —                                                             | Proposed                                    |
+| [0008](0008-game-pack-hardening.md) | Game pack hardening: the gaps a real pack found     | [#242](https://github.com/BerryUIKI/CatCup-Tavern/issues/242)…[#256](https://github.com/BerryUIKI/CatCup-Tavern/issues/256) | Accepted                                    |
 
 ## How an RFC moves
 
