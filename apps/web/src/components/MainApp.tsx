@@ -2,6 +2,7 @@ import {
     type CharacterSummary,
     type ChatSummary,
     expectsKey,
+    type GamePackFieldNote,
     type GameSaveBundle,
     resolvePersona,
     substituteMacros,
@@ -131,6 +132,7 @@ export function MainApp() {
     const deleteGameSave = useDeleteGameSave();
     const importGamePack = useImportGamePack();
     const addSampleGame = useAddSampleGamePack();
+    const [packNotes, setPackNotes] = useState<{ id: string; name: string; notes: GamePackFieldNote[] }[]>([]);
     const [startingPackId, setStartingPackId] = useState<string | null>(null);
 
     // A character and a group are mutually exclusive; the store enforces it.
@@ -292,14 +294,20 @@ export function MainApp() {
     };
 
     const handleInstallGamePacks = async (files: File[]) => {
+        const reported: typeof packNotes = [];
         for (const file of files) {
             try {
-                const { pack } = await importGamePack.mutateAsync({ file });
+                const { pack, notes } = await importGamePack.mutateAsync({ file });
+                if (notes?.length) reported.push({ id: pack.id, name: pack.name, notes });
                 pushToast(t('game.packInstalled', { name: pack.name }), 'success');
             } catch (error) {
                 pushErrorToast('game.installFailed', error);
             }
         }
+        if (reported.length)
+            setPackNotes((previous) => [
+                ...new Map([...previous, ...reported].map((entry) => [entry.id, entry])).values(),
+            ]);
     };
 
     const handleAddSampleGame = async () => {
@@ -798,6 +806,23 @@ export function MainApp() {
                 )}
             </main>
 
+            <Modal open={packNotes.length > 0} onClose={() => setPackNotes([])} title={t('game.packNotesTitle')}>
+                <p className="text-sm text-muted">{t('game.packNotesDescription')}</p>
+                {packNotes.map(({ id, name, notes }) => (
+                    <section key={id} className="mt-4">
+                        <h3 className="text-sm font-medium text-parchment">{name}</h3>
+                        <ul className="mt-1 space-y-1 break-all text-sm text-muted">
+                            {notes.map(({ file, path }) => (
+                                <li key={JSON.stringify([file, path])}>
+                                    <code>
+                                        {file}: {path}
+                                    </code>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </Modal>
             <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
             <ImportFromInstall open={importFromInstallOpen} onClose={() => setImportFromInstallOpen(false)} />

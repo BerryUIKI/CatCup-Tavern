@@ -239,6 +239,8 @@ The manifest's `namespace` is required and is `[a-z][a-z0-9_-]*`. It prefixes ev
 
 **Media is named by id, never by path.** `entity.media`, each entry of a view's `media` array, and a `directive` effect's `asset` are keys into `media/index.json` — `"beauty-1"`, not `"media/images/beauty-1.jpg"`. The index is the pack's declaration of what it carries; the path inside it is how the host stores it, and a client never sees it as an id. `game/resolve.ts` refuses a pack that names an id the index does not declare, because that pack installs, renders, and then asks the media route for a file that answers 404 for the life of the save. The save bundle carries the id→path map so a view can build a URL from an id without knowing the folder layout. A package that fails any check is refused with the file, the field and the reason, and nothing is written. Installing is atomic: the archive is unpacked into a sibling staging folder and renamed into place once it has all been read.
 
+Unknown fields on the manifest, entities, tasks (including nested tasks), and view definitions are preserved. The import result and the distill validator report each field's file and path without blocking installation. These fields do not affect gameplay in this version.
+
 A pack that is already installed at another version is refused and names the version that is there unless the request asks to replace it: a save whose rules changed underneath it is worse than an install that asks.
 
 ### The five effect kinds

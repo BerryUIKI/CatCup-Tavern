@@ -1,7 +1,15 @@
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { GameContentFile, GameStateDeclaration, GameToolsFile, GameView } from '@catcup/shared';
+import {
+    GAME_PACK_FIELD_KEYS,
+    type GameContentFile,
+    type GamePackFieldNote,
+    type GameStateDeclaration,
+    type GameTaskDefinition,
+    type GameToolsFile,
+    type GameView,
+} from '@catcup/shared';
 
 import { engineRefusal } from '../game/engine.js';
 import { formatProblem, type PackProblem, resolveGame } from '../game/resolve.js';
@@ -86,6 +94,7 @@ export interface PackPreview {
     existing: { id: string; version: string } | null;
     /** Every way this pack would load cleanly and then do nothing. */
     problems: PackProblem[];
+    notes: GamePackFieldNote[];
     /** How many entities and assets an install would write. */
     entityCount: number;
     assetCount: number;
@@ -136,9 +145,44 @@ export async function previewPack(buffer: Buffer): Promise<PackPreview> {
         pack,
         existing: await installedHeader(pack.manifest.id),
         problems,
+        notes: fieldNotes(pack),
         entityCount: resolved?.entities.length ?? pack.content.reduce((total, file) => total + file.entities.length, 0),
         assetCount: pack.assets.length,
     };
+}
+
+function fieldNotes(pack: ParsedGamePack): GamePackFieldNote[] {
+    const notes: GamePackFieldNote[] = [];
+    const fieldPath = (parent: string, key: string) =>
+        /^[A-Za-z_$][\w$]*$/.test(key) ? (parent ? `${parent}.${key}` : key) : `${parent}[${JSON.stringify(key)}]`;
+    const collect = (file: string, parent: string, value: object, known: readonly string[]) => {
+        for (const key of Object.keys(value)) {
+            if (!known.includes(key)) notes.push({ file, path: fieldPath(parent, key) });
+        }
+    };
+    const taskNotes = (file: string, parent: string, task: GameTaskDefinition) => {
+        collect(file, parent, task, GAME_PACK_FIELD_KEYS.task);
+        task.children?.forEach((child, i) => {
+            taskNotes(file, `${parent}.children[${i}]`, child);
+        });
+    };
+    collect('manifest.json', '', pack.manifest, GAME_PACK_FIELD_KEYS.manifest);
+    pack.content.forEach((body, i) => {
+        const file = pack.manifest.content[i] ?? `content[${i}]`;
+        body.entities.forEach((entity, j) => {
+            const parent = `entities[${j}]`;
+            collect(file, parent, entity, GAME_PACK_FIELD_KEYS.entity);
+            entity.tasks.forEach((task, k) => {
+                taskNotes(file, `${parent}.tasks[${k}]`, task);
+            });
+        });
+    });
+    if (pack.manifest.views && pack.viewsFile) {
+        for (const [id, view] of Object.entries(pack.viewsFile.views)) {
+            collect(pack.manifest.views, fieldPath('views', id), view, GAME_PACK_FIELD_KEYS.view);
+        }
+    }
+    return notes;
 }
 
 /** The header of a pack already installed under an id, or `null`. */

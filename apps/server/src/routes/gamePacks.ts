@@ -163,6 +163,7 @@ export async function registerGamePackRoutes(app: FastifyInstance): Promise<void
                             assetCount: pack.assetCount,
                         },
                         fileName,
+                        notes: preview.notes,
                     };
                 } catch (error) {
                     if (error instanceof PackRejectedError) {

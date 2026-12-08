@@ -16,6 +16,8 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ### Fixed
 
+- Game pack import and the distill validator report unknown fields with their file and path without rejecting the pack.
+
 - **Composite tasks no longer block their own children.** Finishing the last child records and rewards newly completed parent tasks in the same save and checkpoint. The runner shows each child's own completion status without duplicating its controls.
 
 ## 0.6.6 — 2026-12-05

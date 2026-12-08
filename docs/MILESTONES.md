@@ -499,6 +499,8 @@ Design is [RFC 0005](RFC/0005-game-mode.md) and [RFC 0006](RFC/0006-workspaces.m
 
 **2026-12-07 — a real pack found the gaps, and they are now scoped.** A commercial-scale pack (509 entities, 940 tasks) played to completion on 0.6.6 only by working around the host three times. [RFC 0008](RFC/0008-game-pack-hardening.md) closes them as M6's next band, ordered so silent failures stop first: **P0** composite deadlock, unknown-field notes, an all-task-kinds CI fixture (#242, #244, #247); **P1** the state line into the prompt and a refused block the player can see (#245, #243); **P2** `when` conditions and `$key` text (#246, #248); **P3** in-progress persistence and completion timestamps (#249, #250); **P4** the mode switch and the developer panel (#251, #170); **P5** pack character cards, the game composer, media cross-checks and tooling (#252–#256). None raises `formatVersion`: every schema addition is an optional field, and the composite fix is a bug fix. Rollback (slice 8) stays where it is below.
 
+Game pack imports report unknown manifest, entity, task and view keys without blocking installation.
+
 ### Scope
 
 Three modes on the front — **Chat / Story / Game** — and two independent switches behind them: `chat_metadata.director` (a chat is a story) and `chat_metadata.game.gameId` (a chat belongs to a save). They compose, and a game with no chat still runs.
