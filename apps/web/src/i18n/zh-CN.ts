@@ -157,6 +157,7 @@ export const zhCNMessages: DeepMirror<Messages> = {
         gameMissing: '找不到这次游玩。',
         createFailed: '无法开始这次游玩。',
         taskFailed: '这项练习没能记录。',
+        actionRefused: '游戏状态没有改变',
         saveFailed: '存档写入失败。',
         removeFailed: '删除失败。',
         installFailed: '游戏包没能安装。',

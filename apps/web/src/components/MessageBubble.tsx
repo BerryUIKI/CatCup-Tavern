@@ -282,6 +282,14 @@ export function MessageBubble({
                             <span className="text-sm italic text-muted">{t('messageActions.empty')}</span>
                         )}
 
+                        {typeof message.extra?.game === 'object' &&
+                        message.extra.game !== null &&
+                        'refusal' in message.extra.game ? (
+                            <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger">
+                                {t('game.actionRefused')}: {String(message.extra.game.refusal)}
+                            </div>
+                        ) : null}
+
                         {/* The director's options sit under the reply they
                             belong to, and only when a handler is supplied —
                             a chat with no director renders nothing extra. */}

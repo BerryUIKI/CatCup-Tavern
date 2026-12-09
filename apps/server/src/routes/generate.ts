@@ -22,7 +22,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { choiceInstruction, parseChoices } from '../director/choices.js';
 import { choiceLanguage, directorBlock, readDirector } from '../director/config.js';
-import { actionInstruction } from '../game/actions.js';
+import { actionInstruction, gameStateInstruction } from '../game/actions.js';
 import { readGameTurn } from '../game/bind.js';
 import type { StoredState } from '../game/state.js';
 import { applyTurn } from '../game/turn.js';
@@ -197,6 +197,7 @@ async function persistMessage(
         ...(stopped ? { stopped: true } : {}),
         ...(choices ? { director: { choices: { options: choices } } } : {}),
         ...(applied?.extra ? { game: applied.extra } : {}),
+        ...(applied?.refusal ? { game: { refusal: applied.refusal.reason, changes: [] } } : {}),
     };
 
     if (context.action === 'regenerate' && context.regenerateIndex !== null) {
@@ -437,6 +438,19 @@ export async function registerGenerateRoutes(app: FastifyInstance): Promise<void
             ...(memoryInjection ? { summaryInjection: memoryInjection } : {}),
         });
         const prompt = assembled.messages;
+
+        if (game && body.action === 'send') {
+            prompt.push({
+                role: 'system',
+                content: gameStateInstruction({
+                    state: game.state,
+                    declarations: game.declarations,
+                    namespace: game.namespace,
+                    entities: game.entities,
+                    language: choiceLanguage(character.card),
+                }),
+            });
+        }
 
         if (director?.choices && body.action === 'send') {
             // Appended after the history, the same mechanism the group nudge

@@ -198,10 +198,13 @@ describe('a game turn', () => {
 
         const messages = await storedMessages('Aria', chatId);
         const reply = messages.at(-1)!;
-        // The block is still stripped — sentinels do not belong in a log — but
-        // nothing was applied, so no `game` key is written.
+        // The block is still stripped — sentinels do not belong in a log —
+        // and the player is told that the game did not change.
         expect(reply.mes).toBe('She frowns.');
-        expect(reply.extra?.game).toBeUndefined();
+        expect(reply.extra?.game).toEqual({
+            refusal: 'An action did not match its tool.',
+            changes: [],
+        });
 
         const after = (await call('GET', `/api/games/${encodeURIComponent(gameId)}`)).json() as {
             state: Record<string, unknown>;

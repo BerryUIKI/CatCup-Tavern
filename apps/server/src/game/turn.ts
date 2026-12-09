@@ -47,6 +47,8 @@ export interface ApplyTurnResult {
     picks: string[];
     /** What the message stores under `extra.game`, or `null` when there is none. */
     extra: { actions: string[]; changes: StateChange[] } | null;
+    /** What the player should see when the block was refused. */
+    refusal: { reason: string } | null;
     trace: TurnTrace;
 }
 
@@ -93,6 +95,7 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
             directives: [],
             picks: [],
             extra: null,
+            refusal: parsed.rejections.length > 0 ? { reason: 'The block had no readable action lines.' } : null,
             trace: baseTrace,
         };
     }
@@ -110,6 +113,7 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
             directives: [],
             picks: [],
             extra: null,
+            refusal: { reason: trace.refusal },
             trace,
         };
     }
@@ -126,6 +130,7 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
             directives: [],
             picks: [],
             extra: null,
+            refusal: { reason: trace.refusal },
             trace,
         };
     }
@@ -171,6 +176,7 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
             directives: [],
             picks: [],
             extra: null,
+            refusal: { reason: trace.refusal },
             trace,
         };
     }
@@ -192,6 +198,7 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
         directives,
         picks,
         extra: applied ? { actions: checked.accepted.map((action) => action.line), changes } : null,
+        refusal: null,
         trace,
     };
 }

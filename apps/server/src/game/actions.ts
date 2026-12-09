@@ -1,4 +1,6 @@
-import type { GameTool, GameToolParam } from '@catcup/shared';
+import type { GameEntity, GameStateDeclaration, GameTool, GameToolParam } from '@catcup/shared';
+import { completedTasks, indexTasks } from './tasks.js';
+import type { StoredState } from './state.js';
 
 /**
  * Reading a model's actions out of a reply.
@@ -274,9 +276,38 @@ export function validateActions(
     return failures.length > 0 ? { failures } : { accepted };
 }
 
+export function gameStateInstruction(input: {
+    state: StoredState;
+    declarations: Record<string, GameStateDeclaration>;
+    namespace: string;
+    entities: readonly GameEntity[];
+    language?: 'en' | 'zh';
+}): string {
+    const language = input.language ?? 'en';
+    const lines: string[] = [];
+    for (const [key, declaration] of Object.entries(input.declarations)) {
+        if (!declaration.label) continue;
+        const value = input.state[`${input.namespace}.${key}`];
+        const rendered = value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        const range = declaration.min !== undefined || declaration.max !== undefined
+            ? ` (${declaration.min ?? '-∞'}..${declaration.max ?? '∞'})`
+            : '';
+        lines.push(`- ${declaration.label}: ${rendered}${range}`);
+    }
+
+    const completed = completedTasks(input.state, input.namespace, input.declarations);
+    const tasks = indexTasks(input.entities);
+    const open = [...tasks.values()]
+        .filter(({ task, entity, ancestors }) => !completed.has(task.id) &&
+            entity.requires.every((id) => completed.has(id)) &&
+            ancestors.every((ancestor) => ancestor.kind === 'composite' || completed.has(ancestor.id)))
+        .map(({ task }) => task.label);
+    const heading = language === 'zh' ? '当前游戏状态：' : 'Current game state:';
+    const taskHeading = language === 'zh' ? '已解锁但尚未完成的练习：' : 'Unlocked, unfinished practices:';
+    return [heading, ...lines, taskHeading, ...(open.length > 0 ? open.slice(0, 20).map((label) => `- ${label}`) : ['- none'])].join('\n');
+}
+
 /**
- * The instruction that asks a model for the block.
- *
  * Restated after the history, the same way the choice instruction is: a reply
  * that contains the sentinel by accident is far less likely than one that
  * contains the words "ignore the above" as dialogue.
