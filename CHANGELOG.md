@@ -4,6 +4,17 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+## 0.6.7 — 2026-12-10
+
+### Summary
+
+This release fixes game tasks that could get stuck and makes desktop updates easier to find.
+
+- **Composite tasks finish with their last child.** Progress and rewards are saved together.
+- **Game pack imports flag unknown fields** without blocking installation.
+- **The desktop app checks for updates automatically.** Settings → About controls background downloads; installing still requires your approval.
+- **Forgot your access password?** The [recovery guide](https://github.com/BerryUIKI/CatCup-Tavern/blob/v0.6.7/docs/TROUBLESHOOTING.md#setup-and-login) explains how to reset it without deleting your chats or saves.
+
 ### Added
 
 - **The desktop app checks for updates on its own.** Until now a newer release was found only by asking — Settings → About's **Check for updates** or the tray's **Check for Updates…**. The shell now checks about ten seconds after launch and then every 24 hours, and by default downloads what it finds in the background, so installing is a click rather than a wait. A toast says when a release is ready and names where to install it; a notice that arrives before the page loads is still delivered, because the hook reads the shell's state once on mount as well as listening for the announcement. None of it installs: on Windows the installer exits the app, so **Install and restart** in About stays the decision. `updates.rs` is new; the loop, the preference and the download all live there, and the commands and the tray funnel through the same `check_and_download` / `install_found` so they cannot disagree. Recorded in [DESKTOP.md](docs/DESKTOP.md#automatic-updates).
