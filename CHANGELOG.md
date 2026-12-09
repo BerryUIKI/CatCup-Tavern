@@ -10,6 +10,8 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 - **Automatic updates has three settings, in Settings → About.** **Check and download** (the default) is the behaviour above; **Check and tell me** looks on the same schedule but downloads only when installing; **Only when I check** leaves the background quiet. The choice is per machine, in `updates.json` under the app's config directory, not per profile: a profile is a data scope, and switching profiles must not switch how the binary updates itself. A missing or unreadable file reads as the default and never fails a launch, and the download itself is held in memory only rather than left on disk for the next launch to vet.
 - The panel now opens on what the shell already knows (a new `update_status` command), so a release the background check downloaded while About was closed appears there without another check. Two commands are new — `update_status` and `update_set_mode` — declared in `build.rs` and granted to the loopback origin in `capabilities/about.json`, which also gained `core:event:allow-listen` / `allow-unlisten` for the download announcement.
 
+- CI now installs a synthetic game pack and verifies that all seven task kinds can be completed through the save API, including automatic composite completion.
+
 ### Changed
 
 - The About panel's install button reads **Install and restart**, and says when the installer is already downloaded instead of implying a wait. The tray's **Check for Updates…** is unchanged — it still checks and installs, because picking it is already a request to update.

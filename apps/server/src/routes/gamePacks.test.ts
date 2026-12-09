@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { GAME_TASK_KINDS } from '@catcup/shared';
 import type { FastifyInstance } from 'fastify';
 import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -484,6 +485,97 @@ describe('the sample pack', () => {
         });
         expect(response.statusCode).toBe(200);
         expect((response.json() as { created: boolean }).created).toBe(false);
+    });
+});
+
+describe('playing an imported pack', () => {
+    it('completes every declared task kind through the save API', async () => {
+        const packId = 'all-task-kinds';
+        const completedKey = 'coverage.completed';
+        const contentPath = 'content/tasks.json';
+        const child = { id: 'read', kind: 'instant', label: 'Read a note' };
+        const parent = { id: 'practice', kind: 'composite', label: 'Finish a practice', children: [child] };
+        const timedTasks = [
+            { id: 'wait', kind: 'duration', label: 'Wait a moment', seconds: 10 },
+            { id: 'timer', kind: 'timed', label: 'Run a timer', seconds: 15 },
+        ];
+        const otherTasks = [
+            { id: 'repeat', kind: 'counter', label: 'Repeat a step', count: 2 },
+            { id: 'steps', kind: 'sequence', label: 'Follow the steps', steps: ['First', 'Second'] },
+            { id: 'beat', kind: 'rhythm', label: 'Follow the beat', bpm: 60, beats: 4 },
+        ];
+        const tasks = [...timedTasks, ...otherTasks, parent];
+        const allTasks = [...tasks, child];
+        expect(allTasks.map(({ kind }) => kind).sort()).toEqual([...GAME_TASK_KINDS].sort());
+
+        const installed = await upload(
+            archive({
+                'manifest.json': JSON.stringify({
+                    format: 'catcup.game',
+                    formatVersion: 1,
+                    id: packId,
+                    name: 'Task Kind Coverage',
+                    version: '1.0.0',
+                    namespace: 'coverage',
+                    state: 'state.json',
+                    views: 'views.json',
+                    content: [contentPath],
+                }),
+                'state.json': JSON.stringify({ keys: { completed: { type: 'set', of: 'string', default: [] } } }),
+                'views.json': JSON.stringify({ mainView: 'runner', views: { runner: { view: 'task_runner' } } }),
+                [contentPath]: JSON.stringify({ entities: [{ id: 'exercises', name: 'Exercises', tasks }] }),
+            }),
+        );
+        expect(installed.statusCode, installed.body).toBe(200);
+        expect(installed.json()).toMatchObject({ pack: { id: packId }, notes: [] });
+
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/games',
+            headers: { cookie },
+            payload: { packId },
+        });
+        expect(created.statusCode, created.body).toBe(201);
+        const saveUrl = `/api/games/${encodeURIComponent(created.json().save.id)}`;
+        const complete = (id: string, elapsedSeconds?: number) =>
+            app.inject({
+                method: 'POST',
+                url: `${saveUrl}/tasks/${encodeURIComponent(id)}/complete`,
+                headers: { cookie },
+                payload: elapsedSeconds === undefined ? undefined : { elapsedSeconds },
+            });
+        const readSave = async () => {
+            const response = await call('GET', saveUrl);
+            expect(response.statusCode, response.body).toBe(200);
+            return response.json();
+        };
+
+        const initial = await readSave();
+        expect(initial.state[completedKey]).toEqual([]);
+        expect(initial.entities).toMatchObject([{ id: 'exercises', tasks }]);
+        const direct = await complete(parent.id);
+        expect(direct.statusCode, direct.body).toBe(400);
+
+        for (const task of timedTasks) {
+            const early = await complete(task.id, 1);
+            expect(early.statusCode, `${task.kind}: ${early.body}`).toBe(400);
+            expect(early.body).toContain(`${task.seconds} seconds`);
+            const done = await complete(task.id, task.seconds);
+            expect(done.statusCode, `${task.kind}: ${done.body}`).toBe(200);
+        }
+        for (const task of otherTasks) {
+            const done = await complete(task.id);
+            expect(done.statusCode, `${task.kind}: ${done.body}`).toBe(200);
+        }
+
+        const beforeChild = [...timedTasks, ...otherTasks].map(({ id }) => id).sort();
+        expect([...(await readSave()).state[completedKey]].sort()).toEqual(beforeChild);
+        const last = await complete(child.id);
+        expect(last.statusCode, `${child.kind}: ${last.body}`).toBe(200);
+        const expectedIds = allTasks.map(({ id }) => id).sort();
+        expect(last.json().checkpoint.kind).toBe('auto');
+        expect([...last.json().checkpoint.state[completedKey]].sort()).toEqual(expectedIds);
+        expect([...(await readSave()).state[completedKey]].sort()).toEqual(expectedIds);
     });
 });
 

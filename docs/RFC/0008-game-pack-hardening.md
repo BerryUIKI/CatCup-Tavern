@@ -186,7 +186,7 @@ where it is in M6's own sequencing — it is not re-scoped here.
 ### Stop silent failures
 
 - [ ] A composite whose children are all done is itself done, in one state write; a child is no longer refused forever.
-- [ ] The all-kinds fixture completes every task and `completed.size == taskCount`.
+- [x] The all-kinds fixture completes every task and `completed.size == taskCount`.
 - [ ] Installing a pack with an unknown key on a task or entity reports it with `file` + `path`, and still installs.
 - [ ] `task.audio` naming an undeclared id, and a `picture` directive naming an audio asset, are refused at install.
 
