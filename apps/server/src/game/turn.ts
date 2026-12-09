@@ -135,10 +135,16 @@ export function applyTurn(input: ApplyTurnInput): ApplyTurnResult {
         };
     }
 
-    const effects = checked.accepted.map((action) => ({
-        effect: input.tools[action.tool]!.effect,
-        params: action.params,
-    }));
+    const effects = checked.accepted.map((action) => {
+        const tool = input.tools[action.tool];
+        if (!tool) {
+            throw new Error(`Tool ${action.tool} disappeared during validation`);
+        }
+        return {
+            effect: tool.effect,
+            params: action.params,
+        };
+    });
 
     // Each action's effect goes through `applyEffects` — the one writer — and
     // they chain: every call takes the state the previous one returned. A

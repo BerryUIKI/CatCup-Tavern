@@ -1,6 +1,6 @@
 import type { GameEntity, GameStateDeclaration, GameTool, GameToolParam } from '@catcup/shared';
-import { completedTasks, indexTasks } from './tasks.js';
 import type { StoredState } from './state.js';
+import { completedTasks, indexTasks } from './tasks.js';
 
 /**
  * Reading a model's actions out of a reply.
@@ -76,7 +76,10 @@ export function parseActionLine(line: string): { tool: string; params: Record<st
     let current = '';
     let quoted = false;
     for (let index = 0; index < trimmed.length; index += 1) {
-        const character = trimmed[index]!;
+        const character = trimmed[index];
+        if (!character) {
+            continue;
+        }
         if (character === '"') {
             quoted = !quoted;
             continue;
@@ -289,22 +292,31 @@ export function gameStateInstruction(input: {
         if (!declaration.label) continue;
         const value = input.state[`${input.namespace}.${key}`];
         const rendered = value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
-        const range = declaration.min !== undefined || declaration.max !== undefined
-            ? ` (${declaration.min ?? '-∞'}..${declaration.max ?? '∞'})`
-            : '';
+        const range =
+            declaration.min !== undefined || declaration.max !== undefined
+                ? ` (${declaration.min ?? '-∞'}..${declaration.max ?? '∞'})`
+                : '';
         lines.push(`- ${declaration.label}: ${rendered}${range}`);
     }
 
     const completed = completedTasks(input.state, input.namespace, input.declarations);
     const tasks = indexTasks(input.entities);
     const open = [...tasks.values()]
-        .filter(({ task, entity, ancestors }) => !completed.has(task.id) &&
-            entity.requires.every((id) => completed.has(id)) &&
-            ancestors.every((ancestor) => ancestor.kind === 'composite' || completed.has(ancestor.id)))
+        .filter(
+            ({ task, entity, ancestors }) =>
+                !completed.has(task.id) &&
+                entity.requires.every((id) => completed.has(id)) &&
+                ancestors.every((ancestor) => ancestor.kind === 'composite' || completed.has(ancestor.id)),
+        )
         .map(({ task }) => task.label);
     const heading = language === 'zh' ? '当前游戏状态：' : 'Current game state:';
     const taskHeading = language === 'zh' ? '已解锁但尚未完成的练习：' : 'Unlocked, unfinished practices:';
-    return [heading, ...lines, taskHeading, ...(open.length > 0 ? open.slice(0, 20).map((label) => `- ${label}`) : ['- none'])].join('\n');
+    return [
+        heading,
+        ...lines,
+        taskHeading,
+        ...(open.length > 0 ? open.slice(0, 20).map((label) => `- ${label}`) : ['- none']),
+    ].join('\n');
 }
 
 /**
