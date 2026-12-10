@@ -4,7 +4,19 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
-- **Game turns now show state to the model.** Bound game chats include labelled state values and unlocked unfinished tasks on `send`; refused action blocks are marked in the stored reply so the player can see that the world did not change.
+## 0.6.8 — 2026-12-10
+
+### Summary
+
+This update makes game chats more aware of your progress and shows when a proposed action was rejected.
+
+- **Replies can use current game progress.** The model sees labelled state values and available unfinished tasks when you send a message in a bound chat.
+- **Rejected actions are visible in chat.** The reply tells you that the game state did not change.
+
+### Added
+
+- Bound single-character and group chats include labelled state values, declared ranges, and unlocked unfinished tasks in the model prompt on `send`.
+- When the game refuses a proposed action block, the stored reply shows a notice. The detailed action trace remains available separately.
 
 ## 0.6.7 — 2026-12-10
 

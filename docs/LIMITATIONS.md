@@ -2,7 +2,7 @@
 
 CatCup Tavern is early-access software. The goal is narrow: someone who already has a library in another tavern client can install it, point it at their data, and keep roleplaying — one character or a whole group, with lorebooks, presets, memory, speech and images — without going back. Everything outside that is either partial or absent, and this page says which.
 
-This page describes the repository as it stands, which is what `0.6.7` ships. Earlier builds predate the game interface additions, the Chinese interface, the appearance and skin system, creating a character from nothing, and the two conversation views sharing their behaviour; the [CHANGELOG](../CHANGELOG.md) says which release carries what.
+This page describes the repository as it stands, which is what `0.6.8` ships. Earlier builds predate the game interface additions, the Chinese interface, the appearance and skin system, creating a character from nothing, and the two conversation views sharing their behaviour; the [CHANGELOG](../CHANGELOG.md) says which release carries what.
 
 ## What works
 
