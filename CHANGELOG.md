@@ -4,6 +4,10 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+### Added
+
+- Game packs can unlock entities and tasks from current save values with `when`, alongside task prerequisites. Locked items explain what is missing, and bound chats only list unfinished tasks whose gates are open. Existing packs and saves need no migration.
+
 ## 0.6.8 — 2026-12-10
 
 ### Summary

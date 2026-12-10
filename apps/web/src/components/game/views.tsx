@@ -1,11 +1,22 @@
-import type { GameEntityView, GameSaveBundle, GameView } from '@catcup/shared';
+import {
+    entityGateBlockers,
+    type GameEntityView,
+    type GameGateBlockers,
+    type GameSaveBundle,
+    type GameTaskDefinition,
+    type GameView,
+    hasGameGateBlockers,
+    taskGateBlockers,
+} from '@catcup/shared';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useI18n } from '../../i18n/I18nProvider';
 import { cn } from '../../lib/cn';
 import {
+    completedSet,
     entityProgress,
-    entityTasks,
+    entityTaskEntries,
+    gateContext,
     gradedEntities,
     groupedEntities,
     mediaOf,
@@ -13,7 +24,7 @@ import {
     meterFraction,
     stateValue,
 } from '../../lib/game';
-import { DoneBadge, EntityArt, EntityCard, EntityRow, LockBadge, requiredTaskNames, useGate } from './shared';
+import { DoneBadge, EntityArt, EntityCard, EntityRow, LockBadge, useLockHint } from './shared';
 
 /**
  * The host's views.
@@ -62,7 +73,7 @@ export function EntityListView({
     display = DEFAULT_ENTITY_LIST_DISPLAY,
 }: ViewProps & { display?: EntityListDisplay }) {
     const { t } = useI18n();
-    const { completed, gated } = useGate(bundle);
+    const completed = completedSet(bundle);
     const entities = entitiesFor(bundle, view);
     const groups = useMemo(() => groupedEntities(entities, view.groupBy), [entities, view.groupBy]);
     const detail = view.detail ?? viewId;
@@ -84,8 +95,6 @@ export function EntityListView({
                                     bundle={bundle}
                                     entity={entity}
                                     completed={completed}
-                                    gated={gated}
-                                    requireNames={requiredTaskNames(bundle, entity, completed)}
                                     onOpen={() => onNavigate(detail, { entityId: entity.id })}
                                 />
                             ))}
@@ -112,8 +121,6 @@ export function EntityListView({
                                 bundle={bundle}
                                 entity={entity}
                                 completed={completed}
-                                gated={gated}
-                                requireNames={requiredTaskNames(bundle, entity, completed)}
                                 onOpen={() => onNavigate(detail, { entityId: entity.id })}
                             />
                         ))}
@@ -132,16 +139,17 @@ export function EntityDetailView({
     onNavigate,
 }: ViewProps & { focus: { entityId: string; taskId?: string } | null }) {
     const { t } = useI18n();
-    const { completed, gated } = useGate(bundle);
+    const completed = completedSet(bundle);
     const entity = focus ? (bundle.entities.find((candidate) => candidate.id === focus.entityId) ?? null) : null;
-    const tasks = entity ? entityTasks(entity) : [];
+    const tasks = entity ? entityTaskEntries(entity) : [];
+    const context = gateContext(bundle, completed);
 
     if (!entity) {
         return <EmptyView />;
     }
 
     const progress = entityProgress(entity, completed);
-    const unlocked = !gated || entity.requires.every((id) => completed.has(id));
+    const blockers = entityGateBlockers(entity, context);
 
     return (
         <div className="space-y-5 p-4">
@@ -153,9 +161,7 @@ export function EntityDetailView({
                     <h2 className="font-display text-xl text-parchment">{entity.name}</h2>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
                         <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
-                        {!unlocked ? (
-                            <LockBadge showHint requireNames={requiredTaskNames(bundle, entity, completed)} />
-                        ) : null}
+                        <GateBadge bundle={bundle} blockers={blockers} />
                     </div>
                 </div>
             </header>
@@ -181,33 +187,21 @@ export function EntityDetailView({
                 <div>
                     <h3 className="mb-2 text-sm font-medium text-parchment">{t('game.views.task_runner')}</h3>
                     <ul className="space-y-1.5">
-                        {tasks.map((task) => {
-                            const done = completed.has(task.id);
-                            return (
-                                <li key={task.id}>
-                                    <button
-                                        type="button"
-                                        disabled={!unlocked}
-                                        onClick={() =>
-                                            onNavigate(view.taskRunner ?? viewId, {
-                                                entityId: entity.id,
-                                                taskId: task.id,
-                                            })
-                                        }
-                                        className="flex w-full items-center gap-2 rounded-lg border border-line-soft bg-surface/40 px-3 py-2 text-left text-sm text-parchment-dim transition hover:border-amber/40 hover:text-parchment disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        <span
-                                            className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}
-                                        >
-                                            {task.label}
-                                        </span>
-                                        <span className="shrink-0 text-caption text-muted">
-                                            {t(`game.views.task_runner`)}
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
+                        {tasks.map((entry) => (
+                            <TaskRow
+                                key={entry.task.id}
+                                bundle={bundle}
+                                task={entry.task}
+                                done={completed.has(entry.task.id)}
+                                blockers={taskGateBlockers(entry, context)}
+                                onOpen={() =>
+                                    onNavigate(view.taskRunner ?? viewId, {
+                                        entityId: entity.id,
+                                        taskId: entry.task.id,
+                                    })
+                                }
+                            />
+                        ))}
                     </ul>
                 </div>
             ) : null}
@@ -217,7 +211,7 @@ export function EntityDetailView({
 
 export function ProgressView({ bundle, view }: ViewProps) {
     const { t } = useI18n();
-    const { completed } = useGate(bundle);
+    const completed = completedSet(bundle);
     // `grades` names the content kinds that get a row, so a pack with hundreds
     // of entities does not put all of them on one page.
     const entities = gradedEntities(bundle.entities, view.grades);
@@ -418,22 +412,67 @@ export function WardrobeView({ bundle, view }: ViewProps) {
  * data shape to answer it from.
  */
 export function ScheduleView({ bundle }: ViewProps) {
-    const { completed, gated } = useGate(bundle);
+    const context = gateContext(bundle);
     return (
         <div className="space-y-2 p-4">
             {bundle.entities.map((entity) => {
-                const unlocked = !gated || entity.requires.every((id) => completed.has(id));
+                const blockers = entityGateBlockers(entity, context);
                 return (
                     <div
                         key={entity.id}
                         className="flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface/40 px-3 py-2 text-sm"
                     >
                         <span className="truncate text-parchment-dim">{entity.name}</span>
-                        {unlocked ? null : <LockBadge requireNames={requiredTaskNames(bundle, entity, completed)} />}
+                        <GateBadge bundle={bundle} blockers={blockers} />
                     </div>
                 );
             })}
         </div>
+    );
+}
+
+function GateBadge({ bundle, blockers }: { bundle: GameSaveBundle; blockers: GameGateBlockers }) {
+    const hint = useLockHint(bundle, blockers);
+    return hasGameGateBlockers(blockers) ? <LockBadge hint={hint} showHint /> : null;
+}
+
+function TaskRow({
+    bundle,
+    task,
+    done,
+    blockers,
+    onOpen,
+}: {
+    bundle: GameSaveBundle;
+    task: GameTaskDefinition;
+    done: boolean;
+    blockers: GameGateBlockers;
+    onOpen: () => void;
+}) {
+    const { t } = useI18n();
+    const className =
+        'flex w-full items-center gap-2 rounded-lg border border-line-soft bg-surface/40 px-3 py-2 text-left text-sm text-parchment-dim';
+    const label = (
+        <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}>{task.label}</span>
+    );
+    return (
+        <li>
+            {hasGameGateBlockers(blockers) ? (
+                <div className={className}>
+                    {label}
+                    <GateBadge bundle={bundle} blockers={blockers} />
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    className={cn(className, 'transition hover:border-amber/40 hover:text-parchment')}
+                >
+                    {label}
+                    <span className="shrink-0 text-caption text-muted">{t('game.views.task_runner')}</span>
+                </button>
+            )}
+        </li>
     );
 }
 

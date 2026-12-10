@@ -48,8 +48,8 @@ function fail(file, message) {
 const GAME_FIELDS = {
     manifest:
         'format formatVersion id name version namespace engine state tools views content media skins defaultSkin description author license preview',
-    entity: 'id name description tier requires media tags tasks',
-    task: 'id kind label prompt seconds steps bpm beats audio count children onComplete dismissCost',
+    entity: 'id name description tier requires when media tags tasks',
+    task: 'id kind label prompt seconds steps bpm beats audio count children when onComplete dismissCost',
     view: 'view title source detail groupBy media taskRunner grades keys seconds',
 };
 
@@ -827,6 +827,49 @@ function collectTaskIds(task, into) {
  * effects are literals: `params` is null here, which is what makes a `$name`
  * in `onComplete` a problem rather than a style note.
  */
+function checkWhen(file, where, conditions, keys) {
+    if (conditions === undefined) return;
+    if (!Array.isArray(conditions)) {
+        fail(file, `${where} must be an array`);
+        return;
+    }
+    for (const [index, condition] of conditions.entries()) {
+        const path = `${where}[${index}]`;
+        if (!isRecord(condition)) {
+            fail(file, `${path} must be an object`);
+            continue;
+        }
+        const { key, op, value } = condition;
+        const declaration = keys.get(key);
+        if (!declaration) {
+            fail(file, `${path}.key must name a declared state key`);
+            continue;
+        }
+        const { type } = declaration;
+        const membership = op === 'has' || op === 'not has';
+        const ordered = op === '>=' || op === '<=';
+        if (
+            (membership && type !== 'set') ||
+            (ordered && type !== 'integer' && type !== 'number') ||
+            ((op === '==' || op === '!=') && (type === 'set' || type === 'record')) ||
+            (!membership && !ordered && op !== '==' && op !== '!=')
+        ) {
+            fail(file, `${path}.op is not valid for a ${type} key`);
+            continue;
+        }
+        const valid = membership
+            ? typeof value === 'string'
+            : type === 'integer'
+              ? Number.isInteger(value)
+              : type === 'number'
+                ? Number.isFinite(value)
+                : type === 'enum'
+                  ? typeof value === 'string' && Array.isArray(declaration.values) && declaration.values.includes(value)
+                  : typeof value === type;
+        if (!valid) fail(file, `${path}.value is not valid for a ${type} key`);
+    }
+}
+
 function checkTask(file, where, task, context) {
     if (!isRecord(task)) {
         fail(file, `${where} is not a task object`);
@@ -834,6 +877,7 @@ function checkTask(file, where, task, context) {
     }
 
     noteUnknownFields(file, where, task, 'task');
+    checkWhen(file, `${where}.when`, task.when, context.keys);
     checkString(file, `${where}.id`, task.id, 120);
     checkString(file, `${where}.label`, task.label, 300);
     if (!TASK_KINDS.includes(task.kind)) {
@@ -931,6 +975,7 @@ function checkContent(gameDir, manifest, context) {
                 entityIds.add(entity.id);
             }
             noteUnknownFields(file, where, entity, 'entity');
+            checkWhen(file, `${where}.when`, entity.when, context.keys);
             checkString(file, `${where}.id`, entity.id, 120, { required: false });
             checkString(file, `${where}.name`, entity.name, 300);
             checkString(file, `${where}.description`, entity.description, 4000, { required: false });

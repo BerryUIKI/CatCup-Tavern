@@ -1950,6 +1950,8 @@ A successful import includes `notes`, an array of `{ file, path }` locations for
 
 `POST /api/game-packs/import` has to be told to take a newer version: without `?replace=1`, a second package for an installed id answers **409** and names the version that is there. An unresolvable reference answers **400** with the file, the field and the reason — `POST /api/game-packs/sample` assembles the pack that ships in `assets/samples/sample-game` and installs it through the same reader, so the writer and the reader prove each other.
 
+A malformed or unresolved `when` clause refuses import with **400** and points to the content file and condition field. Task completion checks the entity, task and ancestor conditions against the current state before writing; an unmet condition returns **400** (`GAME_TASK_UNAVAILABLE`) without recording completion or a checkpoint. The dismissal route also refuses unmet state conditions before applying costs. Bound-chat prompts use the same gates for their unfinished-task list.
+
 `GET /api/games/:id` sends the state, the pack's declarations, its views and every entity together, because a view is meaningless without the state it reads and a first paint would otherwise be three round trips. `problems` carries anything wrong with the save's state file rather than failing the request: a save a person edited into an invalid value still opens, with the complaint visible.
 
 A write takes **effects**, not a whole state, so it goes through the same validation a task or an action block does — a caller cannot write a value the pack would refuse to produce. The reply is the new state, the per-key diff, any directives, and what a `random` effect picked.

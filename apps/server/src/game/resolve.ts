@@ -9,6 +9,7 @@ import type {
     GameView,
     GameViewsFile,
 } from '@catcup/shared';
+import { conditionProblem, type GameCondition } from '@catcup/shared';
 
 /**
  * What a pack declares, checked against itself before it is installed.
@@ -182,7 +183,17 @@ export function resolveGame(input: {
     const taskFiles = new Map<string, string>();
     const entities: ResolvedGame['entities'] = [];
 
+    const checkWhen = (conditions: GameCondition[] | undefined, file: string, path: string): void => {
+        for (const [index, condition] of (conditions ?? []).entries()) {
+            const problem = conditionProblem(condition, input.state);
+            if (problem) {
+                problems.push({ file, path: `${path}.when[${index}].${problem.field}`, message: problem.message });
+            }
+        }
+    };
+
     const walkTask = (task: GameTaskDefinition, file: string, path: string): void => {
+        checkWhen(task.when, file, path);
         const existing = tasks.get(task.id);
         if (existing && taskFiles.get(task.id) !== file) {
             // Two files naming one task id would make `requires` ambiguous, and
@@ -210,6 +221,7 @@ export function resolveGame(input: {
         for (const [index, entity] of body.entities.entries()) {
             entities.push({ entity, file });
             const path = `entities[${index}]`;
+            checkWhen(entity.when, file, path);
             for (const [taskIndex, task] of entity.tasks.entries()) {
                 walkTask(task, file, `${path}.tasks[${taskIndex}]`);
             }

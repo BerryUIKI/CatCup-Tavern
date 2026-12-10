@@ -1,4 +1,11 @@
-import { type GameEffect, type GameEntity, gameEffectSchema, gameOf, gameViewsOf } from '@catcup/shared';
+import {
+    type GameEffect,
+    type GameEntity,
+    gameEffectSchema,
+    gameOf,
+    gameViewsOf,
+    taskGateBlockers,
+} from '@catcup/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { applyEffects, EffectRejectedError } from '../game/state.js';
@@ -9,6 +16,7 @@ import {
     durationRefusal,
     indexTasks,
     taskRefusal,
+    unmetConditionRefusal,
 } from '../game/tasks.js';
 import { readTrace } from '../game/trace.js';
 import { badRequest, notFound } from '../http/errors.js';
@@ -98,7 +106,13 @@ async function resolveTask(id: string, taskId: string) {
         throw notFound('That task is not in this game');
     }
     const completed = completedTasks(current.state, current.pack.namespace, current.pack.state);
-    return { current, found, completed };
+    const gate = {
+        state: current.state,
+        namespace: current.pack.namespace,
+        completed,
+        hasCompletionSet: Object.hasOwn(current.pack.state, 'completed'),
+    };
+    return { current, found, gate };
 }
 
 /**
@@ -339,9 +353,8 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
         const { id, taskId } = taskParams.parse(request.params);
         const body = z.object({ elapsedSeconds: z.number().min(0).max(86400).optional() }).parse(request.body ?? {});
         const completion = await commitTaskCompletion(id, async () => {
-            const { current, found, completed } = await resolveTask(id, taskId);
-            const hasCompletionSet = Object.hasOwn(current.pack.state, 'completed');
-            const refusal = taskRefusal(found, completed, hasCompletionSet);
+            const { current, found, gate } = await resolveTask(id, taskId);
+            const refusal = taskRefusal(found, gate);
             if (refusal) {
                 throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
             }
@@ -376,7 +389,10 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
      */
     app.post('/api/games/:id/tasks/:taskId/dismiss', async (request) => {
         const { id, taskId } = taskParams.parse(request.params);
-        const { current, found } = await resolveTask(id, taskId);
+        const { current, found, gate } = await resolveTask(id, taskId);
+        // Keep legacy dismissal semantics; a new state gate also withholds the dismissal effect.
+        const refusal = unmetConditionRefusal(taskGateBlockers(found, gate).conditions);
+        if (refusal) throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
 
         const applied = applyDismissal({
             state: current.state,

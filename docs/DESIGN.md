@@ -520,7 +520,7 @@ The library rail has three tabs, and the third is **Games**. It holds installed 
 
 **A pack decides which view to draw and what it reads; it never supplies a component.** The nine view types are the host's, which is why a locked subject is a row a person can read rather than a disabled button, and why every pack's game looks like the app rather than like a page from somewhere else.
 
-**A locked thing is read, not pressed.** The lock badge says _Locked_ and its tooltip names the task that opens it; the row is not a disabled button. That is the "degrade, do not disable" rule applied to progression: the reason is always visible, and the control simply is not there yet.
+**A locked thing is read, not pressed.** The lock badge says _Locked_ and its visible hint names the unmet task prerequisites or state conditions; the row is not a disabled button. That is the "degrade, do not disable" rule applied to progression: the reason is always visible, and the control simply is not there yet.
 
 **A binding is one entry in the chat's Tools menu, and a pill in the header once it exists.** Binding is a low-frequency action; _which run this reply changes_ is a constant fact, and a person should not have to open a menu to learn it. The dialog can create a run as well as choose one, because making someone leave the conversation for the Games tab and come back is the friction that means a feature nobody uses.
 

@@ -9,7 +9,6 @@ import {
     durationRefusal,
     type FoundTask,
     indexTasks,
-    isUnlocked,
     progressOf,
     taskRefusal,
 } from './tasks.js';
@@ -90,25 +89,18 @@ describe('indexTasks', () => {
     });
 });
 
-describe('unlocking', () => {
-    it('locks an entity until the tasks it requires are done', () => {
-        expect(isUnlocked(ENTITIES[1]!, new Set(), true)).toBe(false);
-        expect(isUnlocked(ENTITIES[1]!, new Set(['a']), true)).toBe(true);
-    });
-
-    it('unlocks everything when the pack keeps no completion set', () => {
-        // A pack that cannot record progress cannot gate anything, and a game
-        // where nothing is reachable is worse than one with no gates.
-        expect(isUnlocked(ENTITIES[1]!, new Set(), false)).toBe(true);
-    });
-});
-
 describe('taskRefusal', () => {
     const index = indexTasks(ENTITIES);
     const found = (id: string) => index.get(id) as FoundTask;
+    const context = (state = emptyState(), hasCompletionSet = true) => ({
+        state,
+        namespace: NS,
+        hasCompletionSet,
+        completed: completedTasks(state, NS, DECLS),
+    });
 
     it('allows a first task', () => {
-        expect(taskRefusal(found('a'), completedTasks(emptyState(), NS, DECLS), true)).toBeNull();
+        expect(taskRefusal(found('a'), context())).toBeNull();
     });
 
     it('refuses one that is already done', () => {
@@ -118,22 +110,22 @@ describe('taskRefusal', () => {
             namespace: NS,
             effects: [{ kind: 'list', key: 'completed', op: 'append', value: 'a' }],
         }).state;
-        expect(taskRefusal(found('a'), completedTasks(state, NS, DECLS), true)).toContain('already done');
+        expect(taskRefusal(found('a'), context(state))).toContain('already done');
     });
 
     it('refuses a task in a locked entity, naming the entity', () => {
-        expect(taskRefusal(found('b'), completedTasks(emptyState(), NS, DECLS), true)).toContain('Subject two');
+        expect(taskRefusal(found('b'), context())).toContain('Subject two');
     });
 
     it('allows a child and refuses direct completion of its non-empty composite', () => {
-        expect(taskRefusal(found('child'), new Set(), true)).toBeNull();
-        expect(taskRefusal(found('composite'), new Set(), true)).toContain('child tasks');
-        expect(taskRefusal(found('composite'), new Set(), false)).toContain('child tasks');
+        expect(taskRefusal(found('child'), context())).toBeNull();
+        expect(taskRefusal(found('composite'), context())).toContain('child tasks');
+        expect(taskRefusal(found('composite'), context(emptyState(), false))).toContain('child tasks');
     });
 
     it('allows direct completion of an empty composite', () => {
         const foundEmpty = found('composite');
-        expect(taskRefusal({ ...foundEmpty, task: { ...foundEmpty.task, children: [] } }, new Set(), true)).toBeNull();
+        expect(taskRefusal({ ...foundEmpty, task: { ...foundEmpty.task, children: [] } }, context())).toBeNull();
     });
 });
 
@@ -274,7 +266,12 @@ describe('applyDismissal', () => {
 
 describe('progressOf', () => {
     it('counts what is done and says what is unlocked', () => {
-        const progress = progressOf(ENTITIES, new Set(['a']), true);
+        const progress = progressOf(ENTITIES, {
+            state: emptyState(),
+            namespace: NS,
+            completed: new Set(['a']),
+            hasCompletionSet: true,
+        });
         expect(progress[0]).toEqual(expect.objectContaining({ unlocked: true, done: 1, total: 3 }));
         expect(progress[1]).toEqual(expect.objectContaining({ unlocked: true, done: 0, total: 1 }));
     });

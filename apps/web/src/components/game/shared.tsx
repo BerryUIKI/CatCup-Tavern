@@ -1,17 +1,15 @@
-import type { GameEntityView, GameSaveBundle } from '@catcup/shared';
+import {
+    entityGateBlockers,
+    type GameEntityView,
+    type GameGateBlockers,
+    type GameSaveBundle,
+    hasGameGateBlockers,
+} from '@catcup/shared';
 import { Check, Lock } from 'lucide-react';
 
 import { useI18n } from '../../i18n/I18nProvider';
 import { cn } from '../../lib/cn';
-import {
-    completedSet,
-    entityProgress,
-    entityTasks,
-    entityUnlocked,
-    hasCompletionSet,
-    mediaOf,
-    mediaUrl,
-} from '../../lib/game';
+import { entityProgress, entityTasks, gateContext, mediaOf, mediaUrl } from '../../lib/game';
 
 /**
  * The pieces every game view draws with.
@@ -65,22 +63,36 @@ export function EntityArt({
     );
 }
 
-/** The lock badge an entity row carries when it cannot be opened yet. */
-export function LockBadge({ requireNames, showHint = false }: { requireNames: string[]; showHint?: boolean }) {
+/** Localize the reasons without translating author-written keys or values. */
+export function useLockHint(bundle: GameSaveBundle, blockers: GameGateBlockers): string {
     const { t } = useI18n();
-    const hint = requireNames.length > 0 ? t('game.unlock', { tasks: requireNames.join(', ') }) : t('game.locked');
+    const tasks = blockers.tasks.length ? requiredTaskNames(bundle, blockers.tasks) : [];
+    const conditions = blockers.conditions.map(({ key, op, value }) =>
+        t(`game.condition.${op}`, {
+            key: Object.hasOwn(bundle.declarations, key) ? bundle.declarations[key]?.label || key : key,
+            value: JSON.stringify(value),
+        }),
+    );
+    return [tasks.length ? t('game.unlock', { tasks: tasks.join(', ') }) : '', ...conditions]
+        .filter(Boolean)
+        .join(' · ');
+}
+
+/** The lock badge a row carries when it cannot be opened yet. */
+export function LockBadge({ hint, showHint = false }: { hint: string; showHint?: boolean }) {
+    const { t } = useI18n();
     return (
         <span className="inline-flex flex-col gap-1">
             <span
                 className="inline-flex items-center gap-1 self-start rounded-full border border-line-soft px-2 py-0.5 text-caption text-muted"
-                title={hint}
+                title={hint || t('game.locked')}
             >
                 <Lock size={11} aria-hidden="true" />
                 {t('game.locked')}
             </span>
             {/* The hint on screen, not only in a tooltip: a pack whose first page is
                 mostly locked rows reads as broken unless the row says what opens it. */}
-            {showHint && requireNames.length > 0 ? <span className="text-caption text-muted">{hint}</span> : null}
+            {showHint && hint ? <span className="text-caption text-muted">{hint}</span> : null}
         </span>
     );
 }
@@ -114,19 +126,17 @@ export function EntityRow({
     bundle,
     entity,
     completed,
-    gated,
     onOpen,
-    requireNames,
 }: {
     bundle: GameSaveBundle;
     entity: GameEntityView;
     completed: ReadonlySet<string>;
-    gated: boolean;
     onOpen?: () => void;
-    requireNames: string[];
 }) {
     const { t } = useI18n();
-    const unlocked = entityUnlocked(entity, completed, gated);
+    const blockers = entityGateBlockers(entity, gateContext(bundle, completed));
+    const unlocked = !hasGameGateBlockers(blockers);
+    const hint = useLockHint(bundle, blockers);
     const progress = entityProgress(entity, completed);
     const content = (
         <>
@@ -134,15 +144,13 @@ export function EntityRow({
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className="truncate text-sm text-parchment">{entity.name}</span>
-                    {!unlocked ? <LockBadge requireNames={requireNames} /> : null}
+                    {!unlocked ? <LockBadge hint={hint} /> : null}
                 </span>
                 {entity.description ? (
                     <span className="mt-0.5 block truncate text-caption text-muted">{entity.description}</span>
                 ) : null}
-                {!unlocked && requireNames.length > 0 ? (
-                    <span className="mt-0.5 block truncate text-caption text-amber/80">
-                        {t('game.unlock', { tasks: requireNames.join(', ') })}
-                    </span>
+                {!unlocked && hint ? (
+                    <span className="mt-0.5 block truncate text-caption text-amber/80">{hint}</span>
                 ) : null}
             </span>
             <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
@@ -174,19 +182,17 @@ export function EntityCard({
     bundle,
     entity,
     completed,
-    gated,
     onOpen,
-    requireNames,
 }: {
     bundle: GameSaveBundle;
     entity: GameEntityView;
     completed: ReadonlySet<string>;
-    gated: boolean;
     onOpen?: () => void;
-    requireNames: string[];
 }) {
     const { t } = useI18n();
-    const unlocked = entityUnlocked(entity, completed, gated);
+    const blockers = entityGateBlockers(entity, gateContext(bundle, completed));
+    const unlocked = !hasGameGateBlockers(blockers);
+    const hint = useLockHint(bundle, blockers);
     const progress = entityProgress(entity, completed);
     const url = mediaUrl(bundle, mediaOf(entity.media) ?? '');
     const content = (
@@ -209,11 +215,9 @@ export function EntityCard({
                 </span>
                 {!unlocked ? (
                     <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/60 px-2 text-center">
-                        <LockBadge requireNames={requireNames} />
-                        {requireNames.length > 0 ? (
-                            <span className="line-clamp-2 text-caption leading-snug text-parchment-dim">
-                                {t('game.unlock', { tasks: requireNames.join(', ') })}
-                            </span>
+                        <LockBadge hint={hint} />
+                        {hint ? (
+                            <span className="line-clamp-2 text-caption leading-snug text-parchment-dim">{hint}</span>
                         ) : null}
                     </span>
                 ) : null}
@@ -241,11 +245,7 @@ export function EntityCard({
 }
 
 /** The names of the tasks an entity still needs, for a lock badge's tooltip. */
-export function requiredTaskNames(
-    bundle: GameSaveBundle,
-    entity: GameEntityView,
-    completed: ReadonlySet<string>,
-): string[] {
+function requiredTaskNames(bundle: GameSaveBundle, ids: readonly string[]): string[] {
     // Nested tasks count too: a composite's children are tasks a person sees,
     // and a lock explanation naming only the top-level ones would be short.
     const byId = new Map<string, string>();
@@ -254,13 +254,5 @@ export function requiredTaskNames(
             byId.set(task.id, task.label);
         }
     }
-    return entity.requires.filter((id) => !completed.has(id)).map((id) => byId.get(id) ?? id);
-}
-
-/** A save's completion set and whether its pack gates anything, for a whole view. */
-export function useGate(bundle: GameSaveBundle): { completed: Set<string>; gated: boolean } {
-    return {
-        completed: completedSet(bundle),
-        gated: hasCompletionSet(bundle.declarations),
-    };
+    return ids.map((id) => byId.get(id) ?? id);
 }

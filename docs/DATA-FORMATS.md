@@ -233,6 +233,24 @@ content/*.json  entities: subjects, items, achievements — and their tasks
 media/index.json and the files it names (optional)
 ```
 
+### Unlock conditions
+
+An entity or task may carry an optional `when` array in its content file, for example:
+
+```json
+{ "when": [{ "key": "credits", "op": ">=", "value": 100 }] }
+```
+
+Use a bare key declared in `state.json`. Every clause must hold against the current save:
+
+| Operators        | Key type                                         | Operand                                            |
+| ---------------- | ------------------------------------------------ | -------------------------------------------------- |
+| `==`, `!=`       | `integer`, `number`, `string`, `boolean`, `enum` | Matching scalar type (a declared member for enums) |
+| `>=`, `<=`       | `integer`, `number`                              | A number (whole for integers)                      |
+| `has`, `not has` | `set`                                            | A string member                                    |
+
+Comparisons do not coerce types. A task also needs its entity's conditions and existing `requires` (task IDs), and inherits the conditions of parent tasks. As before, a pack without a `completed` key ignores task-completion prerequisites; state conditions still apply. Conditions are evaluated again after state changes, so an item can lock again without erasing past completions. Omitting `when` or supplying an empty array adds no gate. The pack format version stays 1 and saves need no migration.
+
 The manifest's `namespace` is required and is `[a-z][a-z0-9_-]*`. It prefixes every state key a save stores: `state.json` declares `credits`, and a save holds `ex.credits`. An effect may write the key bare or prefixed with the pack's own namespace; a key belonging to another namespace is refused, which is what stops one pack reaching another's data.
 
 **Installing verifies every reference before it writes anything.** Each file the manifest names has to exist, every media id has to resolve, and `tools.json` may not name a state key `state.json` does not declare — the last of those is checked by `game/resolve.ts`, because it needs the whole pack in hand rather than one file at a time.

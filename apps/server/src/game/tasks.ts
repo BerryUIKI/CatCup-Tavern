@@ -1,13 +1,21 @@
-import type { GameEntity, GameTaskDefinition, GameTaskKind } from '@catcup/shared';
+import {
+    entityGateBlockers,
+    type GameCondition,
+    type GameEntity,
+    type GameGateContext,
+    type GameTaskDefinition,
+    type GameTaskKind,
+    hasGameGateBlockers,
+    taskGateBlockers,
+} from '@catcup/shared';
 import { namespacedKey } from './resolve.js';
 import { applyEffects, EffectRejectedError, type StoredState } from './state.js';
 
 /**
  * The task runner's rules, with no browser involved.
  *
- * A pack's progression is one sentence — an entity unlocks when every task it
- * requires has been completed — and everything else here is the bookkeeping
- * that sentence needs. It runs on the server because that is where the state
+ * Tasks and entities unlock against the current state and task prerequisites.
+ * Completion runs on the server because that is where the state
  * and the write live; the browser's job is to draw a timer and say when it is
  * done, which is why the same rules serve a person clicking Instant and a
  * model's action block.
@@ -77,44 +85,27 @@ export function completedTasks(
     return new Set(Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
 }
 
-/**
- * Whether an entity is unlocked.
- *
- * A pack with no `completed` key in its declarations cannot express progress,
- * so everything is unlocked: the alternative is a game where nothing is ever
- * reachable, which is worse than a game with no gates.
- */
-export function isUnlocked(entity: GameEntity, completed: ReadonlySet<string>, hasCompletionSet: boolean): boolean {
-    if (!hasCompletionSet) {
-        return true;
-    }
-    return entity.requires.every((taskId) => completed.has(taskId));
+/** A state-gate refusal can also explain why a task cannot be dismissed. */
+export function unmetConditionRefusal(conditions: readonly GameCondition[]): string | null {
+    if (conditions.length === 0) return null;
+    const unmet = conditions.map(({ key, op, value }) => `${key} ${op} ${JSON.stringify(value)}`);
+    return `Unmet game state conditions: ${unmet.join('; ')}.`;
 }
 
-/** Why a task cannot be completed right now, or `null` when it can. */
-export function taskRefusal(
-    found: FoundTask,
-    completed: ReadonlySet<string>,
-    hasCompletionSet: boolean,
-): string | null {
-    if (completed.has(found.task.id)) {
+/** Why a task cannot be completed right now, or null when it can. */
+export function taskRefusal(found: FoundTask, context: GameGateContext): string | null {
+    if (context.completed.has(found.task.id)) {
         return 'That practice is already done.';
     }
+    const blockers = taskGateBlockers(found, context);
+    const conditionRefusal = unmetConditionRefusal(blockers.conditions);
+    if (conditionRefusal) return conditionRefusal;
     if (found.task.kind === 'composite' && found.task.children?.length) {
         return 'Finish the child tasks to complete this practice.';
     }
-    if (!hasCompletionSet) {
-        // Without a completion set there is no record to check, so a leaf task
-        // stays repeatable and ungated.
-        return null;
-    }
-    for (const ancestor of found.ancestors) {
-        if (ancestor.kind !== 'composite' && !completed.has(ancestor.id)) {
-            return `Finish "${ancestor.label}" first.`;
-        }
-    }
-    if (!isUnlocked(found.entity, completed, hasCompletionSet)) {
-        return `"${found.entity.name}" is still locked.`;
+    if (blockers.tasks.length > 0) {
+        const ancestor = found.ancestors.find((task) => task.kind !== 'composite' && !context.completed.has(task.id));
+        return ancestor ? `Finish "${ancestor.label}" first.` : `"${found.entity.name}" is still locked.`;
     }
     return null;
 }
@@ -238,20 +229,19 @@ export function applyDismissal(input: {
 /** How every entity stands, for a progress view and for a list's lock badges. */
 export function progressOf(
     entities: readonly GameEntity[],
-    completed: ReadonlySet<string>,
-    hasCompletionSet: boolean,
+    context: GameGateContext,
 ): Array<{ entity: GameEntity; unlocked: boolean; done: number; total: number }> {
     return entities.map((entity) => {
         const tasks = indexTasks([entity]);
         let done = 0;
         for (const id of tasks.keys()) {
-            if (completed.has(id)) {
+            if (context.completed.has(id)) {
                 done += 1;
             }
         }
         return {
             entity,
-            unlocked: isUnlocked(entity, completed, hasCompletionSet),
+            unlocked: !hasGameGateBlockers(entityGateBlockers(entity, context)),
             done,
             total: tasks.size,
         };

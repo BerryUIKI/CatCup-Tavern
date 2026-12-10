@@ -1,10 +1,16 @@
-import type { GameSaveBundle, GameTaskDefinition } from '@catcup/shared';
+import {
+    type GameGateContext,
+    type GameSaveBundle,
+    type GameTaskDefinition,
+    hasGameGateBlockers,
+    taskGateBlockers,
+} from '@catcup/shared';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/I18nProvider';
-import { entityTasks } from '../../lib/game';
-import { DoneBadge } from './shared';
+import { entityTaskEntries, gateContext } from '../../lib/game';
+import { DoneBadge, LockBadge, useLockHint } from './shared';
 
 /**
  * The task runner: the six kinds, and the clock each one needs.
@@ -69,13 +75,15 @@ export interface TaskRunnerProps {
 export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss, busy, completed }: TaskRunnerProps) {
     const { t } = useI18n();
     const entity = bundle.entities.find((candidate) => candidate.id === entityId) ?? bundle.entities[0] ?? null;
-    const tasks = useMemo(() => (entity ? entityTasks(entity) : []), [entity]);
+    const entries = useMemo(() => (entity ? entityTaskEntries(entity) : []), [entity]);
+    const tasks = entries.map(({ task }) => task);
+    const context = gateContext(bundle, completed);
     const inlineChildren = new Set(
         tasks.flatMap((task) => (task.kind === 'composite' ? (task.children ?? []).map((child) => child.id) : [])),
     );
     const shown = taskId
-        ? tasks.filter((task) => task.id === taskId)
-        : tasks.filter((task) => !inlineChildren.has(task.id));
+        ? entries.filter(({ task }) => task.id === taskId)
+        : entries.filter(({ task }) => !inlineChildren.has(task.id));
 
     if (!entity || shown.length === 0) {
         return <p className="p-4 text-sm text-muted">{t('game.noSaveYet')}</p>;
@@ -91,10 +99,12 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
                     label={t('game.tasksDone')}
                 />
             </header>
-            {shown.map((task) => (
+            {shown.map((entry) => (
                 <TaskPanel
-                    key={task.id}
-                    task={task}
+                    key={entry.task.id}
+                    entry={entry}
+                    bundle={bundle}
+                    context={context}
                     completed={completed}
                     busy={busy}
                     onComplete={onComplete}
@@ -106,26 +116,34 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
 }
 
 function TaskPanel({
-    task,
+    entry,
+    bundle,
+    context,
     completed,
     busy,
     onComplete,
     onDismiss,
 }: {
-    task: GameTaskDefinition;
+    entry: ReturnType<typeof entityTaskEntries>[number];
+    bundle: GameSaveBundle;
+    context: GameGateContext;
     completed: ReadonlySet<string>;
     busy: boolean;
     onComplete: TaskRunnerProps['onComplete'];
     onDismiss: TaskRunnerProps['onDismiss'];
 }) {
     const { t } = useI18n();
+    const { task } = entry;
+    const blockers = taskGateBlockers(entry, context);
+    const locked = hasGameGateBlockers(blockers);
+    const hint = useLockHint(bundle, blockers);
     const [started, setStarted] = useState(false);
     const [step, setStep] = useState(0);
     const [count, setCount] = useState(0);
     const done = completed.has(task.id);
     const hasChildren = task.kind === 'composite' && Boolean(task.children?.length);
     const seconds = task.seconds ?? 0;
-    const { elapsed, reset } = useClock(seconds, started && !done && task.kind !== 'instant');
+    const { elapsed, reset } = useClock(seconds, started && !done && !locked && task.kind !== 'instant');
 
     const remaining = Math.max(0, seconds - elapsed);
     const ready = task.kind === 'duration' || task.kind === 'timed' ? elapsed >= seconds : true;
@@ -148,7 +166,11 @@ function TaskPanel({
                 {done ? <span className="text-caption text-sage">{t('game.tasksDone')}</span> : null}
             </div>
 
-            {done && !hasChildren ? null : task.kind === 'instant' || (task.kind === 'composite' && !hasChildren) ? (
+            {locked ? (
+                <div className="mt-2">
+                    <LockBadge hint={hint} showHint />
+                </div>
+            ) : done && !hasChildren ? null : task.kind === 'instant' || (task.kind === 'composite' && !hasChildren) ? (
                 <div className="mt-3">
                     <button type="button" className="btn-primary px-3 py-1.5 text-sm" disabled={busy} onClick={finish}>
                         {t('game.finish')}
@@ -254,7 +276,9 @@ function TaskPanel({
                     {(task.children ?? []).map((child) => (
                         <li key={child.id}>
                             <TaskPanel
-                                task={child}
+                                entry={{ entity: entry.entity, task: child, ancestors: [...entry.ancestors, task] }}
+                                bundle={bundle}
+                                context={context}
                                 completed={completed}
                                 busy={busy}
                                 onComplete={onComplete}
@@ -279,7 +303,7 @@ function TaskPanel({
                 </div>
             )}
 
-            {task.dismissCost.length > 0 && !done ? (
+            {task.dismissCost.length > 0 && !done && !locked ? (
                 <div className="mt-2 flex items-center justify-between border-t border-line-soft/60 pt-2">
                     <span className="text-caption text-muted">{t('game.dismissCost')}</span>
                     <button
