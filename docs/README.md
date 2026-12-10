@@ -15,6 +15,7 @@ This directory is the project handbook. Start with the path that matches your ro
 - **0.5.1 released** (2026-11-29): the interface speaks Chinese — `ui.language` is per profile and chosen in Settings → Appearance. The sign-in
   screen, the library rail, the profile switcher, the Settings navigation and the appearance panel are translated, and
   `scripts/check-i18n.mjs` tracks the rest so it cannot grow. See [DEVELOPMENT.md](DEVELOPMENT.md#interface-strings).
+- **0.6.8 released** (2026-12-10): game chats give the model current progress and show players when a proposed action was refused.
 - **0.6.7 released** (2026-12-10): composite tasks finish with their last child, pack imports report unknown fields, and desktop update checks run automatically with settings in About.
 - **0.6.6 released** (2026-12-05): an entity list opens as a picture grid by default — the list is one toggle away and remembered per view — and a run can be deleted from the Games sidebar, including one whose pack was uninstalled, with a confirmation that names what is removed and what stays.
 - **0.6.5 released** (2026-12-04): a game's entity lists can be shown as a picture grid — a list/grid toggle on every `entity_list` view, remembered per view — and a locked entity says on screen what unlocks it, in the row, the grid card and the detail header.
