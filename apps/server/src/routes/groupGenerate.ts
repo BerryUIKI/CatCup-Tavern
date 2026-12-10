@@ -25,7 +25,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { choiceInstruction, parseChoices } from '../director/choices.js';
 import { choiceLanguage, directorBlock, readDirector } from '../director/config.js';
-import { actionInstruction } from '../game/actions.js';
+import { actionInstruction, gameStateInstruction } from '../game/actions.js';
 import { type GameTurnContext as GameTurn, readGameTurn } from '../game/bind.js';
 import { applyTurn } from '../game/turn.js';
 import { runGenerationStream } from '../generation/stream.js';
@@ -215,6 +215,7 @@ async function persistGroupReply(
         ...(stopped ? { stopped: true } : {}),
         ...(choices ? { director: { choices: { options: choices } } } : {}),
         ...(applied?.extra ? { game: applied.extra } : {}),
+        ...(applied?.refusal ? { game: { refusal: applied.refusal.reason, changes: [] } } : {}),
     };
 
     if (context.action === 'regenerate' && context.regenerateIndex !== null) {
@@ -605,6 +606,19 @@ export async function registerGroupGenerateRoutes(app: FastifyInstance): Promise
             ...(directorBlockText ? { directorRules: directorBlockText } : {}),
         });
         const prompt = assembled.messages;
+
+        if (game && body.action === 'send') {
+            prompt.push({
+                role: 'system',
+                content: gameStateInstruction({
+                    state: game.state,
+                    declarations: game.declarations,
+                    namespace: game.namespace,
+                    entities: game.entities,
+                    language: choiceLanguage(speaker.card),
+                }),
+            });
+        }
 
         if (director?.choices && body.action === 'send') {
             // After the history, for this generation only — the same mechanism

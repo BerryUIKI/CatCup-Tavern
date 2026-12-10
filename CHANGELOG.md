@@ -4,6 +4,8 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 ## Unreleased
 
+- **Game turns now show state to the model.** Bound game chats include labelled state values and unlocked unfinished tasks on `send`; refused action blocks are marked in the stored reply so the player can see that the world did not change.
+
 ## 0.6.7 — 2026-12-10
 
 ### Summary

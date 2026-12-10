@@ -1,7 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { resolve } from 'node:path';
 
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -162,7 +161,10 @@ describe('a game turn', () => {
         await generate('/api/generate', { characterId: 'Aria', chatId, action: 'send', message: 'I am ready.' });
 
         const messages = await storedMessages('Aria', chatId);
-        const reply = messages.at(-1)!;
+        const reply = messages.at(-1);
+        if (!reply) {
+            throw new Error('Expected a stored reply');
+        }
         // Stripped before storage: the sentinel never reaches the log.
         expect(reply.mes).toBe('Very good. Ten minutes, starting now.');
         expect(reply.mes).not.toContain('ACTION');
@@ -197,11 +199,17 @@ describe('a game turn', () => {
         await generate('/api/generate', { characterId: 'Aria', chatId, action: 'send', message: 'Again.' });
 
         const messages = await storedMessages('Aria', chatId);
-        const reply = messages.at(-1)!;
-        // The block is still stripped — sentinels do not belong in a log — but
-        // nothing was applied, so no `game` key is written.
+        const reply = messages.at(-1);
+        if (!reply) {
+            throw new Error('Expected a stored reply');
+        }
+        // The block is still stripped — sentinels do not belong in a log —
+        // and the player is told that the game did not change.
         expect(reply.mes).toBe('She frowns.');
-        expect(reply.extra?.game).toBeUndefined();
+        expect(reply.extra?.game).toEqual({
+            refusal: 'An action did not match its tool.',
+            changes: [],
+        });
 
         const after = (await call('GET', `/api/games/${encodeURIComponent(gameId)}`)).json() as {
             state: Record<string, unknown>;
@@ -252,7 +260,10 @@ describe('a chat that never had a game', () => {
         await generate('/api/generate', { characterId: 'Aria', chatId, action: 'send', message: 'Hi.' });
 
         const messages = await storedMessages('Aria', chatId);
-        const reply = messages.at(-1)!;
+        const reply = messages.at(-1);
+        if (!reply) {
+            throw new Error('Expected a stored reply');
+        }
         expect(reply.mes).toBe('An ordinary reply.');
         expect(reply.extra?.game).toBeUndefined();
         expect(Object.keys(reply.extra ?? {})).not.toContain('game');

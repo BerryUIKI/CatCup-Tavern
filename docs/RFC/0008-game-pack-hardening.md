@@ -192,8 +192,8 @@ where it is in M6's own sequencing — it is not re-scoped here.
 
 ### The model plays
 
-- [ ] A bound chat's prompt contains the labelled state and the open-but-undone tasks, on `send` only.
-- [ ] A refused turn shows the player that nothing changed, on the stored message.
+- [x] A bound chat's prompt contains the labelled state and the open-but-undone tasks, on `send` only.
+- [x] A refused turn shows the player that nothing changed, on the stored message.
 
 ### The author can model
 

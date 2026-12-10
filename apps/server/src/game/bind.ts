@@ -1,4 +1,4 @@
-import { type GameStateDeclaration, type GameTool, gameOf } from '@catcup/shared';
+import { type GameEntity, type GameStateDeclaration, type GameTool, gameOf } from '@catcup/shared';
 import { getPack } from '../storage/gamePacks.js';
 import { readSaveRecord, readSaveState } from '../storage/gameSaves.js';
 import type { StoredState } from './state.js';
@@ -24,6 +24,7 @@ export interface GameTurnContext {
     declarations: Record<string, GameStateDeclaration>;
     namespace: string;
     state: StoredState;
+    entities: GameEntity[];
 }
 
 export async function readGameTurn(
@@ -59,5 +60,6 @@ export async function readGameTurn(
         declarations: pack.state,
         namespace: pack.namespace,
         state,
+        entities: pack.content.flatMap((file) => file.body.entities),
     };
 }

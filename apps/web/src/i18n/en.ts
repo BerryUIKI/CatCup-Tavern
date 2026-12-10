@@ -161,6 +161,7 @@ export const en = {
         gameMissing: 'That run could not be found.',
         createFailed: 'The run could not be started.',
         taskFailed: 'That practice could not be recorded.',
+        actionRefused: 'The game did not change',
         saveFailed: 'The save could not be written.',
         removeFailed: 'That could not be removed.',
         installFailed: 'That pack could not be installed.',

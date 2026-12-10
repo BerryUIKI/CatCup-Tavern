@@ -212,7 +212,7 @@ describe('applyTurn', () => {
         const smuggled = {
             ...TOOLS,
             set_mood: {
-                ...TOOLS.set_mood!,
+                ...TOOLS.set_mood,
                 effect: { kind: 'state' as const, key: 'mood', op: 'set' as const, value: 'angry' },
             },
         };
