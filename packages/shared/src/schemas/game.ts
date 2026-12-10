@@ -133,6 +133,13 @@ export const gameStateFileSchema = z.looseObject({
 });
 export type GameStateFile = z.infer<typeof gameStateFileSchema>;
 
+export const gameConditionSchema = z.looseObject({
+    key: z.string().min(1),
+    op: z.enum(['==', '!=', '>=', '<=', 'has', 'not has']),
+    value: z.union([z.number(), z.string(), z.boolean()]),
+});
+export type GameCondition = z.infer<typeof gameConditionSchema>;
+
 // --- tools.json ------------------------------------------------------------
 
 /** The five effect kinds. RFC 0005 §`Tools` is the argument for exactly these. */
@@ -252,6 +259,8 @@ export interface GameTaskDefinition {
     count?: number | undefined;
     /** `composite`: the children, run in order. */
     children?: GameTaskDefinition[] | undefined;
+    /** All conditions must hold before this task or its children can run. */
+    when?: GameCondition[] | undefined;
     /** Applied when the task completes, in order, in the same state write. */
     onComplete: GameEffect[];
     /** Applied when the person dismisses it instead of doing it. */
@@ -272,6 +281,7 @@ const gameTaskShape = {
     audio: z.string().max(300).optional(),
     count: z.number().int().min(1).max(1000).optional(),
     children: z.array(z.lazy(() => gameTaskSchema)).optional(),
+    when: z.array(gameConditionSchema).optional(),
     onComplete: z.array(gameEffectSchema).default([]),
     dismissCost: z.array(gameEffectSchema).default([]),
 };
@@ -281,8 +291,7 @@ export const gameTaskSchema: z.ZodType<GameTaskDefinition> = z.looseObject(gameT
  * One entity: a course, a class, an item, an achievement.
  *
  * `requires` names task ids, not entity ids: an entity is unlocked when every
- * task it requires has been completed. That is the whole progression model, and
- * it is why the curriculum runs with no model at all.
+ * task it requires has been completed and every state condition holds.
  */
 export const gameEntitySchema = z.looseObject({
     id: z.string().min(1).max(120),
@@ -291,6 +300,7 @@ export const gameEntitySchema = z.looseObject({
     /** Grouping key for an `entity_list` with `groupBy: 'tier'`. */
     tier: z.union([z.number(), z.string()]).optional(),
     requires: z.array(z.string().max(120)).default([]),
+    when: z.array(gameConditionSchema).optional(),
     media: z.string().max(300).optional(),
     tags: z.array(z.string().max(80)).default([]),
     tasks: z.array(gameTaskSchema).default([]),

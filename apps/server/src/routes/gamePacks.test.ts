@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { gameStateInstruction } from '../game/actions.js';
 import { createProfileDataDir, TEST_PROFILE_ID } from '../testHelpers/profile.js';
 import { APP_VERSION } from '../version.js';
 
@@ -485,6 +486,148 @@ describe('the sample pack', () => {
         });
         expect(response.statusCode).toBe(200);
         expect((response.json() as { created: boolean }).created).toBe(false);
+    });
+});
+
+describe('state-based unlocks', () => {
+    it.each([
+        [{ key: 'missing', op: '==', value: 0 }, 'key'],
+        [{ key: 'credits', op: '>', value: 0 }, 'op'],
+        [{ key: 'credits', op: 'has', value: 'badge' }, 'op'],
+        [{ key: 'credits', op: '>=', value: '100' }, 'value'],
+        [{ key: 'credits', op: '==', value: {} }, 'value'],
+    ])('rejects an invalid nested condition with its file and field: %j', async (condition, field) => {
+        const content = {
+            entities: [
+                {
+                    id: 'exam',
+                    name: 'Exam',
+                    tasks: [
+                        {
+                            id: 'parent',
+                            kind: 'composite',
+                            label: 'Parent',
+                            children: [
+                                {
+                                    id: 'child',
+                                    kind: 'instant',
+                                    label: 'Child',
+                                    when: [condition],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+        const before = await packFolderNames();
+        const response = await upload(
+            pack({
+                manifest: { id: 'invalid-when' },
+                files: {
+                    'content/classes.json': JSON.stringify(content),
+                },
+            }),
+        );
+        expect(response.statusCode, response.body).toBe(400);
+        expect(response.body).toContain('content/classes.json');
+        const path = response.json().error.replaceAll('[0]', '.0');
+        expect(path).toContain(`entities.0.tasks.0.children.0.when.0.${field}`);
+        expect(await packFolderNames()).toEqual(before);
+    });
+
+    it('keeps completion and the model task list in sync as prerequisites and state change', async () => {
+        const packId = 'when-gates';
+        const gate = (key: string, op: string, value: string | number) => ({ key, op, value });
+        const task = (id: string, label: string) => ({ id, label, kind: 'instant' });
+        const content = {
+            entities: [
+                { id: 'start', name: 'Start', tasks: [task('intro', 'Read the introduction')] },
+                {
+                    id: 'exam',
+                    name: 'Exam',
+                    requires: ['intro'],
+                    when: [gate('credits', '>=', 100)],
+                    tasks: [
+                        {
+                            id: 'parent',
+                            kind: 'composite',
+                            label: 'Take the exam',
+                            when: [gate('owned', 'has', 'pass')],
+                            children: [
+                                {
+                                    ...task('final', 'Answer the final question'),
+                                    when: [gate('standing', '==', 'ready')],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+        const installed = await upload(
+            pack({
+                manifest: { id: packId },
+                files: {
+                    'state.json': JSON.stringify({
+                        keys: {
+                            ...STATE.keys,
+                            owned: { type: 'set' },
+                            standing: { type: 'enum', values: ['waiting', 'ready'] },
+                        },
+                    }),
+                    'content/classes.json': JSON.stringify(content),
+                },
+            }),
+        );
+        expect(installed.statusCode, installed.body).toBe(200);
+        expect(installed.json().notes).toEqual([]);
+        const post = (url: string, payload?: Record<string, unknown>) =>
+            app.inject({ method: 'POST', url, headers: { cookie }, payload });
+        const created = await post('/api/games', { packId });
+        expect(created.statusCode, created.body).toBe(201);
+        const url = `/api/games/${created.json().save.id}`;
+        const complete = (id: string) => post(`${url}/tasks/${id}/complete`);
+        const set = async (effect: Record<string, unknown>) => {
+            const response = await post(`${url}/state`, { effects: [effect] });
+            expect(response.statusCode, response.body).toBe(200);
+        };
+        const prompt = async () => {
+            const bundle = (await call('GET', url)).json();
+            return gameStateInstruction({
+                state: bundle.state,
+                declarations: bundle.declarations,
+                entities: bundle.entities,
+                namespace: 'ex',
+            });
+        };
+        const refuse = async (reason: string) => {
+            const before = (await call('GET', `${url}/saves`)).json();
+            expect(await prompt()).not.toContain('Answer the final question');
+            const response = await complete('final');
+            expect(response.statusCode, response.body).toBe(400);
+            expect(response.body).toContain(reason);
+            expect((await call('GET', `${url}/saves`)).json()).toEqual(before);
+        };
+        await refuse('credits >= 100');
+        const dismissed = await post(`${url}/tasks/final/dismiss`);
+        expect(dismissed.statusCode, dismissed.body).toBe(400);
+        expect(dismissed.body).toContain('credits >= 100');
+        await set({ kind: 'state', key: 'credits', op: 'set', value: 100 });
+        await refuse('owned has');
+        await set({ kind: 'list', key: 'owned', op: 'append', value: 'pass' });
+        await refuse('standing ==');
+        await set({ kind: 'state', key: 'standing', op: 'set', value: 'ready' });
+        await refuse('still locked');
+        expect((await complete('intro')).statusCode).toBe(200);
+        expect(await prompt()).toContain('Answer the final question');
+        await set({ kind: 'state', key: 'credits', op: 'set', value: 99 });
+        await refuse('credits >= 100');
+        await set({ kind: 'state', key: 'credits', op: 'set', value: 100 });
+        const done = await complete('final');
+        expect(done.statusCode, done.body).toBe(200);
+        expect(done.json().state['ex.completed']).toEqual(['intro', 'final', 'parent']);
+        expect(await prompt()).not.toContain('Answer the final question');
     });
 });
 

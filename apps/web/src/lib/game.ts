@@ -1,5 +1,6 @@
 import type {
     GameEntityView,
+    GameGateContext,
     GameSaveBundle,
     GameStateDeclaration,
     GameStateValue,
@@ -35,29 +36,31 @@ export function completedSet(bundle: GameSaveBundle): Set<string> {
     return new Set(Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
 }
 
-/** Whether a pack keeps a completion set at all; a pack that does not gates nothing. */
-export function hasCompletionSet(declarations: Record<string, GameStateDeclaration>): boolean {
-    return Object.hasOwn(declarations, 'completed');
-}
-
-/** Whether an entity can be opened: every task it requires is done. */
-export function entityUnlocked(entity: GameEntityView, completed: ReadonlySet<string>, gated: boolean): boolean {
-    return !gated || entity.requires.every((taskId) => completed.has(taskId));
-}
-
-/** Every task in an entity, nested ones included, in the order they are drawn. */
-export function entityTasks(entity: GameEntityView): GameTaskDefinition[] {
-    const tasks: GameTaskDefinition[] = [];
-    const walk = (task: GameTaskDefinition): void => {
-        tasks.push(task);
-        for (const child of task.children ?? []) {
-            walk(child);
-        }
+export function gateContext(
+    bundle: GameSaveBundle,
+    completed: ReadonlySet<string> = completedSet(bundle),
+): GameGateContext {
+    return {
+        state: bundle.state,
+        namespace: bundle.pack.namespace,
+        completed,
+        hasCompletionSet: Object.hasOwn(bundle.declarations, 'completed'),
     };
-    for (const task of entity.tasks) {
-        walk(task);
-    }
-    return tasks;
+}
+
+/** Every task and its ancestry, including nested tasks reached directly. */
+export function entityTaskEntries(entity: GameEntityView) {
+    const entries: Array<{ entity: GameEntityView; task: GameTaskDefinition; ancestors: GameTaskDefinition[] }> = [];
+    const walk = (task: GameTaskDefinition, ancestors: GameTaskDefinition[]) => {
+        entries.push({ entity, task, ancestors });
+        for (const child of task.children ?? []) walk(child, [...ancestors, task]);
+    };
+    for (const task of entity.tasks) walk(task, []);
+    return entries;
+}
+
+export function entityTasks(entity: GameEntityView): GameTaskDefinition[] {
+    return entityTaskEntries(entity).map(({ task }) => task);
 }
 
 /** `{done, total}` for one entity, counting the tasks a person can actually see. */

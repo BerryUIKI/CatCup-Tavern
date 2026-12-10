@@ -1,6 +1,13 @@
-import type { GameEntity, GameStateDeclaration, GameTool, GameToolParam } from '@catcup/shared';
+import {
+    type GameEntity,
+    type GameStateDeclaration,
+    type GameTool,
+    type GameToolParam,
+    hasGameGateBlockers,
+    taskGateBlockers,
+} from '@catcup/shared';
 import type { StoredState } from './state.js';
-import { completedTasks, indexTasks } from './tasks.js';
+import { completedTasks, completionKey, indexTasks } from './tasks.js';
 
 /**
  * Reading a model's actions out of a reply.
@@ -301,13 +308,9 @@ export function gameStateInstruction(input: {
 
     const completed = completedTasks(input.state, input.namespace, input.declarations);
     const tasks = indexTasks(input.entities);
+    const context = { ...input, completed, hasCompletionSet: completionKey(input.declarations) !== null };
     const open = [...tasks.values()]
-        .filter(
-            ({ task, entity, ancestors }) =>
-                !completed.has(task.id) &&
-                entity.requires.every((id) => completed.has(id)) &&
-                ancestors.every((ancestor) => ancestor.kind === 'composite' || completed.has(ancestor.id)),
-        )
+        .filter((found) => !completed.has(found.task.id) && !hasGameGateBlockers(taskGateBlockers(found, context)))
         .map(({ task }) => task.label);
     const heading = language === 'zh' ? '当前游戏状态：' : 'Current game state:';
     const taskHeading = language === 'zh' ? '已解锁但尚未完成的练习：' : 'Unlocked, unfinished practices:';

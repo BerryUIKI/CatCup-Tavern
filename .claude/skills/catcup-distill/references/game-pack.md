@@ -277,6 +277,11 @@ entry point is predictable rather than "whatever came first in the object".
 `"basics-0"` (an entity id) installs and then reports `"basics-0" is not a task in this pack` for the
 life of the save. Require the task that proves the prerequisite was done.
 
+Entities and tasks can also declare `"when": [{ "key": "credits", "op": ">=", "value": 100 }]`.
+All conditions must hold alongside the entity's `requires`. Tasks inherit conditions from the entity
+and their parent tasks. Keys are bare names from `state.json`; see the
+[operator and type table](../../../../docs/DATA-FORMATS.md#unlock-conditions). Omit `when` for no state gate.
+
 ### A task
 
 `gameTaskSchema`, one per thing the player does:
