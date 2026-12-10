@@ -303,6 +303,14 @@ and their parent tasks. Keys are bare names from `state.json`; see the
 
 Seven kinds: `instant`, `duration`, `timed`, `sequence`, `rhythm`, `counter`, `composite`.
 
+**Text is a template.** `label`, `prompt` and `steps` — and an entity's `name` and `description` —
+render `$name` against the save when they are shown, so write "Hold for $duration seconds" on forty
+practices of different lengths instead of forty sentences. Inside a task, `$seconds`/`$duration`,
+`$count`/`$times`, `$bpm` and `$beats` read its own fields; anything else is a bare state key, which is
+how a fixed string is spelled too — declare it with a `default` and never write it. A name nothing
+declares is shown as written, so a typo is visible rather than silent, but check it before shipping.
+See [Text templates](../../../../docs/DATA-FORMATS.md#text-templates).
+
 **Convention — one file per kind.** `content/classes.json`, `content/items.json`. `kind` at the top of
 the file names what the file holds; it is the group title a list view can show.
 

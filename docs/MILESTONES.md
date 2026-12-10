@@ -505,6 +505,8 @@ Entities and tasks can also use optional state conditions (`when`, RFC 0008 §3.
 
 Game pack imports report unknown manifest, entity, task and view keys without blocking installation. The P0 regression test uploads one synthetic pack through the production import route, creates a save, and verifies that all seven task kinds reach the persisted completion set through the save API, including composite completion through its child.
 
+Text a pack writes once is rendered against the save (RFC 0008 §3.2): `$credits` in a task label, an entity's description or a view title is the run's current value, a task's own `$seconds`/`$times` read its fields, and a name nothing declares stays written. The screens and a bound chat's state line render the same sentence.
+
 ### Scope
 
 Three modes on the front — **Chat / Story / Game** — and two independent switches behind them: `chat_metadata.director` (a chat is a story) and `chat_metadata.game.gameId` (a chat belongs to a save). They compose, and a game with no chat still runs.

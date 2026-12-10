@@ -198,7 +198,7 @@ where it is in M6's own sequencing — it is not re-scoped here.
 ### The author can model
 
 - [x] An entity with `when: [{ credits >= 100 }]` is locked below 100 and opens at 100, with no fake task.
-- [ ] `$duration` in a task prompt renders the value; an unknown `$x` renders literally.
+- [x] `$duration` in a task prompt renders the value; an unknown `$x` renders literally.
 
 ### Progress
 

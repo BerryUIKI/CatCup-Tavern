@@ -1,7 +1,7 @@
-import type { GameStateDeclaration, GameTool } from '@catcup/shared';
+import type { GameEntity, GameStateDeclaration, GameTaskDefinition, GameTool } from '@catcup/shared';
 import { describe, expect, it } from 'vitest';
 
-import { actionInstruction, parseActionLine, parseActions, validateActions } from './actions.js';
+import { actionInstruction, gameStateInstruction, parseActionLine, parseActions, validateActions } from './actions.js';
 import { initialState } from './state.js';
 import { clearTraces, readTrace } from './trace.js';
 import { applyTurn } from './turn.js';
@@ -276,5 +276,58 @@ describe('actionInstruction', () => {
 
     it('asks in Chinese when the card is Chinese', () => {
         expect(actionInstruction(TOOLS, 'zh')).toContain('可用');
+    });
+});
+
+describe('gameStateInstruction', () => {
+    const entity: GameEntity = {
+        id: 'drill',
+        name: 'Drill',
+        requires: [],
+        tags: [],
+        tasks: [
+            {
+                id: 'hold',
+                kind: 'duration',
+                label: 'Hold for $seconds seconds',
+                seconds: 45,
+                onComplete: [],
+                dismissCost: [],
+            },
+        ],
+    };
+
+    it('renders a task label the same way the screens do', () => {
+        // The person reads "Hold for 45 seconds" in the runner, so the model
+        // reads the same sentence rather than the template behind it.
+        const text = gameStateInstruction({
+            state: initialState(DECLS, NS),
+            declarations: {
+                ...DECLS,
+                credits: { type: 'integer', default: 0, label: 'Credits ($credits left?)' },
+            },
+            namespace: NS,
+            entities: [entity],
+        });
+        expect(text).toContain('- Credits (0 left?): 0');
+        expect(text).toContain('Hold for 45 seconds');
+    });
+
+    it('leaves a placeholder nothing declares as written', () => {
+        const task: GameTaskDefinition = {
+            id: 'hold',
+            kind: 'duration',
+            label: 'Use $nonsense',
+            seconds: 45,
+            onComplete: [],
+            dismissCost: [],
+        };
+        const text = gameStateInstruction({
+            state: initialState(DECLS, NS),
+            declarations: DECLS,
+            namespace: NS,
+            entities: [{ ...entity, tasks: [task] }],
+        });
+        expect(text).toContain('Use $nonsense');
     });
 });

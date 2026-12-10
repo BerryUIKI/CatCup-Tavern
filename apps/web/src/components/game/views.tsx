@@ -16,6 +16,8 @@ import {
     completedSet,
     entityProgress,
     entityTaskEntries,
+    entityText,
+    gameText,
     gateContext,
     gradedEntities,
     groupedEntities,
@@ -23,6 +25,7 @@ import {
     mediaUrl,
     meterFraction,
     stateValue,
+    taskText,
 } from '../../lib/game';
 import { DoneBadge, EntityArt, EntityCard, EntityRow, LockBadge, useLockHint } from './shared';
 
@@ -55,8 +58,8 @@ export function entitiesFor(bundle: GameSaveBundle, view: GameView): GameEntityV
 }
 
 /** The title a view shows, falling back to its type's name. */
-function titleOf(view: GameView, fallback: string): string {
-    return view.title ?? fallback;
+function titleOf(bundle: GameSaveBundle, view: GameView, fallback: string): string {
+    return view.title ? gameText(bundle, view.title) : fallback;
 }
 
 /** How an `entity_list` lays itself out. The person chooses; the pack does not. */
@@ -82,7 +85,10 @@ export function EntityListView({
         return (
             <div className="space-y-6 p-4">
                 {groups.map((group) => (
-                    <section key={group.key || 'all'} aria-label={group.key || titleOf(view, t('game.entities'))}>
+                    <section
+                        key={group.key || 'all'}
+                        aria-label={group.key || titleOf(bundle, view, t('game.entities'))}
+                    >
                         {group.key ? (
                             <h3 className="mb-2 px-1 text-caption font-medium uppercase tracking-wide text-muted">
                                 {view.groupBy === 'tier' ? t('game.tier', { tier: group.key }) : group.key}
@@ -108,7 +114,7 @@ export function EntityListView({
     return (
         <div className="space-y-6 p-4">
             {groups.map((group) => (
-                <section key={group.key || 'all'} aria-label={group.key || titleOf(view, t('game.entities'))}>
+                <section key={group.key || 'all'} aria-label={group.key || titleOf(bundle, view, t('game.entities'))}>
                     {group.key ? (
                         <h3 className="mb-2 px-1 text-caption font-medium uppercase tracking-wide text-muted">
                             {view.groupBy === 'tier' ? t('game.tier', { tier: group.key }) : group.key}
@@ -150,15 +156,17 @@ export function EntityDetailView({
 
     const progress = entityProgress(entity, completed);
     const blockers = entityGateBlockers(entity, context);
+    const name = entityText(bundle, entity, 'name');
+    const description = entityText(bundle, entity, 'description');
 
     return (
         <div className="space-y-5 p-4">
             <header className="flex items-start gap-4">
                 {view.media !== 'none' ? (
-                    <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={entity.name} size={72} />
+                    <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={name} size={72} />
                 ) : null}
                 <div className="min-w-0 flex-1">
-                    <h2 className="font-display text-xl text-parchment">{entity.name}</h2>
+                    <h2 className="font-display text-xl text-parchment">{name}</h2>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
                         <DoneBadge done={progress.done} total={progress.total} label={t('game.tasksDone')} />
                         <GateBadge bundle={bundle} blockers={blockers} />
@@ -166,8 +174,8 @@ export function EntityDetailView({
                 </div>
             </header>
 
-            {entity.description ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{entity.description}</p>
+            {description ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{description}</p>
             ) : null}
 
             {entity.tags.length > 0 ? (
@@ -224,7 +232,7 @@ export function ProgressView({ bundle, view }: ViewProps) {
                 return (
                     <div key={entity.id} className="rounded-xl border border-line-soft bg-surface/40 p-3">
                         <div className="flex items-center justify-between text-sm">
-                            <span className="truncate text-parchment">{entity.name}</span>
+                            <span className="truncate text-parchment">{entityText(bundle, entity, 'name')}</span>
                             <span className="text-caption text-muted">
                                 {t('game.progress', { done: progress.done, total: progress.total })}
                             </span>
@@ -270,7 +278,9 @@ export function MeterView({ bundle, view }: ViewProps) {
                 return (
                     <div key={bare} className="rounded-xl border border-line-soft bg-surface/40 p-3">
                         <div className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-caption text-muted">{declaration.label ?? bare}</span>
+                            <span className="truncate text-caption text-muted">
+                                {gameText(bundle, declaration.label ?? bare)}
+                            </span>
                             <span className="font-display text-lg text-parchment">{meterText(value)}</span>
                         </div>
                         {fraction !== null ? (
@@ -422,7 +432,7 @@ export function ScheduleView({ bundle }: ViewProps) {
                         key={entity.id}
                         className="flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface/40 px-3 py-2 text-sm"
                     >
-                        <span className="truncate text-parchment-dim">{entity.name}</span>
+                        <span className="truncate text-parchment-dim">{entityText(bundle, entity, 'name')}</span>
                         <GateBadge bundle={bundle} blockers={blockers} />
                     </div>
                 );
@@ -453,7 +463,9 @@ function TaskRow({
     const className =
         'flex w-full items-center gap-2 rounded-lg border border-line-soft bg-surface/40 px-3 py-2 text-left text-sm text-parchment-dim';
     const label = (
-        <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}>{task.label}</span>
+        <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}>
+            {taskText(bundle, task, 'label')}
+        </span>
     );
     return (
         <li>
