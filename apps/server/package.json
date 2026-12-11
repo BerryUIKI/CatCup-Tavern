@@ -17,19 +17,19 @@
         "@catcup/compat-st": "workspace:*",
         "@catcup/shared": "workspace:*",
         "@fastify/cookie": "^11.1.5",
-        "@fastify/multipart": "^10.1.8",
-        "@fastify/rate-limit": "^11.2.2",
+        "@fastify/multipart": "^10.1.9",
+        "@fastify/rate-limit": "^11.3.0",
         "@fastify/static": "^10.1.10",
         "dotenv": "^18.0.10",
         "fastify": "^5.12.8",
-        "fflate": "^0.8.3",
+        "fflate": "^0.8.4",
         "js-tiktoken": "^1.0.21",
         "sanitize-filename": "^1.6.5",
         "write-file-atomic": "^8.0.0",
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "@types/png-chunk-text": "^1.0.3",
         "@types/png-chunks-extract": "^1.0.2",
         "@types/sanitize-filename": "^1.6.3",
@@ -40,6 +40,6 @@
         "tsup": "^9.0.0",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2",
-        "vitest": "^5.1.0"
+        "vitest": "^5.1.2"
     }
 }
