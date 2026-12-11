@@ -19,7 +19,11 @@ let root: string;
 let app: FastifyInstance;
 let cookie: string;
 
-async function call(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: Record<string, unknown>) {
+async function call(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    url: string,
+    payload?: Record<string, unknown>,
+) {
     return app.inject({ method, url, payload, headers: { cookie } });
 }
 
@@ -390,6 +394,149 @@ describe('running a task', () => {
     it('refuses a task the pack does not have', async () => {
         const response = await call('POST', url('nowhere'));
         expect(response.statusCode).toBe(404);
+    });
+});
+
+describe('a task in progress survives a reload', () => {
+    let saveId: string;
+    let saveUrl: string;
+
+    const readSave = async () => {
+        const response = await call('GET', saveUrl);
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json() as {
+            save: { inProgress: { taskId: string; startedAt: string; count?: number; step?: number } | null };
+        };
+    };
+    const url = (taskId: string) => `${saveUrl}/tasks/${encodeURIComponent(taskId)}/progress`;
+
+    beforeAll(async () => {
+        const created = await call('POST', '/api/games', { packId: 'sample-tavern-lessons', name: 'In progress' });
+        saveId = (created.json() as { save: { id: string } }).save.id;
+        saveUrl = `/api/games/${encodeURIComponent(saveId)}`;
+    });
+
+    it('starts with no record', async () => {
+        expect((await readSave()).save.inProgress).toBeNull();
+    });
+
+    it('writes the server’s own start time for a timer, and keeps it', async () => {
+        const first = await call('PUT', url('posture-still-30'), {});
+        expect(first.statusCode, first.body).toBe(200);
+        const written = (first.json() as { save: { inProgress: { taskId: string; startedAt: string } } }).save
+            .inProgress;
+        expect(written.taskId).toBe('posture-still-30');
+        // The stamp is the server's ISO time, close to now.
+        expect(Math.abs(Date.now() - Date.parse(written.startedAt))).toBeLessThan(5000);
+
+        // A second begin is the same begin: the first stamp stands, so a double
+        // click or an invented clock cannot move it.
+        const again = await call('PUT', url('posture-still-30'), {});
+        const repeated = (again.json() as { save: { inProgress: { startedAt: string } } }).save.inProgress;
+        expect(repeated.startedAt).toBe(written.startedAt);
+    });
+
+    it('keeps a counter’s tally and a sequence’s step across a reopen', async () => {
+        // Patience needs Posture's first task, so the gate is opened directly;
+        // this suite is about the record, not about what unlocks the entity.
+        await call('POST', `${saveUrl}/state`, {
+            effects: [{ kind: 'list', key: 'completed', op: 'append', value: 'posture-still-30' }],
+        });
+
+        const counted = await call('PUT', url('patience-repeat'), { count: 4 });
+        expect(counted.statusCode, counted.body).toBe(200);
+        expect((await readSave()).save.inProgress).toMatchObject({ taskId: 'patience-repeat', count: 4 });
+
+        vi.resetModules();
+        const { buildApp } = await import('../app.js');
+        const restarted = await buildApp();
+        try {
+            const response = await restarted.inject({ method: 'GET', url: saveUrl, headers: { cookie } });
+            const body = response.json() as { save: { inProgress: { taskId: string; count: number } } };
+            expect(body.save.inProgress).toMatchObject({ taskId: 'patience-repeat', count: 4 });
+        } finally {
+            await restarted.close();
+        }
+
+        const stepped = await call('PUT', url('posture-sequence'), { step: 1 });
+        expect(stepped.statusCode, stepped.body).toBe(200);
+        // One record per save: the newer task replaces the earlier one.
+        expect((await readSave()).save.inProgress).toMatchObject({ taskId: 'posture-sequence', step: 1 });
+    });
+
+    it('refuses a tally past what the task now asks for', async () => {
+        const response = await call('PUT', url('patience-repeat'), { count: 11 });
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('10');
+    });
+
+    it('refuses a kind with nothing to keep', async () => {
+        const response = await call('PUT', url('posture-read'), {});
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toContain('nothing to keep');
+    });
+
+    it('drops the record when the clock is cancelled', async () => {
+        const response = await call('DELETE', url('posture-sequence'));
+        expect(response.statusCode, response.body).toBe(200);
+        expect((await readSave()).save.inProgress).toBeNull();
+    });
+
+    it('measures a completion against the saved start, not the claim', async () => {
+        // A completed task cannot be started again, so this one is its own
+        // save — which is also what a run whose first task was done elsewhere
+        // looks like.
+        const created = await call('POST', '/api/games', { packId: 'sample-tavern-lessons', name: 'Half run' });
+        const halfId = (created.json() as { save: { id: string } }).save.id;
+        const halfUrl = `/api/games/${encodeURIComponent(halfId)}`;
+
+        await call('PUT', `${halfUrl}/tasks/posture-still-30/progress`, {});
+        // The browser says one second; the stamped record is what counts, and
+        // it is fresh, so the floor still refuses.
+        const tooSoon = await call('POST', `${halfUrl}/tasks/posture-still-30/complete`, { elapsedSeconds: 1 });
+        expect(tooSoon.statusCode).toBe(400);
+        expect(tooSoon.body).toContain('30 seconds');
+
+        // Move the stamp back forty seconds, as an earlier session would have
+        // left it, and a completion claiming nothing is accepted — that is the
+        // half-run task resumed after a reload.
+        const { setTaskProgress } = await import('../storage/gameSaves.js');
+        await setTaskProgress(halfId, {
+            taskId: 'posture-still-30',
+            startedAt: new Date(Date.now() - 40_000).toISOString(),
+        });
+
+        const resumed = await call('POST', `${halfUrl}/tasks/posture-still-30/complete`, { elapsedSeconds: 0 });
+        expect(resumed.statusCode, resumed.body).toBe(200);
+        expect((resumed.json() as { state: Record<string, unknown> }).state['tl.completed']).toEqual([
+            'posture-still-30',
+        ]);
+        // Finishing clears the record, so nothing offers to resume a done task.
+        const after = (await call('GET', halfUrl)).json() as { save: { inProgress: unknown } };
+        expect(after.save.inProgress).toBeNull();
+    });
+
+    it('clears the record when a running task is dismissed', async () => {
+        await call('PUT', url('patience-repeat'), { count: 2 });
+        const dismissed = await call('POST', `${saveUrl}/tasks/patience-repeat/dismiss`);
+        expect(dismissed.statusCode, dismissed.body).toBe(200);
+        expect((await readSave()).save.inProgress).toBeNull();
+    });
+
+    it('writes the record to the record file, not the state', async () => {
+        await call('PUT', url('patience-repeat'), { count: 3 });
+        const { readFile } = await import('node:fs/promises');
+        const record = JSON.parse(await readFile(fixturePath(root, 'games', saveId, 'game.json'), 'utf8')) as {
+            inProgress?: { taskId: string; count: number };
+        };
+        expect(record.inProgress).toMatchObject({ taskId: 'patience-repeat', count: 3 });
+
+        const state = JSON.parse(await readFile(fixturePath(root, 'games', saveId, 'state.json'), 'utf8')) as Record<
+            string,
+            unknown
+        >;
+        // The record is bookkeeping, not game state: nothing namespaced moves.
+        expect(Object.keys(state).some((key) => key.includes('inProgress'))).toBe(false);
     });
 });
 

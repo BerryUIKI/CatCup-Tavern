@@ -290,7 +290,8 @@ data/profiles/<profile>/
 ├─ packs/<packId>/            an installed pack, unpacked, plus pack.json (the host's record)
 ├─ packs/<packId>.media/      the media this install declared; the only files the media route serves
 └─ games/<saveId>/
-   ├─ game.json               the pack it came from, its name, when it was created, its ring size
+   ├─ game.json               the pack it came from, its name, when it was created, its ring size,
+   │                          and the one task left running (`inProgress`)
    ├─ state.json              the current state, namespaced
    └─ saves/<nnnn>-<kind>-<slug>.json   checkpoints, oldest first
 ```
@@ -300,6 +301,8 @@ data/profiles/<profile>/
 A checkpoint is a **full state copy**, not a diff. State is kilobytes, and a copy is simpler to write, simpler to read by hand, and immune to a corrupted chain. The ordinal in the file name is the checkpoint's identity and its write order. Automatic checkpoints keep the newest N (default 10, per save); a manual one is never evicted.
 
 Checkpoints are written by the request that changed something — a completed task, a dismissed one, a turn whose action block applied — with no scheduler involved.
+
+**A task in progress is bookkeeping, not state.** `game.json` carries at most one record, `inProgress: { taskId, startedAt, count?, step? }` ([RFC 0008](RFC/0008-game-pack-hardening.md) §3.3). It is there because a pack that asks a person to hold for thirty minutes cannot lose that half hour to a page reload: the clock, a counter's tally and a sequence's step are read back when the runner opens, and every kind but `instant` resumes. There is one record rather than a map because a person runs one practice at a time, and starting another replaces it. `startedAt` is written by the **server** on the progress request and never taken from the client, so the duration floor a completion must clear is measured against a clock the browser cannot set. A completion or a dismissal drops the record in the same write that records the task. No state key is added and `formatVersion` stays `1`: an older host reads the field as an unknown key it preserves.
 
 ### A turn
 

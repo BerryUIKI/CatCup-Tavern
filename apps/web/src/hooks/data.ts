@@ -8,6 +8,7 @@ import type {
     ChatDetail,
     ChatSummary,
     DistillAcceptInput,
+    GameSaveBundle,
     GroupChatDetail,
     GroupCreate,
     GroupPatch,
@@ -1554,6 +1555,39 @@ export function useDismissGameTask(id: string | null) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.games });
         },
     );
+}
+
+/**
+ * Start, advance or drop a running task.
+ *
+ * The reply is the save's summary and it lands in the bundle's own `save` key,
+ * not through a refetch: the record changes on every tap of a counter, and
+ * refetching a pack's whole state for one tally would repaint every view under
+ * the person's cursor. `startedAt` is never sent — the server writes it.
+ */
+export function useSetGameTaskProgress(id: string | null) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ taskId, progress }: { taskId: string; progress: { count?: number; step?: number } }) =>
+            api.games.setTaskProgress(id as string, taskId, progress),
+        onSuccess: ({ save }) => {
+            queryClient.setQueryData<GameSaveBundle>(queryKeys.game(id), (bundle) =>
+                bundle ? { ...bundle, save } : bundle,
+            );
+        },
+    });
+}
+
+export function useClearGameTaskProgress(id: string | null) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (taskId: string) => api.games.clearTaskProgress(id as string, taskId),
+        onSuccess: ({ save }) => {
+            queryClient.setQueryData<GameSaveBundle>(queryKeys.game(id), (bundle) =>
+                bundle ? { ...bundle, save } : bundle,
+            );
+        },
+    });
 }
 
 export function useCreateGameSave() {

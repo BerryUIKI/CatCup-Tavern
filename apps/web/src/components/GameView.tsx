@@ -67,6 +67,8 @@ export interface GameViewProps {
     onOpenSidebar: () => void;
     onCompleteTask: (taskId: string, elapsedSeconds?: number) => void;
     onDismissTask: (taskId: string) => void;
+    /** Write a running task's place to the save, or clear it with `null`. */
+    onTaskProgress: (taskId: string, progress: { count?: number; step?: number } | null) => void;
     writeBusy: boolean;
     titleBarHeight: number;
 }
@@ -83,6 +85,7 @@ export function GameView({
     onOpenSidebar,
     onCompleteTask,
     onDismissTask,
+    onTaskProgress,
     writeBusy,
     titleBarHeight,
 }: GameViewProps) {
@@ -200,6 +203,7 @@ export function GameView({
                     focus={focus}
                     onCompleteTask={onCompleteTask}
                     onDismissTask={onDismissTask}
+                    onTaskProgress={onTaskProgress}
                     writeBusy={writeBusy}
                     completed={completed}
                     entityId={focus.entityId ?? null}
@@ -228,6 +232,7 @@ function ViewBody({
     entityId,
     onCompleteTask,
     onDismissTask,
+    onTaskProgress,
     writeBusy,
     completed,
     display,
@@ -236,6 +241,7 @@ function ViewBody({
     entityId: string | null;
     onCompleteTask: GameViewProps['onCompleteTask'];
     onDismissTask: GameViewProps['onDismissTask'];
+    onTaskProgress: GameViewProps['onTaskProgress'];
     writeBusy: boolean;
     completed: ReadonlySet<string>;
     display: EntityListDisplay;
@@ -256,6 +262,7 @@ function ViewBody({
                     busy={writeBusy}
                     onComplete={(task: { id: string }, elapsed?: number) => onCompleteTask(task.id, elapsed)}
                     onDismiss={(task: { id: string }) => onDismissTask(task.id)}
+                    onProgress={(task, progress) => onTaskProgress(task.id, progress)}
                 />
             );
         case 'progress':

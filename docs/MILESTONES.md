@@ -507,6 +507,8 @@ Game pack imports report unknown manifest, entity, task and view keys without bl
 
 Text a pack writes once is rendered against the save (RFC 0008 §3.2): `$credits` in a task label, an entity's description or a view title is the run's current value, a task's own `$seconds`/`$times` read its fields, and a name nothing declares stays written. The screens and a bound chat's state line render the same sentence.
 
+A task's place lives on the save (RFC 0008 §3.3): `inProgress: { taskId, startedAt, count?, step? }` in `games/<saveId>/game.json`, written by the progress route with a **server** timestamp, restored when the runner opens, and cleared by a completion or a dismissal. The duration floor is then measured from that stamp, so a reload cannot reset a thirty-minute timer and a client claim cannot skip it.
+
 ### Scope
 
 Three modes on the front — **Chat / Story / Game** — and two independent switches behind them: `chat_metadata.director` (a chat is a story) and `chat_metadata.game.gameId` (a chat belongs to a save). They compose, and a game with no chat still runs.

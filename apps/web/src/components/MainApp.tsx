@@ -18,6 +18,7 @@ import {
     useCharacter,
     useCharacters,
     useChats,
+    useClearGameTaskProgress,
     useCompleteGameTask,
     useCreateChat,
     useCreateGameSave,
@@ -37,6 +38,7 @@ import {
     useRemoveGamePack,
     useSetCharacterFavorite,
     useSetChatGreeting,
+    useSetGameTaskProgress,
     useSettings,
     useShareItem,
     useUpdateSettings,
@@ -930,6 +932,8 @@ function GamePane({
     const { t } = useI18n();
     const complete = useCompleteGameTask(saveId);
     const dismiss = useDismissGameTask(saveId);
+    const progress = useSetGameTaskProgress(saveId);
+    const clearProgress = useClearGameTaskProgress(saveId);
 
     if (loading) {
         return (
@@ -948,7 +952,7 @@ function GamePane({
             saveId={saveId}
             onOpenSidebar={onOpenSidebar}
             titleBarHeight={titleBarHeight}
-            writeBusy={complete.isPending || dismiss.isPending}
+            writeBusy={complete.isPending || dismiss.isPending || progress.isPending || clearProgress.isPending}
             onCompleteTask={(taskId, elapsedSeconds) =>
                 complete.mutate(
                     { taskId, ...(elapsedSeconds === undefined ? {} : { elapsedSeconds }) },
@@ -958,6 +962,14 @@ function GamePane({
             onDismissTask={(taskId) =>
                 dismiss.mutate(taskId, { onError: (error) => pushErrorToast('game.taskFailed', error) })
             }
+            onTaskProgress={(taskId, next) => {
+                const fail = (error: unknown) => pushErrorToast('game.taskFailed', error);
+                if (next === null) {
+                    clearProgress.mutate(taskId, { onError: fail });
+                } else {
+                    progress.mutate({ taskId, progress: next }, { onError: fail });
+                }
+            }}
         />
     );
 }
