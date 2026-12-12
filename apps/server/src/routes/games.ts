@@ -35,6 +35,7 @@ import {
     listSaves,
     readSaveRecord,
     readSaveState,
+    recordCompletion,
     removeCheckpoint,
     removeSave,
     saveNow,
@@ -360,6 +361,13 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
      * least the work, so it does not stand between them and finishing. The
      * record is dropped afterwards, because one that outlived its task would
      * offer to resume something already done.
+     *
+     * The completion also goes into `completions` on the record, stamped with
+     * the **server's** time (RFC 0008 §3.4), after the state write succeeded:
+     * a schedule is read from that list, and a task that was recorded but not
+     * stamped — or stamped and not recorded — would be a Monday nobody can
+     * find. The composite ancestors a cascade finishes are stamped too, in the
+     * same order they were recorded.
      */
     app.post('/api/games/:id/tasks/:taskId/complete', async (request) => {
         const { id, taskId } = taskParams.parse(request.params);
@@ -387,13 +395,22 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             if ('refusal' in applied) {
                 throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
             }
-            return { result: applied.result, label: labelOf(found.task, gate) };
+            return { result: applied.result, label: labelOf(found.task, gate), recorded: applied.recorded };
         });
         if (!completion) {
             throw notFound('Save not found');
         }
+        // Stamped after the state write landed, one entry per recorded task and
+        // in the order they were recorded. A schedule reads this list, so a
+        // completion that reached the state without reaching it would be work
+        // nobody can place on a calendar.
+        const at = new Date().toISOString();
+        for (const recorded of completion.recorded) {
+            await recordCompletion(id, recorded, at);
+        }
         await clearTaskProgress(id);
-        return completion;
+        const { recorded: _stamped, ...result } = completion;
+        return result;
     });
 
     /**

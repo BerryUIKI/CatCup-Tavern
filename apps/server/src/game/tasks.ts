@@ -218,13 +218,20 @@ export function completionEffects(
  * save's lock. This is the part worth testing on its own — that a completion
  * records and awards in one result, and that a bad `onComplete` refuses the
  * whole thing rather than recording a task it could not pay out.
+ *
+ * `recorded` is every task id this write marked done: the task itself, then any
+ * composite ancestor the cascade finished. A pack that declares no `completed`
+ * key still finishes a task — there is just nowhere in the state that says so —
+ * and the list still answers "what did this request complete", which is what a
+ * completion timestamp is written for. In the cascade order, so the stamps a
+ * caller takes from it read in the order the tasks were recorded.
  */
 export function applyCompletion(input: {
     state: StoredState;
     declarations: Parameters<typeof applyEffects>[0]['declarations'];
     namespace: string;
     found: FoundTask;
-}): { result: ReturnType<typeof applyEffects> } | { refusal: string } {
+}): { result: ReturnType<typeof applyEffects>; recorded: string[] } | { refusal: string } {
     const { state, declarations, namespace, found } = input;
     const hasCompletionSet = completionKey(declarations) !== null;
     const apply = (task: GameTaskDefinition, current: StoredState) =>
@@ -233,9 +240,10 @@ export function applyCompletion(input: {
     try {
         const result = apply(recording, state);
         if (!hasCompletionSet) {
-            return { result };
+            return { result, recorded: [found.task.id] };
         }
 
+        const recorded = [found.task.id];
         const changes = new Map(result.changes.map((change) => [change.key, change]));
         for (const parent of [...found.ancestors].reverse()) {
             const completed = completedTasks(result.state, namespace, declarations);
@@ -248,6 +256,7 @@ export function applyCompletion(input: {
             recording = parent;
             const next = apply(parent, result.state);
             result.state = next.state;
+            recorded.push(parent.id);
             for (const change of next.changes) {
                 const previous = changes.get(change.key);
                 changes.set(change.key, previous ? { ...change, before: previous.before } : change);
@@ -256,7 +265,7 @@ export function applyCompletion(input: {
             result.picks.push(...next.picks);
         }
         result.changes = [...changes.values()];
-        return { result };
+        return { result, recorded };
     } catch (error) {
         if (error instanceof EffectRejectedError) {
             const label = interpolateGameText(recording.label, { state, namespace, task: recording });

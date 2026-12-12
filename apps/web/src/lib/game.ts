@@ -1,4 +1,6 @@
 import {
+    dayKey,
+    GAME_WEEKDAYS,
     type GameEntityView,
     type GameGateContext,
     type GameSaveBundle,
@@ -6,7 +8,9 @@ import {
     type GameStateValue,
     type GameTaskDefinition,
     type GameView,
+    type GameWeekday,
     interpolateGameText,
+    weekOf,
 } from '@catcup/shared';
 
 /** A save's state as every helper here takes it. */
@@ -234,6 +238,74 @@ export function mediaOf(value: unknown): string | null {
 export function mediaUrl(bundle: GameSaveBundle, id: string): string | null {
     const path = bundle.media[id];
     return path ? apiGamePackMediaUrl(bundle.pack.id, path) : null;
+}
+
+/**
+ * One class on a `schedule` grid: an entity's day, and whether it was attended.
+ *
+ * `day` is the weekday the pack declared, not a date: a timetable is the same
+ * every week, and the grid is over *this* week.
+ */
+export interface ScheduleSlot {
+    entity: GameEntityView;
+    weekday: GameWeekday;
+    /** The day this week the slot falls on, `YYYY-MM-DD`. */
+    day: string;
+    /** How many of the entity's tasks were finished on that day. */
+    done: number;
+    /** How many tasks it has altogether, so the cell can say "1 of 3". */
+    total: number;
+    /** Whether anything at all was finished on that day. */
+    attended: boolean;
+}
+
+/**
+ * The schedule grid: each weekday's declared slots, and what was attended.
+ *
+ * A slot is attended when **any** of its entity's tasks was completed on that
+ * calendar day — the class happened, whatever part of it came later. The date
+ * comes from the completion's own `at` read in the reader's time zone, because
+ * "Monday" is a fact about where the person is standing, not about UTC; two
+ * completions a minute apart that a schedule could place on different days is
+ * exactly the bug a UTC weekday would not have.
+ *
+ * Everything here is computed on read (RFC 0005's `schedule` row): the save
+ * stores when things happened, and a week, an attendance mark and a streak are
+ * questions asked of that one list rather than five counters kept in step.
+ */
+export function scheduleSlots(
+    bundle: GameSaveBundle,
+    entities: readonly GameEntityView[],
+    options: { now?: Date; timeZone?: string } = {},
+): ScheduleSlot[] {
+    const week = weekOf(options.now ?? new Date(), options.timeZone);
+    const byWeekday = new Map(week.map(({ weekday, day }) => [weekday, day]));
+    const completedOn = new Map<string, Set<string>>();
+    for (const completion of bundle.save.completions) {
+        const day = dayKey(completion.at, options.timeZone);
+        if (!day) {
+            continue;
+        }
+        const tasks = completedOn.get(day) ?? new Set<string>();
+        tasks.add(completion.taskId);
+        completedOn.set(day, tasks);
+    }
+
+    const slots: ScheduleSlot[] = [];
+    for (const entity of entities) {
+        for (const weekday of entity.days ?? []) {
+            const day = byWeekday.get(weekday);
+            if (!day) {
+                continue;
+            }
+            const tasks = completedOn.get(day) ?? new Set<string>();
+            const done = entityTasks(entity).filter((task) => tasks.has(task.id)).length;
+            slots.push({ entity, weekday, day, done, total: entityTasks(entity).length, attended: done > 0 });
+        }
+    }
+    // Sunday first, which is the order `GAME_WEEKDAYS` declares and therefore
+    // the order a pack writes its own `days` against.
+    return slots.sort((left, right) => GAME_WEEKDAYS.indexOf(left.weekday) - GAME_WEEKDAYS.indexOf(right.weekday));
 }
 
 /**

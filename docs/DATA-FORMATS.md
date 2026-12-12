@@ -251,6 +251,18 @@ Use a bare key declared in `state.json`. Every clause must hold against the curr
 
 Comparisons do not coerce types. A task also needs its entity's conditions and existing `requires` (task IDs), and inherits the conditions of parent tasks. As before, a pack without a `completed` key ignores task-completion prerequisites; state conditions still apply. Conditions are evaluated again after state changes, so an item can lock again without erasing past completions. Omitting `when` or supplying an empty array adds no gate. The pack format version stays 1 and saves need no migration.
 
+### Timetables
+
+An entity may carry `days`, the weekday(s) it sits on:
+
+```json
+{ "id": "algebra", "name": "Algebra", "days": ["mon", "wed", "fri"] }
+```
+
+The three-letter names are `sun`, `mon`, `tue`, `wed`, `thu`, `fri`, `sat` — a declaration, not interface text, so a Chinese player reads them through the host's own deck. A `schedule` view draws the seven columns of **this week** and places each entity with `days` on them; a slot counts as attended when one of that entity's tasks was completed on that calendar day, read in the reader's own time zone from the completion timestamps the save carries (§ Saves). Nothing is stored for the timetable: a week, an attendance mark and a streak are questions asked of one list of timestamps rather than five counters kept in step, which is what RFC 0005's `schedule` row means by "computed on read".
+
+A `schedule` view over a pack with no `days` anywhere falls back to what it always was — the list of entities and whether each is unlocked. Omitting `days` therefore changes nothing for an existing pack, and the format version stays 1.
+
 ### Text templates
 
 A task's `label`, `prompt` and `steps`, an entity's `name` and `description`, a state declaration's `label` and a view's `title` are written once and rendered against the save: `$name` is replaced when the text is painted, never when the file is written. `$credits` is the `credits` a save holds at that moment, so one declaration serves every run, and a sentence about the current figure changes with it.
@@ -291,7 +303,8 @@ data/profiles/<profile>/
 ├─ packs/<packId>.media/      the media this install declared; the only files the media route serves
 └─ games/<saveId>/
    ├─ game.json               the pack it came from, its name, when it was created, its ring size,
-   │                          and the one task left running (`inProgress`)
+   │                          the one task left running (`inProgress`) and when each finished task
+   │                          was finished (`completions`)
    ├─ state.json              the current state, namespaced
    └─ saves/<nnnn>-<kind>-<slug>.json   checkpoints, oldest first
 ```
@@ -303,6 +316,8 @@ A checkpoint is a **full state copy**, not a diff. State is kilobytes, and a cop
 Checkpoints are written by the request that changed something — a completed task, a dismissed one, a turn whose action block applied — with no scheduler involved.
 
 **A task in progress is bookkeeping, not state.** `game.json` carries at most one record, `inProgress: { taskId, startedAt, count?, step? }` ([RFC 0008](RFC/0008-game-pack-hardening.md) §3.3). It is there because a pack that asks a person to hold for thirty minutes cannot lose that half hour to a page reload: the clock, a counter's tally and a sequence's step are read back when the runner opens, and every kind but `instant` resumes. There is one record rather than a map because a person runs one practice at a time, and starting another replaces it. `startedAt` is written by the **server** on the progress request and never taken from the client, so the duration floor a completion must clear is measured against a clock the browser cannot set. A completion or a dismissal drops the record in the same write that records the task. No state key is added and `formatVersion` stays `1`: an older host reads the field as an unknown key it preserves.
+
+**A completion's time is bookkeeping too.** `game.json` also carries `completions: [{ taskId, at }]`, appended by the completion route with the **server's** time ([RFC 0008](RFC/0008-game-pack-hardening.md) §3.4). It is beside `inProgress` rather than in `state.json` because a completion time is not something a pack can declare: the effects are a pack's own vocabulary, and a clock is the host's. The completion _set_ stays in state under the pack's `completed` key — that is what a lock and a `requires` read — while this list answers _when_, which is the question a `schedule`, a streak and a fatigue rule ask. One entry per task id: a task that is done cannot be finished again, so the ordinary run only appends, and a pack that moved a task back out of `completed` gets a newer entry in its place, at the end. A pack that declares no `completed` key still gets an entry — it finished something — and a run that predates the field reads as an empty list, which is "nothing is known about when" rather than "nothing is done".
 
 ### A turn
 

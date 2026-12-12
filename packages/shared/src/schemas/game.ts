@@ -288,6 +288,19 @@ const gameTaskShape = {
 export const gameTaskSchema: z.ZodType<GameTaskDefinition> = z.looseObject(gameTaskShape);
 
 /**
+ * The weekdays a `schedule` view can lay out, Sunday first.
+ *
+ * Three letters and no locale: this is a **declaration** an author writes in a
+ * pack and the host stores, not something the interface prints. The screen
+ * reads it through the message deck and `Intl`, so a Chinese weekday grid says
+ * 周一 without the pack knowing what language it is read in.
+ */
+export const GAME_WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type GameWeekday = (typeof GAME_WEEKDAYS)[number];
+
+export const gameWeekdaySchema = z.enum(GAME_WEEKDAYS);
+
+/**
  * One entity: a course, a class, an item, an achievement.
  *
  * `requires` names task ids, not entity ids: an entity is unlocked when every
@@ -301,6 +314,15 @@ export const gameEntitySchema = z.looseObject({
     tier: z.union([z.number(), z.string()]).optional(),
     requires: z.array(z.string().max(120)).default([]),
     when: z.array(gameConditionSchema).optional(),
+    /**
+     * The weekday(s) a `schedule` view places this entity on.
+     *
+     * Optional and unused by every other view: an entity with no `days` is not
+     * a class, so a pack that never had a timetable gains nothing it must
+     * answer. A schedules view reads this and each entity's own completions to
+     * draw a week, which is what makes attendance a fact rather than a badge.
+     */
+    days: z.array(gameWeekdaySchema).optional(),
     media: z.string().max(300).optional(),
     tags: z.array(z.string().max(80)).default([]),
     tasks: z.array(gameTaskSchema).default([]),
@@ -451,6 +473,23 @@ export const gameTaskProgressSchema = z.looseObject({
 });
 export type GameTaskProgress = z.infer<typeof gameTaskProgressSchema>;
 
+/**
+ * One task's completion, with the server's time.
+ *
+ * Recorded on the save rather than in state, because a save's state is written
+ * by effects a pack declares and a timestamp is not one of them: a school pack
+ * that schedules a class on Monday needs to know the class was *done* on Monday,
+ * and a state key would have to hold the time as a string a `set` effect could
+ * invent (RFC 0008 §3.4). A schedule, a streak and a fatigue rule read this one
+ * list; nothing writes it but the completion route.
+ */
+export const gameCompletionSchema = z.looseObject({
+    taskId: z.string().min(1).max(120),
+    /** ISO time the completion was recorded, from the server's clock. */
+    at: z.string(),
+});
+export type GameCompletion = z.infer<typeof gameCompletionSchema>;
+
 /** The save's own bookkeeping file, `games/<gameId>/game.json`. */
 export const gameSaveFileSchema = z.looseObject({
     format: z.literal('catcup.gameSave').default('catcup.gameSave'),
@@ -465,6 +504,16 @@ export const gameSaveFileSchema = z.looseObject({
     autoSaveLimit: z.number().int().min(1).max(200).default(10),
     /** The one task left running, if any. Removed when it finishes or is dismissed. */
     inProgress: gameTaskProgressSchema.nullable().optional(),
+    /**
+     * When each finished task was finished, one entry per task id.
+     *
+     * Append-only in the ordinary run: a task that is done cannot be completed
+     * again, so its entry only changes if a pack moves it back out of its
+     * `completed` set. A repeated id replaces the earlier entry and moves it to
+     * the end, which keeps "one entry per task" true without ever rewriting the
+     * list's meaning: the newest completion is last.
+     */
+    completions: z.array(gameCompletionSchema).optional(),
 });
 export type GameSaveFile = z.infer<typeof gameSaveFileSchema>;
 
@@ -540,6 +589,13 @@ export interface GameSaveSummary {
     checkpointCount: number;
     /** The one task left running, so a runner can resume it after a reload. */
     inProgress: GameTaskProgress | null;
+    /**
+     * When each finished task was finished, oldest first. A schedule view reads
+     * this; a run that predates the field has an empty list, which reads as
+     * "nothing is known about when" rather than "nothing is done" — the
+     * completion set in state is still what says what is done.
+     */
+    completions: GameCompletion[];
     /** `null` when the pack it was started from is no longer installed. */
     pack: { id: string; name: string; version: string } | null;
 }

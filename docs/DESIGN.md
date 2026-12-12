@@ -528,6 +528,8 @@ The library rail has three tabs, and the third is **Games**. It holds installed 
 
 **A countdown is the one control that owns its own state.** The task runner's clock lives in the browser because the person is there; the server enforces the floor, so a reload cannot skip the waiting. A timer that cannot be cheated and cannot be lost to a re-render is the whole of what the runner has to get right.
 
+**A schedule is a week, and a day is a fact about the reader.** The `schedule` view is seven columns, Sunday first, each headed by the weekday's name from the message deck and its date in the reader's locale. A slot is a button into the entity, coloured by whether it was attended, and its text is the entity's name plus how many of its tasks that day finished — the number is the fact, the colour is the quick read, and neither is the only way to know. The current day is marked, not highlighted more than a border's worth: it is a position, not an achievement. A completion's day is read in the **viewer's** time zone, because "Monday" is a fact about where the person is standing rather than about UTC, and a day key turned back into a date for the formatter is noon rather than midnight for the same reason.
+
 ## Interaction rules
 
 - **Explicit save for configuration.** Network and provider forms use a Save button and a dirty
