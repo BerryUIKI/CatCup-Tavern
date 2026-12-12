@@ -1,4 +1,6 @@
 import {
+    dayAsDate,
+    dayKey,
     entityGateBlockers,
     type GameEntityView,
     type GameGateBlockers,
@@ -7,7 +9,9 @@ import {
     type GameView,
     hasGameGateBlockers,
     taskGateBlockers,
+    weekOf,
 } from '@catcup/shared';
+import { Check } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useI18n } from '../../i18n/I18nProvider';
@@ -24,6 +28,7 @@ import {
     mediaOf,
     mediaUrl,
     meterFraction,
+    scheduleSlots,
     stateValue,
     taskText,
 } from '../../lib/game';
@@ -416,16 +421,120 @@ export function WardrobeView({ bundle, view }: ViewProps) {
 }
 
 /**
- * A weekday grid is a schedule over completions that carry timestamps, which a
- * game pack does not declare yet. Until it does, this shows what is unlocked
- * and what is not — the same question a schedule answers, without inventing a
- * data shape to answer it from.
+ * A weekday grid, computed on read from the completions the save carries.
+ *
+ * A pack declares which day(s) an entity sits on; the save says when each task
+ * was finished. The grid is this week, and a slot is attended when one of its
+ * tasks was finished that day — so "did I go to Monday's class" is a fact about
+ * the save rather than something a second counter has to be kept in step with
+ * (RFC 0005's `schedule` row, RFC 0008 §3.4).
+ *
+ * A pack that declares no `days` gets the lock list this view used to be, which
+ * is still the honest answer to "what is open": the same question, from the
+ * data the pack actually has.
  */
-export function ScheduleView({ bundle }: ViewProps) {
+export function ScheduleView({ bundle, view, viewId, onNavigate }: ViewProps) {
+    const { t, time, number } = useI18n();
+    const entities = entitiesFor(bundle, view);
+    const scheduled = entities.some((entity) => (entity.days?.length ?? 0) > 0);
+    const now = new Date();
+    const week = weekOf(now);
+    const slots = scheduled ? scheduleSlots(bundle, entities, { now }) : [];
+    const detail = view.detail ?? viewId;
+
+    if (!scheduled) {
+        return <LockListView bundle={bundle} entities={entities} />;
+    }
+
+    // Today is the day this pane was painted, which is the day the person is
+    // looking at it. A schedule that recomputed on a timer would move a slot
+    // under someone's cursor at midnight; that can wait for the next paint.
+    const today = week.find((day) => day.day === dayKey(now))?.weekday;
+
+    return (
+        <div className="p-4">
+            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {week.map(({ weekday, day }) => {
+                    const onThisDay = slots.filter((slot) => slot.weekday === weekday);
+                    return (
+                        <li key={weekday} className="min-w-0">
+                            <section
+                                aria-label={t(`game.schedule.weekdayLong.${weekday}`)}
+                                className={cn(
+                                    'flex h-full min-h-24 flex-col rounded-xl border bg-surface/40 p-2',
+                                    weekday === today ? 'border-amber/40' : 'border-line-soft',
+                                )}
+                            >
+                                <header className="mb-1 flex items-baseline justify-between gap-1 px-0.5">
+                                    <span className="text-caption font-medium uppercase tracking-wide text-muted">
+                                        {t(`game.schedule.weekday.${weekday}`)}
+                                    </span>
+                                    <span className="text-caption tabular-nums text-muted">
+                                        {time(dayAsDate(day), { month: 'short', day: 'numeric' })}
+                                    </span>
+                                </header>
+                                {onThisDay.length === 0 ? (
+                                    <p className="px-0.5 text-caption text-muted/70">{t('game.schedule.nothingOn')}</p>
+                                ) : (
+                                    <ul className="space-y-1">
+                                        {onThisDay.map((slot) => (
+                                            <li key={`${slot.entity.id}-${weekday}`}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onNavigate(detail, { entityId: slot.entity.id })}
+                                                    className={cn(
+                                                        'flex w-full items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-caption',
+                                                        slot.attended
+                                                            ? 'border-sage/30 bg-sage/10 text-sage'
+                                                            : 'border-line-soft text-parchment-dim',
+                                                    )}
+                                                >
+                                                    {slot.attended ? (
+                                                        <Check size={11} aria-hidden="true" className="shrink-0" />
+                                                    ) : null}
+                                                    <span className="min-w-0 flex-1 truncate">
+                                                        {entityText(bundle, slot.entity, 'name')}
+                                                    </span>
+                                                    <span className="shrink-0 tabular-nums">
+                                                        {slot.total > 0
+                                                            ? t('game.schedule.partDone', {
+                                                                  done: number(slot.done),
+                                                                  total: number(slot.total),
+                                                              })
+                                                            : t('game.schedule.attended')}
+                                                    </span>
+                                                    <span className="sr-only">
+                                                        {slot.attended
+                                                            ? t('game.schedule.attended')
+                                                            : t('game.schedule.missed')}
+                                                    </span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+                        </li>
+                    );
+                })}
+            </ol>
+            <p className="mt-3 px-1 text-caption text-muted">
+                {time(dayAsDate(week[0]?.day ?? ''), { dateStyle: 'medium' })} –{' '}
+                {time(dayAsDate(week[6]?.day ?? ''), { dateStyle: 'medium' })}
+            </p>
+        </div>
+    );
+}
+
+/** The view a pack with no timetable gets: what is open, and what is locked. */
+function LockListView({ bundle, entities }: { bundle: GameSaveBundle; entities: GameEntityView[] }) {
+    if (entities.length === 0) {
+        return <EmptySchedule />;
+    }
     const context = gateContext(bundle);
     return (
         <div className="space-y-2 p-4">
-            {bundle.entities.map((entity) => {
+            {entities.map((entity) => {
                 const blockers = entityGateBlockers(entity, context);
                 return (
                     <div
@@ -439,6 +548,11 @@ export function ScheduleView({ bundle }: ViewProps) {
             })}
         </div>
     );
+}
+
+function EmptySchedule() {
+    const { t } = useI18n();
+    return <p className="p-4 text-sm text-muted">{t('game.schedule.empty')}</p>;
 }
 
 function GateBadge({ bundle, blockers }: { bundle: GameSaveBundle; blockers: GameGateBlockers }) {

@@ -203,7 +203,7 @@ where it is in M6's own sequencing — it is not re-scoped here.
 ### Progress
 
 - [x] A `duration` task half-run survives a reload and resumes; the server still enforces the floor.
-- [ ] A completion carries a timestamp and `schedule` reads it.
+- [x] A completion carries a timestamp and `schedule` reads it.
 
 ### Interface
 

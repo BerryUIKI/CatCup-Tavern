@@ -509,6 +509,8 @@ Text a pack writes once is rendered against the save (RFC 0008 §3.2): `$credits
 
 A task's place lives on the save (RFC 0008 §3.3): `inProgress: { taskId, startedAt, count?, step? }` in `games/<saveId>/game.json`, written by the progress route with a **server** timestamp, restored when the runner opens, and cleared by a completion or a dismissal. The duration floor is then measured from that stamp, so a reload cannot reset a thirty-minute timer and a client claim cannot skip it.
 
+A completion carries its time (RFC 0008 §3.4): `completions: [{ taskId, at }]` beside `inProgress` in the same file, appended by the completion route with the server's clock — every task a composite cascade records, in the order it recorded them. An entity may carry `days` (`mon`, `wed`, …), and the `schedule` view draws this week as seven columns from that pair: a weekday from the pack, a date from the completion, read in the reader's own zone. Nothing is stored for the timetable itself, so attendance and a streak are questions asked of one list rather than counters kept in step. A pack with no `days` keeps the "what is unlocked" list it had, and the format version stays 1.
+
 ### Scope
 
 Three modes on the front — **Chat / Story / Game** — and two independent switches behind them: `chat_metadata.director` (a chat is a story) and `chat_metadata.game.gameId` (a chat belongs to a save). They compose, and a game with no chat still runs.

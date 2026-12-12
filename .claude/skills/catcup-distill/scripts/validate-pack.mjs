@@ -48,7 +48,7 @@ function fail(file, message) {
 const GAME_FIELDS = {
     manifest:
         'format formatVersion id name version namespace engine state tools views content media skins defaultSkin description author license preview',
-    entity: 'id name description tier requires when media tags tasks',
+    entity: 'id name description tier requires when days media tags tasks',
     task: 'id kind label prompt seconds steps bpm beats audio count children when onComplete dismissCost',
     view: 'view title source detail groupBy media taskRunner grades keys seconds',
 };

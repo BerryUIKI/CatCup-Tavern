@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
     type GameCheckpoint,
     type GameCheckpointReason,
+    type GameCompletion,
     type GameSaveFile,
     type GameTaskProgress,
     gameCheckpointSchema,
@@ -67,6 +68,8 @@ export interface GameSaveSummary {
     checkpointCount: number;
     /** The task left running, if any — the runner restores it from this. */
     inProgress: GameTaskProgress | null;
+    /** When each finished task was finished, oldest first. */
+    completions: GameCompletion[];
     /** `null` when the pack it was started from is gone. */
     pack: { id: string; name: string; version: string } | null;
 }
@@ -100,6 +103,7 @@ export async function getSave(id: string): Promise<GameSaveSummary | null> {
         autoSaveLimit: record.autoSaveLimit,
         checkpointCount: (await listCheckpoints(id)).length,
         inProgress: record.inProgress ?? null,
+        completions: record.completions ?? [],
         pack: pack ? { id: pack.id, name: pack.name, version: pack.version } : null,
     };
 }
@@ -270,11 +274,16 @@ export async function commitState(
     });
 }
 
-/** Read, resolve and record a task against the latest state under the save's lock. */
-export async function commitTaskCompletion<T extends { state: StoredState }>(
+/**
+ * Read, resolve and record a task against the latest state under the save's lock.
+ *
+ * Whatever else the callback returns rides along in the answer, which is how a
+ * route reports what the write recorded without a second read of the state.
+ */
+export async function commitTaskCompletion<T extends { state: StoredState }, M extends object>(
     id: string,
-    complete: () => Promise<{ result: T; label: string }>,
-): Promise<(T & { checkpoint: GameCheckpoint }) | null> {
+    complete: () => Promise<{ result: T; label: string } & M>,
+): Promise<(T & M & { checkpoint: GameCheckpoint }) | null> {
     let directory: string;
     try {
         directory = saveDirectory(id);
@@ -282,10 +291,10 @@ export async function commitTaskCompletion<T extends { state: StoredState }>(
         return null;
     }
     return withFileLock(directory, async () => {
-        const { result, label } = await complete();
+        const { result, label, ...rest } = await complete();
         await writeJsonFile(stateFile(id), result.state);
         const checkpoint = await writeCheckpoint(id, result.state, { kind: 'auto', reason: 'task-completed', label });
-        return { ...result, checkpoint };
+        return { ...result, ...(rest as M), checkpoint };
     });
 }
 
@@ -433,6 +442,26 @@ export async function setTaskProgress(
  */
 export async function clearTaskProgress(id: string): Promise<GameSaveFile | null> {
     return updateRecord(id, ({ inProgress: _removed, ...rest }) => rest);
+}
+
+/**
+ * Record that a task finished, with the server's own time.
+ *
+ * `at` is **passed in by the route**, taken from its clock for the same reason
+ * the progress stamp is: a completion time is what a schedule and a streak are
+ * measured against, and a browser that can set it can move a Monday to a Sunday.
+ *
+ * One entry per task id (RFC 0008 §3.4). A task that is done cannot be finished
+ * again, so the ordinary run only ever appends; a save whose pack moved a task
+ * back out of `completed` completes it a second time, and the newer entry
+ * replaces the older and moves to the end. That keeps the list's last entry the
+ * most recent completion, which is what "when was this done" means.
+ */
+export async function recordCompletion(id: string, taskId: string, at: string): Promise<GameSaveFile | null> {
+    return updateRecord(id, (record) => {
+        const others = (record.completions ?? []).filter((entry) => entry.taskId !== taskId);
+        return { ...record, completions: [...others, { taskId, at }] };
+    });
 }
 
 /**

@@ -16,6 +16,12 @@
             "taskRunner": "runner"
         },
         "runner": { "view": "task_runner", "title": "Practice" },
+        "week": {
+            "view": "schedule",
+            "title": "This week",
+            "source": "content/subjects.json",
+            "detail": "subject"
+        },
         "progress": { "view": "progress", "title": "Progress", "grades": ["subject"] },
         "mood": { "view": "meter", "title": "How it is going", "keys": ["credits", "streak", "mood"] }
     }

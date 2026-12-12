@@ -11,6 +11,7 @@
             "requires": [],
             "media": "posture",
             "tags": ["foundation"],
+            "days": ["mon", "wed", "fri"],
             "tasks": [
                 {
                     "id": "posture-still-30",
@@ -49,6 +50,7 @@
             "requires": ["posture-still-30"],
             "media": "patience",
             "tags": ["practice"],
+            "days": ["tue", "thu"],
             "tasks": [
                 {
                     "id": "patience-minute",

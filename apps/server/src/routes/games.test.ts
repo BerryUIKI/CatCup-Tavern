@@ -612,3 +612,218 @@ describe('text rendered against the save', () => {
         expect(listed.checkpoints.at(-1)?.label).toBe('Hold 5 s (12 credits, $nonsense)');
     });
 });
+
+describe('a completion carries a timestamp', () => {
+    const url = '/api/games';
+    let saveId: string;
+    let saveUrl: string;
+
+    const readCompletions = async (base: string) => {
+        const response = await call('GET', base);
+        expect(response.statusCode, response.body).toBe(200);
+        return (response.json() as { save: { completions: Array<{ taskId: string; at: string }> } }).save.completions;
+    };
+
+    beforeAll(async () => {
+        const created = await call('POST', url, { packId: 'sample-tavern-lessons', name: 'Stamped' });
+        saveId = (created.json() as { save: { id: string } }).save.id;
+        saveUrl = `/api/games/${encodeURIComponent(saveId)}`;
+    });
+
+    it('starts with an empty list', async () => {
+        expect(await readCompletions(saveUrl)).toEqual([]);
+    });
+
+    it('records the server’s time when a task is completed', async () => {
+        const before = Date.now();
+        const done = await call('POST', `${saveUrl}/tasks/posture-read/complete`);
+        expect(done.statusCode, done.body).toBe(200);
+        const [entry, ...rest] = await readCompletions(saveUrl);
+        expect(rest).toEqual([]);
+        expect(entry?.taskId).toBe('posture-read');
+        // The stamp is the server's clock, within a second of now.
+        expect(Math.abs((entry?.at ? Date.parse(entry.at) : 0) - before)).toBeLessThan(1000);
+    });
+
+    it('survives a restart, because it is on the save rather than in memory', async () => {
+        vi.resetModules();
+        const { buildApp } = await import('../app.js');
+        const restarted = await buildApp();
+        try {
+            const response = await restarted.inject({ method: 'GET', url: saveUrl, headers: { cookie } });
+            const body = response.json() as { save: { completions: Array<{ taskId: string }> } };
+            expect(body.save.completions.map((entry) => entry.taskId)).toEqual(['posture-read']);
+        } finally {
+            await restarted.close();
+        }
+    });
+
+    it('appends one entry per task, oldest first', async () => {
+        const done = await call('POST', `${saveUrl}/tasks/posture-still-30/complete`, { elapsedSeconds: 30 });
+        expect(done.statusCode, done.body).toBe(200);
+        expect((await readCompletions(saveUrl)).map((entry) => entry.taskId)).toEqual([
+            'posture-read',
+            'posture-still-30',
+        ]);
+    });
+
+    it('appends a task on the second subject once that one is unlocked', async () => {
+        // Patience requires Posture's first task, which the previous test did.
+        const done = await call('POST', `${saveUrl}/tasks/patience-repeat/complete`);
+        expect(done.statusCode, done.body).toBe(200);
+        expect((await readCompletions(saveUrl)).map((entry) => entry.taskId)).toEqual([
+            'posture-read',
+            'posture-still-30',
+            'patience-repeat',
+        ]);
+    });
+
+    it('sits on the record file, not in the game state', async () => {
+        const { readFile } = await import('node:fs/promises');
+        const record = JSON.parse(await readFile(fixturePath(root, 'games', saveId, 'game.json'), 'utf8')) as {
+            completions?: Array<{ taskId: string; at: string }>;
+        };
+        expect(record.completions?.map((entry) => entry.taskId)).toEqual([
+            'posture-read',
+            'posture-still-30',
+            'patience-repeat',
+        ]);
+
+        const state = JSON.parse(await readFile(fixturePath(root, 'games', saveId, 'state.json'), 'utf8')) as Record<
+            string,
+            unknown
+        >;
+        // The completion *set* is state, because the pack declares it; the
+        // timestamps beside it are bookkeeping and stay out of it.
+        expect(state['tl.completed']).toEqual(['posture-read', 'posture-still-30', 'patience-repeat']);
+        expect(Object.keys(state).some((key) => key.includes('completion'))).toBe(false);
+    });
+
+    it('carries every task a composite cascade finished, not just the one asked for', async () => {
+        const files = {
+            'manifest.json': {
+                format: 'catcup.game',
+                formatVersion: 1,
+                id: 'stamp-composite',
+                name: 'Stamp Composite',
+                version: '1.0.0',
+                namespace: 'sc',
+                state: 'state.json',
+                views: 'views.json',
+                content: ['content/test.json'],
+            },
+            'state.json': { keys: { completed: { type: 'set', of: 'string', default: [] } } },
+            'views.json': { mainView: 'runner', views: { runner: { view: 'task_runner' } } },
+            'content/test.json': {
+                entities: [
+                    {
+                        id: 'lesson',
+                        name: 'Lesson',
+                        tasks: [
+                            {
+                                id: 'outer',
+                                kind: 'composite',
+                                label: 'Outer',
+                                children: [
+                                    { id: 'first', kind: 'instant', label: 'First', onComplete: [] },
+                                    { id: 'second', kind: 'instant', label: 'Second', onComplete: [] },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        const { previewPack, installPack } = await import('../storage/gamePacks.js');
+        const pack = await previewPack(
+            Buffer.from(
+                zipSync(
+                    Object.fromEntries(
+                        Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value))]),
+                    ),
+                ),
+            ),
+        );
+        expect(pack.problems).toEqual([]);
+        await installPack(pack.pack);
+        const created = await call('POST', '/api/games', { packId: 'stamp-composite', name: 'Cascade' });
+        const cascadeId = (created.json() as { save: { id: string } }).save.id;
+        const cascadeUrl = `/api/games/${encodeURIComponent(cascadeId)}`;
+
+        await call('POST', `${cascadeUrl}/tasks/first/complete`);
+        expect((await readCompletions(cascadeUrl)).map((entry) => entry.taskId)).toEqual(['first']);
+
+        // The last child finishes the composite in the same write, so both are
+        // on the calendar and in the order they were recorded.
+        await call('POST', `${cascadeUrl}/tasks/second/complete`);
+        expect((await readCompletions(cascadeUrl)).map((entry) => entry.taskId)).toEqual(['first', 'second', 'outer']);
+    });
+
+    it('stamps a pack with no completed set too, because the run still finished something', async () => {
+        const { previewPack, installPack } = await import('../storage/gamePacks.js');
+        const files = {
+            'manifest.json': {
+                format: 'catcup.game',
+                formatVersion: 1,
+                id: 'stamp-looseless',
+                name: 'No Set',
+                version: '1.0.0',
+                namespace: 'ns',
+                state: 'state.json',
+                views: 'views.json',
+                content: ['content/test.json'],
+            },
+            'state.json': { keys: { credits: { type: 'integer', default: 0 } } },
+            'views.json': { mainView: 'runner', views: { runner: { view: 'task_runner' } } },
+            'content/test.json': {
+                entities: [
+                    {
+                        id: 'drill',
+                        name: 'Drill',
+                        tasks: [
+                            {
+                                id: 'once',
+                                kind: 'instant',
+                                label: 'Do it once',
+                                onComplete: [{ kind: 'state', key: 'credits', op: 'add', by: 2 }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        const pack = await previewPack(
+            Buffer.from(
+                zipSync(
+                    Object.fromEntries(
+                        Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value))]),
+                    ),
+                ),
+            ),
+        );
+        expect(pack.problems).toEqual([]);
+        await installPack(pack.pack);
+        const created = await call('POST', '/api/games', { packId: 'stamp-looseless', name: 'No set' });
+        const noSetId = (created.json() as { save: { id: string } }).save.id;
+        const noSetUrl = `/api/games/${encodeURIComponent(noSetId)}`;
+
+        const done = await call('POST', `${noSetUrl}/tasks/once/complete`);
+        expect(done.statusCode, done.body).toBe(200);
+        // The state has no `completed` to hold it — a timestamp is not the
+        // completion set, and a schedule over one is still a real schedule.
+        expect((done.json() as { state: Record<string, unknown> }).state['ns.completed']).toBeUndefined();
+        expect((await readCompletions(noSetUrl)).map((entry) => entry.taskId)).toEqual(['once']);
+    });
+
+    it('keeps one entry per task when the pack lets the same task be done twice', async () => {
+        const { recordCompletion } = await import('../storage/gameSaves.js');
+        const old = new Date(Date.now() - 60_000).toISOString();
+        await recordCompletion(saveId, 'posture-read', old);
+        // A pack that moved a task back out of `completed` is the only way to
+        // finish one twice; the newer entry replaces the older and moves to the
+        // end, so the list still answers "when was this done" for its last row.
+        const entries = await readCompletions(saveUrl);
+        expect(entries.map((entry) => entry.taskId)).toEqual(['posture-still-30', 'patience-repeat', 'posture-read']);
+        expect(entries.at(-1)?.at).toBe(old);
+    });
+});
