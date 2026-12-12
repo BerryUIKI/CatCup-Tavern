@@ -8,6 +8,7 @@ All notable changes to CatCup Tavern are documented here. The format follows [Ke
 
 - Game packs can unlock entities and tasks from current save values with `when`, alongside task prerequisites. Locked items explain what is missing, and bound chats only list unfinished tasks whose gates are open. Existing packs and saves need no migration.
 - Text in a game pack can read the save while it is shown: `$credits` in a task label, an entity's name or description, a state label or a view title is the run's current value, and a task's own `$seconds`, `$count`, `$bpm` and `$beats` (also `$duration` and `$times`) fill from that task. A placeholder nothing declares is shown as written. The same rendering feeds a bound chat's state line, so the model reads the sentence the player reads. No field is added and no format version changes.
+- A game task left running now survives a reload. Its countdown, a counter's tally and a sequence's step are kept on the run (`inProgress` in the save's `game.json`, served on the save summary), restored when the task runner opens, and cleared when the task is finished or dismissed. The clock is stamped by the server on the new `progress` route and never taken from the browser, and a completion's duration floor is measured from it — so a page reload no longer restarts a thirty-minute hold, and a client claim still cannot skip it. No state key is added and no format version changes.
 
 ## 0.6.8 — 2026-12-10
 

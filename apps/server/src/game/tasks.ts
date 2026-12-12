@@ -5,8 +5,10 @@ import {
     type GameGateContext,
     type GameTaskDefinition,
     type GameTaskKind,
+    type GameTaskProgress,
     hasGameGateBlockers,
     interpolateGameText,
+    runsTimer,
     taskGateBlockers,
 } from '@catcup/shared';
 import { namespacedKey } from './resolve.js';
@@ -126,25 +128,72 @@ export function labelOf(task: GameTaskDefinition, context: GameGateContext): str
 /**
  * How long a `duration` or `timed` task takes, as the server enforces it.
  *
- * The browser owns the countdown; the server owns the floor. A completion that
- * claims less time than the task declares is refused unless the task sets no
- * duration, so a client cannot skip the waiting by posting early. Two seconds
- * of tolerance for the clock that starts on the client and is checked here.
+ * The server owns the floor. A completion is refused unless the time it claims
+ * covers what the task declares, and the tolerance is for the clock that starts
+ * on the client and is checked here.
+ *
+ * **A running task is measured against the save, not the claim.** When
+ * `startedAt` is present — the record the begin request wrote, RFC 0008 §3.3 —
+ * the server computes how long ago that was and takes the more generous of it
+ * and the client's own number. Without that, a reload would lose the half hour
+ * already spent, because the browser's counter restarts from zero; with it, the
+ * claim only ever helps, never skips, since the server's timestamp is the one
+ * the player cannot move.
  */
 export const DURATION_TOLERANCE_SECONDS = 2;
 
-export function durationRefusal(task: GameTaskDefinition, elapsedSeconds: number | undefined): string | null {
-    if (task.kind !== 'duration' && task.kind !== 'timed') {
+export function durationRefusal(
+    task: GameTaskDefinition,
+    elapsedSeconds: number | undefined,
+    startedAt?: string,
+    now: number = Date.now(),
+): string | null {
+    if (!runsTimer(task)) {
         return null;
     }
     if (task.seconds === undefined) {
         return null;
     }
-    if (elapsedSeconds === undefined) {
+    if (elapsedSeconds === undefined && startedAt === undefined) {
         return `This practice needs ${task.seconds} seconds; send how long you took.`;
     }
-    if (elapsedSeconds + DURATION_TOLERANCE_SECONDS < task.seconds) {
-        return `Not yet: ${task.seconds} seconds are required and ${Math.round(elapsedSeconds)} have passed.`;
+    const claimed = elapsedSeconds ?? 0;
+    const measured = startedAt === undefined ? 0 : recordedSeconds(startedAt, now);
+    if (Math.max(claimed, measured) + DURATION_TOLERANCE_SECONDS < task.seconds) {
+        return `Not yet: ${task.seconds} seconds are required and ${Math.round(Math.max(claimed, measured))} have passed.`;
+    }
+    return null;
+}
+
+/** Seconds between a saved start and now, or zero when the stamp cannot be read. */
+function recordedSeconds(startedAt: string, now: number): number {
+    const started = Date.parse(startedAt);
+    if (!Number.isFinite(started)) {
+        return 0;
+    }
+    return Math.max(0, (now - started) / 1000);
+}
+
+/**
+ * Why a task's saved progress cannot be kept, or null when it can.
+ *
+ * A record that names this task but holds a tally past what it now asks for, or
+ * a step past its list, is a save written against a different version of the
+ * pack. It is refused loudly at the route rather than clamped silently, because
+ * the alternative is a counter that reads 10 of 5 and never finishes.
+ */
+export function progressRefusal(
+    task: GameTaskDefinition,
+    progress: GameTaskProgress | null | undefined,
+): string | null {
+    if (!progress || progress.taskId !== task.id) {
+        return null;
+    }
+    if (task.kind === 'counter' && (progress.count ?? 0) > (task.count ?? 1)) {
+        return `"${task.label}" now asks for ${task.count ?? 1}, and this run counted ${progress.count}.`;
+    }
+    if (task.kind === 'sequence' && (progress.step ?? 0) >= (task.steps?.length ?? 1)) {
+        return `"${task.label}" has fewer steps than this run reached.`;
     }
     return null;
 }

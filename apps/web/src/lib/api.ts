@@ -380,6 +380,22 @@ export const api = {
             request<GameWriteResult>(`/games/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/dismiss`, {
                 method: 'POST',
             }),
+        /**
+         * Start a task, or advance its tally or step.
+         *
+         * The server stamps `startedAt` itself, so no clock is ever sent from
+         * here — what the browser does is say which task and how far.
+         */
+        setTaskProgress: (id: string, taskId: string, progress: { count?: number; step?: number }) =>
+            request<{ save: GameSaveSummary }>(
+                `/games/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/progress`,
+                { method: 'PUT', body: JSON.stringify(progress) },
+            ),
+        clearTaskProgress: (id: string, taskId: string) =>
+            request<{ save: GameSaveSummary }>(
+                `/games/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/progress`,
+                { method: 'DELETE' },
+            ),
         setAutoSaveLimit: (id: string, autoSaveLimit: number) =>
             request<{ save: GameSaveSummary }>(`/games/${encodeURIComponent(id)}`, {
                 method: 'PATCH',

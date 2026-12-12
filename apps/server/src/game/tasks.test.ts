@@ -11,6 +11,7 @@ import {
     indexTasks,
     labelOf,
     progressOf,
+    progressRefusal,
     taskRefusal,
 } from './tasks.js';
 
@@ -132,6 +133,8 @@ describe('taskRefusal', () => {
 
 describe('durationRefusal', () => {
     const task = ENTITIES[1]!.tasks[0]!;
+    const now = Date.parse('2026-12-11T10:00:00.000Z');
+    const startAgo = (seconds: number) => new Date(now - seconds * 1000).toISOString();
 
     it('refuses a completion that claims less time than the task needs', () => {
         expect(durationRefusal(task, 10)).toContain('30 seconds');
@@ -146,8 +149,56 @@ describe('durationRefusal', () => {
         expect(durationRefusal(task, 27)).not.toBeNull();
     });
 
+    it('measures a running task from the save’s stamp, not the claim', () => {
+        // A reload starts the browser's counter again at zero; the record is
+        // what remembers the half minute already spent.
+        expect(durationRefusal(task, 0, startAgo(12), now)).toContain('12 have passed');
+        expect(durationRefusal(task, 0, startAgo(30), now)).toBeNull();
+        expect(durationRefusal(task, undefined, startAgo(40), now)).toBeNull();
+    });
+
+    it('still refuses when the stamp is fresh, however little the claim', () => {
+        expect(durationRefusal(task, 1, startAgo(1), now)).toContain('30 seconds');
+        expect(durationRefusal(task, undefined, startAgo(0), now)).toContain('30 seconds');
+    });
+
+    it('takes the more generous of the stamp and the claim', () => {
+        // A claim past the floor passes even with a stamp that has not; the
+        // stamp is the floor, not a cap.
+        expect(durationRefusal(task, 45, startAgo(2), now)).toBeNull();
+    });
+
+    it('reads an unreadable stamp as no time at all', () => {
+        expect(durationRefusal(task, undefined, 'yesterday-ish', now)).toContain('30 seconds');
+    });
+
     it('does not apply to a kind with no timer', () => {
         expect(durationRefusal(ENTITIES[0]!.tasks[0]!, undefined)).toBeNull();
+    });
+});
+
+describe('progressRefusal', () => {
+    const counter = { ...ENTITIES[0]!.tasks[0]!, kind: 'counter' as const, count: 5 };
+    const sequence = { ...ENTITIES[0]!.tasks[0]!, kind: 'sequence' as const, steps: ['one', 'two'] };
+    const record = (taskId: string, fields: { count?: number; step?: number }) => ({
+        taskId,
+        startedAt: '2026-12-11T10:00:00.000Z',
+        ...fields,
+    });
+
+    it('accepts a tally within the count and a step within the list', () => {
+        expect(progressRefusal(counter, record(counter.id, { count: 5 }))).toBeNull();
+        expect(progressRefusal(sequence, record(sequence.id, { step: 1 }))).toBeNull();
+    });
+
+    it('refuses a record the pack has since outgrown, naming the task', () => {
+        expect(progressRefusal(counter, record(counter.id, { count: 9 }))).toContain(counter.label);
+        expect(progressRefusal(sequence, record(sequence.id, { step: 2 }))).toContain('fewer steps');
+    });
+
+    it('leaves another task’s record to the route that replaces it', () => {
+        expect(progressRefusal(counter, record('something-else', { count: 99 }))).toBeNull();
+        expect(progressRefusal(counter, null)).toBeNull();
     });
 });
 

@@ -427,6 +427,30 @@ export function gameViewsOf(
 
 // --- a save ----------------------------------------------------------------
 
+/**
+ * A task the player started and has not finished.
+ *
+ * The clock, a counter's tally and a sequence's place live on the **save**, not
+ * in the browser, because a pack that asks a person to hold for thirty minutes
+ * cannot lose that half hour to a page reload (RFC 0008 §3.3). One record per
+ * save rather than a map: a person runs one practice at a time, and a map
+ * invites two clocks that both claim to be running.
+ *
+ * `startedAt` is the **server's** time, written here on the begin request and
+ * never taken from the client, so the duration floor `durationRefusal` enforces
+ * is measured against a clock the person's browser cannot move.
+ */
+export const gameTaskProgressSchema = z.looseObject({
+    taskId: z.string().min(1).max(120),
+    /** ISO time the clock began, or the count's first tap was written. */
+    startedAt: z.string(),
+    /** `counter`: how many repeats are done. Absent for every other kind. */
+    count: z.number().int().min(0).max(1000).optional(),
+    /** `sequence`: which step is showing, zero-based. Absent for every other kind. */
+    step: z.number().int().min(0).max(500).optional(),
+});
+export type GameTaskProgress = z.infer<typeof gameTaskProgressSchema>;
+
 /** The save's own bookkeeping file, `games/<gameId>/game.json`. */
 export const gameSaveFileSchema = z.looseObject({
     format: z.literal('catcup.gameSave').default('catcup.gameSave'),
@@ -439,6 +463,8 @@ export const gameSaveFileSchema = z.looseObject({
     created: z.string(),
     /** How many automatic checkpoints to keep. Manual saves are never evicted. */
     autoSaveLimit: z.number().int().min(1).max(200).default(10),
+    /** The one task left running, if any. Removed when it finishes or is dismissed. */
+    inProgress: gameTaskProgressSchema.nullable().optional(),
 });
 export type GameSaveFile = z.infer<typeof gameSaveFileSchema>;
 
@@ -512,6 +538,8 @@ export interface GameSaveSummary {
     created: string;
     autoSaveLimit: number;
     checkpointCount: number;
+    /** The one task left running, so a runner can resume it after a reload. */
+    inProgress: GameTaskProgress | null;
     /** `null` when the pack it was started from is no longer installed. */
     pack: { id: string; name: string; version: string } | null;
 }

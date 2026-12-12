@@ -5,6 +5,7 @@ import {
     type GameCheckpoint,
     type GameCheckpointReason,
     type GameSaveFile,
+    type GameTaskProgress,
     gameCheckpointSchema,
     gameSaveFileSchema,
     uniqueName,
@@ -64,6 +65,8 @@ export interface GameSaveSummary {
     autoSaveLimit: number;
     /** The checkpoint the state was last written from, if any. */
     checkpointCount: number;
+    /** The task left running, if any — the runner restores it from this. */
+    inProgress: GameTaskProgress | null;
     /** `null` when the pack it was started from is gone. */
     pack: { id: string; name: string; version: string } | null;
 }
@@ -96,6 +99,7 @@ export async function getSave(id: string): Promise<GameSaveSummary | null> {
         created: record.created,
         autoSaveLimit: record.autoSaveLimit,
         checkpointCount: (await listCheckpoints(id)).length,
+        inProgress: record.inProgress ?? null,
         pack: pack ? { id: pack.id, name: pack.name, version: pack.version } : null,
     };
 }
@@ -389,13 +393,72 @@ export async function removeCheckpoint(id: string, checkpointId: string): Promis
 
 /** Change how many automatic checkpoints a save keeps. */
 export async function setAutoSaveLimit(id: string, limit: number): Promise<GameSaveFile | null> {
-    const record = await readSaveRecord(id);
-    if (!record) {
+    return updateRecord(id, (record) => ({ ...record, autoSaveLimit: limit }));
+}
+
+/**
+ * Record the task a player has started, or update how far it has got.
+ *
+ * One record per save (RFC 0008 §3.3), under the save's own lock so two requests
+ * cannot leave the file half-written. `startedAt` is **passed in by the route**,
+ * which takes it from its own clock: the client says begin and the server says
+ * when, which is what keeps a reload from resetting a thirty-minute timer.
+ *
+ * Starting a second task replaces the first rather than adding to a map. A
+ * person runs one practice at a time, and a replaced record is visible — the
+ * earlier task reads as unstarted, which is what it now is.
+ */
+export async function setTaskProgress(
+    id: string,
+    progress: { taskId: string; startedAt: string; count?: number; step?: number },
+): Promise<GameSaveFile | null> {
+    return updateRecord(id, (record) => ({
+        ...record,
+        inProgress: {
+            taskId: progress.taskId,
+            startedAt: progress.startedAt,
+            ...(progress.count !== undefined ? { count: progress.count } : {}),
+            ...(progress.step !== undefined ? { step: progress.step } : {}),
+        },
+    }));
+}
+
+/**
+ * Drop the in-progress record.
+ *
+ * Called when a task finishes — the runner has recorded what the clock reached —
+ * and when one is dismissed, because "not now" is not "partway". A missing
+ * record is not an error: a completion that raced its own removal, or a pack
+ * where the player finished from a second tab, is a state to clear twice.
+ */
+export async function clearTaskProgress(id: string): Promise<GameSaveFile | null> {
+    return updateRecord(id, ({ inProgress: _removed, ...rest }) => rest);
+}
+
+/**
+ * Read the record, change it, write it back — under the record file's lock.
+ *
+ * The lock key is the record file rather than the save's directory, because
+ * `setAutoSaveLimit` already writes it that way and a state write locking the
+ * same directory is a different concern. A save whose record will not read is
+ * `null`, which every caller answers as a 404.
+ */
+async function updateRecord(id: string, change: (record: GameSaveFile) => GameSaveFile): Promise<GameSaveFile | null> {
+    let file: string;
+    try {
+        file = saveRecordFile(id);
+    } catch {
         return null;
     }
-    const next = { ...record, autoSaveLimit: limit };
-    await withFileLock(saveRecordFile(id), () => writeJsonFile(saveRecordFile(id), next));
-    return next;
+    return withFileLock(file, async () => {
+        const record = await readSaveRecord(id);
+        if (!record) {
+            return null;
+        }
+        const next = change(record);
+        await writeJsonFile(file, next);
+        return next;
+    });
 }
 
 /** Delete a save and everything in it. Returns whether there was one. */

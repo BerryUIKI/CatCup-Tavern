@@ -4,6 +4,7 @@ import {
     gameEffectSchema,
     gameOf,
     gameViewsOf,
+    holdsProgress,
     taskGateBlockers,
 } from '@catcup/shared';
 import type { FastifyInstance } from 'fastify';
@@ -16,6 +17,7 @@ import {
     durationRefusal,
     indexTasks,
     labelOf,
+    progressRefusal,
     taskRefusal,
     unmetConditionRefusal,
 } from '../game/tasks.js';
@@ -24,6 +26,7 @@ import { badRequest, notFound } from '../http/errors.js';
 import { patchChatMetadata, readChat } from '../storage/chats.js';
 import { gamePackMedia, getPack } from '../storage/gamePacks.js';
 import {
+    clearTaskProgress,
     commitState,
     commitTaskCompletion,
     createSave,
@@ -36,6 +39,7 @@ import {
     removeSave,
     saveNow,
     setAutoSaveLimit,
+    setTaskProgress,
     writeSaveState,
 } from '../storage/gameSaves.js';
 import { getGroup, patchGroupChatMetadata, readGroupChat } from '../storage/groups.js';
@@ -348,7 +352,14 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
      * The record and the reward are one write, and the checkpoint is taken
      * with it, so a person who does something and closes the tab comes back to
      * a save that has it. `elapsedSeconds` is what the browser's timer counted;
-     * the server enforces the task's own floor.
+     * the server enforces the task's own floor, measured against the record the
+     * progress route wrote when there is one, so a reload cannot reset the clock.
+     *
+     * A record for a kind that is not a timer sends no floor at all — a tally
+     * past what the task now asks for is a stale save, and the person did at
+     * least the work, so it does not stand between them and finishing. The
+     * record is dropped afterwards, because one that outlived its task would
+     * offer to resume something already done.
      */
     app.post('/api/games/:id/tasks/:taskId/complete', async (request) => {
         const { id, taskId } = taskParams.parse(request.params);
@@ -359,7 +370,10 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             if (refusal) {
                 throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
             }
-            const timing = durationRefusal(found.task, body.elapsedSeconds);
+            const record = await readSaveRecord(id);
+            const progress = record?.inProgress;
+            const measured = progress?.taskId === found.task.id ? progress : undefined;
+            const timing = durationRefusal(found.task, body.elapsedSeconds, measured?.startedAt);
             if (timing) {
                 throw badRequest(timing, 'GAME_TASK_TOO_SOON');
             }
@@ -378,7 +392,79 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
         if (!completion) {
             throw notFound('Save not found');
         }
+        await clearTaskProgress(id);
         return completion;
+    });
+
+    /**
+     * Save how far a running task has got.
+     *
+     * The **server** writes `startedAt` from its own clock rather than trusting
+     * the browser's, which is what makes the duration floor worth anything
+     * across a reload (RFC 0008 §3.3). Sending the route again for the same
+     * task advances the tally or the step and keeps the original stamp, so a
+     * double click, a reopened tab or two devices cannot move a clock that has
+     * already started.
+     *
+     * `instant`, `composite` and `rhythm` have nothing to hold between visits,
+     * so starting one is refused rather than stored as a record nothing would
+     * ever resume.
+     */
+    app.put('/api/games/:id/tasks/:taskId/progress', async (request) => {
+        const { id, taskId } = taskParams.parse(request.params);
+        const body = z
+            .object({
+                count: z.number().int().min(0).max(1000).optional(),
+                step: z.number().int().min(0).max(500).optional(),
+            })
+            .parse(request.body ?? {});
+        const { found, gate } = await resolveTask(id, taskId);
+        const refusal = taskRefusal(found, gate);
+        if (refusal) {
+            throw badRequest(refusal, 'GAME_TASK_UNAVAILABLE');
+        }
+        if (!holdsProgress(found.task)) {
+            throw badRequest('This practice has nothing to keep between visits.', 'GAME_TASK_UNTRACKED');
+        }
+        const invalid = progressRefusal(found.task, {
+            taskId,
+            startedAt: new Date().toISOString(),
+            ...body,
+        });
+        if (invalid) {
+            throw badRequest(invalid, 'GAME_TASK_UNAVAILABLE');
+        }
+
+        const record = await readSaveRecord(id);
+        if (!record) {
+            throw notFound('Save not found');
+        }
+        const existing = record.inProgress?.taskId === taskId ? record.inProgress : null;
+        const saved = await setTaskProgress(id, {
+            taskId,
+            startedAt: existing?.startedAt ?? new Date().toISOString(),
+            // Only what a kind actually holds is written: a timer keeps no
+            // tally, and a counter has no second clock to start.
+            ...(body.count !== undefined ? { count: body.count } : {}),
+            ...(body.step !== undefined ? { step: body.step } : {}),
+        });
+        if (!saved) {
+            throw notFound('Save not found');
+        }
+        return { save: await getSave(id) };
+    });
+
+    /** Drop a running task's record — the cancel button. */
+    app.delete('/api/games/:id/tasks/:taskId/progress', async (request) => {
+        const { id, taskId } = taskParams.parse(request.params);
+        const record = await readSaveRecord(id);
+        if (!record) {
+            throw notFound('Save not found');
+        }
+        if (record.inProgress?.taskId === taskId) {
+            await clearTaskProgress(id);
+        }
+        return { save: await getSave(id) };
     });
 
     /**
@@ -409,6 +495,12 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             reason: 'task-dismissed',
             label: labelOf(found.task, gate),
         });
+        // "Not now" is not "partway": a dismissed task's clock or tally is not
+        // something to resume, so the record goes with the dismissal.
+        const record = await readSaveRecord(id);
+        if (record?.inProgress?.taskId === taskId) {
+            await clearTaskProgress(id);
+        }
         return {
             state: applied.result.state,
             changes: applied.result.changes,
