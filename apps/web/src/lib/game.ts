@@ -1,11 +1,12 @@
-import type {
-    GameEntityView,
-    GameGateContext,
-    GameSaveBundle,
-    GameStateDeclaration,
-    GameStateValue,
-    GameTaskDefinition,
-    GameView,
+import {
+    type GameEntityView,
+    type GameGateContext,
+    type GameSaveBundle,
+    type GameStateDeclaration,
+    type GameStateValue,
+    type GameTaskDefinition,
+    type GameView,
+    interpolateGameText,
 } from '@catcup/shared';
 
 /** A save's state as every helper here takes it. */
@@ -34,6 +35,37 @@ export function stateValue(state: StoredStateLike, namespace: string, bare: stri
 export function completedSet(bundle: GameSaveBundle): Set<string> {
     const value = stateValue(bundle.state, bundle.pack.namespace, 'completed');
     return new Set(Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
+}
+
+/**
+ * A pack's text as the screen shows it: `$name` filled from the save, exactly
+ * as the server renders the same template for a bound chat's prompt.
+ *
+ * Rendering rather than storing is what makes one declaration serve every save
+ * (RFC 0008 §3.2) — the file is the template, and `$credits` is whatever the
+ * run holds when the sentence is painted.
+ */
+export function gameText(bundle: GameSaveBundle, text: string, task?: GameTaskDefinition): string {
+    return interpolateGameText(text, {
+        state: bundle.state,
+        namespace: bundle.pack.namespace,
+        ...(task ? { task } : {}),
+    });
+}
+
+/** An entity's `name` or `description`, filled. */
+export function entityText(bundle: GameSaveBundle, entity: GameEntityView, field: 'name' | 'description'): string {
+    return gameText(bundle, field === 'name' ? entity.name : (entity.description ?? ''));
+}
+
+/** A task's `label` or `prompt`, filled from the save and the task's own numbers. */
+export function taskText(bundle: GameSaveBundle, task: GameTaskDefinition, field: 'label' | 'prompt'): string {
+    return gameText(bundle, field === 'label' ? task.label : (task.prompt ?? ''), task);
+}
+
+/** A task's `steps`, each filled; an absent list stays absent. */
+export function taskSteps(bundle: GameSaveBundle, task: GameTaskDefinition): string[] | null {
+    return task.steps ? task.steps.map((step) => gameText(bundle, step, task)) : null;
 }
 
 export function gateContext(

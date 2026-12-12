@@ -9,7 +9,16 @@ import { Check, Lock } from 'lucide-react';
 
 import { useI18n } from '../../i18n/I18nProvider';
 import { cn } from '../../lib/cn';
-import { entityProgress, entityTasks, gateContext, mediaOf, mediaUrl } from '../../lib/game';
+import {
+    entityProgress,
+    entityTasks,
+    entityText,
+    gameText,
+    gateContext,
+    mediaOf,
+    mediaUrl,
+    taskText,
+} from '../../lib/game';
 
 /**
  * The pieces every game view draws with.
@@ -69,7 +78,10 @@ export function useLockHint(bundle: GameSaveBundle, blockers: GameGateBlockers):
     const tasks = blockers.tasks.length ? requiredTaskNames(bundle, blockers.tasks) : [];
     const conditions = blockers.conditions.map(({ key, op, value }) =>
         t(`game.condition.${op}`, {
-            key: Object.hasOwn(bundle.declarations, key) ? bundle.declarations[key]?.label || key : key,
+            key: gameText(
+                bundle,
+                Object.hasOwn(bundle.declarations, key) ? bundle.declarations[key]?.label || key : key,
+            ),
             value: JSON.stringify(value),
         }),
     );
@@ -138,16 +150,18 @@ export function EntityRow({
     const unlocked = !hasGameGateBlockers(blockers);
     const hint = useLockHint(bundle, blockers);
     const progress = entityProgress(entity, completed);
+    const name = entityText(bundle, entity, 'name');
+    const description = entityText(bundle, entity, 'description');
     const content = (
         <>
-            <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={entity.name} />
+            <EntityArt bundle={bundle} media={mediaOf(entity.media)} name={name} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
-                    <span className="truncate text-sm text-parchment">{entity.name}</span>
+                    <span className="truncate text-sm text-parchment">{name}</span>
                     {!unlocked ? <LockBadge hint={hint} /> : null}
                 </span>
-                {entity.description ? (
-                    <span className="mt-0.5 block truncate text-caption text-muted">{entity.description}</span>
+                {description ? (
+                    <span className="mt-0.5 block truncate text-caption text-muted">{description}</span>
                 ) : null}
                 {!unlocked && hint ? (
                     <span className="mt-0.5 block truncate text-caption text-amber/80">{hint}</span>
@@ -194,6 +208,7 @@ export function EntityCard({
     const unlocked = !hasGameGateBlockers(blockers);
     const hint = useLockHint(bundle, blockers);
     const progress = entityProgress(entity, completed);
+    const name = entityText(bundle, entity, 'name');
     const url = mediaUrl(bundle, mediaOf(entity.media) ?? '');
     const content = (
         <>
@@ -207,7 +222,7 @@ export function EntityCard({
                         style={{ fontSize: 40 }}
                         aria-hidden="true"
                     >
-                        {entity.name.slice(0, 1)}
+                        {name.slice(0, 1)}
                     </span>
                 )}
                 <span className="absolute right-1 top-1">
@@ -222,9 +237,7 @@ export function EntityCard({
                     </span>
                 ) : null}
             </div>
-            <span className="mt-1 block w-full truncate px-0.5 text-center text-caption text-parchment">
-                {entity.name}
-            </span>
+            <span className="mt-1 block w-full truncate px-0.5 text-center text-caption text-parchment">{name}</span>
         </>
     );
 
@@ -251,7 +264,7 @@ function requiredTaskNames(bundle: GameSaveBundle, ids: readonly string[]): stri
     const byId = new Map<string, string>();
     for (const candidate of bundle.entities) {
         for (const task of entityTasks(candidate)) {
-            byId.set(task.id, task.label);
+            byId.set(task.id, taskText(bundle, task, 'label'));
         }
     }
     return ids.map((id) => byId.get(id) ?? id);

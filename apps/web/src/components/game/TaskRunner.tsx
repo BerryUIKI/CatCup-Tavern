@@ -9,7 +9,7 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/I18nProvider';
-import { entityTaskEntries, gateContext } from '../../lib/game';
+import { entityTaskEntries, entityText, gateContext, taskSteps, taskText } from '../../lib/game';
 import { DoneBadge, LockBadge, useLockHint } from './shared';
 
 /**
@@ -92,7 +92,7 @@ export function TaskRunnerView({ bundle, entityId, taskId, onComplete, onDismiss
     return (
         <div className="space-y-3 p-4">
             <header className="flex items-center justify-between">
-                <h2 className="font-display text-lg text-parchment">{entity.name}</h2>
+                <h2 className="font-display text-lg text-parchment">{entityText(bundle, entity, 'name')}</h2>
                 <DoneBadge
                     done={tasks.filter((task) => completed.has(task.id)).length}
                     total={tasks.length}
@@ -134,6 +134,9 @@ function TaskPanel({
 }) {
     const { t } = useI18n();
     const { task } = entry;
+    const label = taskText(bundle, task, 'label');
+    const prompt = task.prompt ? taskText(bundle, task, 'prompt') : '';
+    const steps = taskSteps(bundle, task);
     const blockers = taskGateBlockers(entry, context);
     const locked = hasGameGateBlockers(blockers);
     const hint = useLockHint(bundle, blockers);
@@ -159,9 +162,9 @@ function TaskPanel({
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                     <h3 id={`task-${task.id}`} className="text-sm font-medium text-parchment">
-                        {task.label}
+                        {label}
                     </h3>
-                    {task.prompt ? <p className="mt-1 text-caption leading-relaxed text-muted">{task.prompt}</p> : null}
+                    {prompt ? <p className="mt-1 text-caption leading-relaxed text-muted">{prompt}</p> : null}
                 </div>
                 {done ? <span className="text-caption text-sage">{t('game.tasksDone')}</span> : null}
             </div>
@@ -248,27 +251,27 @@ function TaskPanel({
                         {t('game.finish')}
                     </button>
                 </div>
-            ) : task.kind === 'sequence' && task.steps ? (
+            ) : task.kind === 'sequence' && steps ? (
                 <div className="mt-3 space-y-2">
                     <p className="text-sm text-parchment-dim">
-                        {t('game.steps', { index: Math.min(step + 1, task.steps.length), total: task.steps.length })}
+                        {t('game.steps', { index: Math.min(step + 1, steps.length), total: steps.length })}
                     </p>
                     <p className="rounded-lg border border-line-soft bg-surface-2/50 px-3 py-2 text-sm text-parchment">
-                        {task.steps[step] ?? ''}
+                        {steps[step] ?? ''}
                     </p>
                     <button
                         type="button"
                         className="btn-primary px-3 py-1.5 text-sm"
                         disabled={busy}
                         onClick={() => {
-                            if (step + 1 < task.steps!.length) {
+                            if (step + 1 < steps.length) {
                                 setStep(step + 1);
                             } else {
                                 finish();
                             }
                         }}
                     >
-                        {step + 1 < (task.steps?.length ?? 1) ? t('game.next') : t('game.finish')}
+                        {step + 1 < steps.length ? t('game.next') : t('game.finish')}
                     </button>
                 </div>
             ) : task.kind === 'composite' ? (

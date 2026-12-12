@@ -6,6 +6,7 @@ import {
     type GameTaskDefinition,
     type GameTaskKind,
     hasGameGateBlockers,
+    interpolateGameText,
     taskGateBlockers,
 } from '@catcup/shared';
 import { namespacedKey } from './resolve.js';
@@ -105,9 +106,21 @@ export function taskRefusal(found: FoundTask, context: GameGateContext): string 
     }
     if (blockers.tasks.length > 0) {
         const ancestor = found.ancestors.find((task) => task.kind !== 'composite' && !context.completed.has(task.id));
-        return ancestor ? `Finish "${ancestor.label}" first.` : `"${found.entity.name}" is still locked.`;
+        if (ancestor) {
+            return `Finish "${labelOf(ancestor, context)}" first.`;
+        }
+        const name = interpolateGameText(found.entity.name, {
+            state: context.state,
+            namespace: context.namespace,
+        });
+        return `"${name}" is still locked.`;
     }
     return null;
+}
+
+/** A task's label as a person reads it, with its `$name` templates filled. */
+export function labelOf(task: GameTaskDefinition, context: GameGateContext): string {
+    return interpolateGameText(task.label, { state: context.state, namespace: context.namespace, task });
 }
 
 /**
@@ -197,7 +210,8 @@ export function applyCompletion(input: {
         return { result };
     } catch (error) {
         if (error instanceof EffectRejectedError) {
-            return { refusal: `"${recording.label}" could not be recorded: ${error.reason}` };
+            const label = interpolateGameText(recording.label, { state, namespace, task: recording });
+            return { refusal: `"${label}" could not be recorded: ${error.reason}` };
         }
         throw error;
     }
@@ -220,7 +234,12 @@ export function applyDismissal(input: {
         return { result };
     } catch (error) {
         if (error instanceof EffectRejectedError) {
-            return { refusal: `"${input.task.label}" could not be dismissed: ${error.reason}` };
+            const label = interpolateGameText(input.task.label, {
+                state: input.state,
+                namespace: input.namespace,
+                task: input.task,
+            });
+            return { refusal: `"${label}" could not be dismissed: ${error.reason}` };
         }
         throw error;
     }

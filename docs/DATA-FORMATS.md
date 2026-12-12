@@ -251,6 +251,14 @@ Use a bare key declared in `state.json`. Every clause must hold against the curr
 
 Comparisons do not coerce types. A task also needs its entity's conditions and existing `requires` (task IDs), and inherits the conditions of parent tasks. As before, a pack without a `completed` key ignores task-completion prerequisites; state conditions still apply. Conditions are evaluated again after state changes, so an item can lock again without erasing past completions. Omitting `when` or supplying an empty array adds no gate. The pack format version stays 1 and saves need no migration.
 
+### Text templates
+
+A task's `label`, `prompt` and `steps`, an entity's `name` and `description`, a state declaration's `label` and a view's `title` are written once and rendered against the save: `$name` is replaced when the text is painted, never when the file is written. `$credits` is the `credits` a save holds at that moment, so one declaration serves every run, and a sentence about the current figure changes with it.
+
+Inside a task's own text, four names read that task's fields rather than state — `$seconds` (or `$duration`), `$count` (or `$times`), `$bpm` and `$beats` — which is what lets one template serve practices of different lengths. Outside a task only state resolves, so the same `$seconds` in an entity's description is a state key or nothing.
+
+**A name nothing declares renders literally**, `$nonsense` included: text never disappears because a key was removed, and prose that carries a dollar figure — `$5`, `$USD` — stays prose. A name starts with a letter or `_` and holds only letters, digits and `_`, so `$credits-credit` is `credits` then `-credit`; a state key with a hyphen in it cannot be written inline. A pack's fixed strings need no third mechanism: declare a key with a `default` and nothing that writes it. The prompt's state line for a bound chat renders the same labels and task names by the same rules, so the model reads the sentence the person reads.
+
 The manifest's `namespace` is required and is `[a-z][a-z0-9_-]*`. It prefixes every state key a save stores: `state.json` declares `credits`, and a save holds `ex.credits`. An effect may write the key bare or prefixed with the pack's own namespace; a key belonging to another namespace is refused, which is what stops one pack reaching another's data.
 
 **Installing verifies every reference before it writes anything.** Each file the manifest names has to exist, every media id has to resolve, and `tools.json` may not name a state key `state.json` does not declare — the last of those is checked by `game/resolve.ts`, because it needs the whole pack in hand rather than one file at a time.

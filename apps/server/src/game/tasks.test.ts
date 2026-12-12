@@ -1,4 +1,4 @@
-import type { GameStateDeclaration, GameTaskDefinition } from '@catcup/shared';
+import type { GameEntity, GameStateDeclaration, GameTaskDefinition } from '@catcup/shared';
 import { describe, expect, it } from 'vitest';
 
 import { applyEffects, initialState } from './state.js';
@@ -9,6 +9,7 @@ import {
     durationRefusal,
     type FoundTask,
     indexTasks,
+    labelOf,
     progressOf,
     taskRefusal,
 } from './tasks.js';
@@ -274,5 +275,59 @@ describe('progressOf', () => {
         });
         expect(progress[0]).toEqual(expect.objectContaining({ unlocked: true, done: 1, total: 3 }));
         expect(progress[1]).toEqual(expect.objectContaining({ unlocked: true, done: 0, total: 1 }));
+    });
+});
+
+/**
+ * `$name` in text a person reads (RFC 0008 §3.2). The server renders it in two
+ * places — a refusal naming a task or entity, and the prompt's state line — and
+ * both read the same save the screens do, so the sentence on screen and the
+ * sentence in the model's prompt cannot disagree.
+ */
+describe('interpolated text', () => {
+    const intro: GameTaskDefinition = {
+        id: 'intro',
+        kind: 'instant',
+        label: 'Read the $credits-credit note',
+        onComplete: [],
+        dismissCost: [],
+    };
+    const hold: GameTaskDefinition = {
+        id: 'hold',
+        kind: 'duration',
+        label: 'Hold for $duration seconds, $times times',
+        seconds: 45,
+        onComplete: [],
+        dismissCost: [],
+    };
+    const entity: GameEntity = {
+        id: 'drill',
+        name: 'Drill for $credits credits',
+        requires: ['missing'],
+        tags: [],
+        tasks: [intro, hold],
+    };
+
+    const context = (state = { ...emptyState(), 'ex.credits': 7 }) => ({
+        state,
+        namespace: NS,
+        hasCompletionSet: true,
+        completed: completedTasks(state, NS, DECLS),
+    });
+
+    it('fills a label from the save and the task’s own numbers', () => {
+        expect(labelOf(hold, context())).toBe('Hold for 45 seconds, $times times');
+        expect(labelOf(intro, context())).toBe('Read the 7-credit note');
+    });
+
+    it('fills a state key in an entity’s name inside a refusal', () => {
+        // `requires: ['missing']` never satisfies, so the entity stays locked and
+        // the refusal is the one place its name is rendered.
+        const found: FoundTask = { task: intro, entity, ancestors: [] };
+        expect(taskRefusal(found, context())).toContain('"Drill for 7 credits" is still locked');
+    });
+
+    it('leaves an unknown placeholder as written, in a label and in a refusal', () => {
+        expect(labelOf({ ...intro, label: 'Use $nonsense' }, context())).toBe('Use $nonsense');
     });
 });

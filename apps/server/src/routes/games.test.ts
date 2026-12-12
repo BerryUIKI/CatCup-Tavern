@@ -392,3 +392,76 @@ describe('running a task', () => {
         expect(response.statusCode).toBe(404);
     });
 });
+
+describe('text rendered against the save', () => {
+    /**
+     * The one place a pack's text reaches a stored file: a checkpoint's label.
+     * It must be the sentence a screen draws, not the template, or a rollback
+     * list would show `$credits` for the life of the run.
+     */
+    it('stores a checkpoint label with its $name placeholders filled', async () => {
+        const files = {
+            'manifest.json': {
+                format: 'catcup.game',
+                formatVersion: 1,
+                id: 'text-test',
+                name: 'Text Test',
+                version: '1.0.0',
+                namespace: 'tx',
+                state: 'state.json',
+                views: 'views.json',
+                content: ['content/test.json'],
+            },
+            'state.json': {
+                keys: {
+                    credits: { type: 'integer', default: 12 },
+                    completed: { type: 'set', of: 'string', default: [] },
+                },
+            },
+            'views.json': { mainView: 'runner', views: { runner: { view: 'task_runner' } } },
+            'content/test.json': {
+                entities: [
+                    {
+                        id: 'drill',
+                        name: 'Drill for $credits credits',
+                        tasks: [
+                            {
+                                // `$credits` is state; `$duration` and an undeclared
+                                // name are beside it so both halves are covered.
+                                id: 'hold',
+                                label: 'Hold $duration s ($credits credits, $nonsense)',
+                                kind: 'duration',
+                                seconds: 5,
+                                onComplete: [],
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        const { previewPack, installPack } = await import('../storage/gamePacks.js');
+        const pack = await previewPack(
+            Buffer.from(
+                zipSync(
+                    Object.fromEntries(
+                        Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value))]),
+                    ),
+                ),
+            ),
+        );
+        expect(pack.problems).toEqual([]);
+        await installPack(pack.pack);
+        const created = await call('POST', '/api/games', { packId: 'text-test', name: 'Text' });
+        const saveUrl = `/api/games/${encodeURIComponent(created.json().save.id)}`;
+
+        const done = await call('POST', `${saveUrl}/tasks/hold/complete`, { elapsedSeconds: 5 });
+        expect(done.statusCode).toBe(200);
+        const body = done.json() as { checkpoint: { label?: string } };
+        expect(body.checkpoint.label).toBe('Hold 5 s (12 credits, $nonsense)');
+
+        const listed = (await call('GET', `${saveUrl}/saves`)).json() as {
+            checkpoints: Array<{ reason?: string; label?: string }>;
+        };
+        expect(listed.checkpoints.at(-1)?.label).toBe('Hold 5 s (12 credits, $nonsense)');
+    });
+});

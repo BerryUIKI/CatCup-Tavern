@@ -4,6 +4,7 @@ import {
     type GameTool,
     type GameToolParam,
     hasGameGateBlockers,
+    interpolateGameText,
     taskGateBlockers,
 } from '@catcup/shared';
 import type { StoredState } from './state.js';
@@ -294,6 +295,13 @@ export function gameStateInstruction(input: {
     language?: 'en' | 'zh';
 }): string {
     const language = input.language ?? 'en';
+    // `$credits` in a label is the same template the game's screens render, so
+    // the model reads the sentence the person reads. RFC 0008 §3.2.
+    const fill = (text: string) =>
+        interpolateGameText(text, {
+            state: input.state,
+            namespace: input.namespace,
+        });
     const lines: string[] = [];
     for (const [key, declaration] of Object.entries(input.declarations)) {
         if (!declaration.label) continue;
@@ -303,7 +311,7 @@ export function gameStateInstruction(input: {
             declaration.min !== undefined || declaration.max !== undefined
                 ? ` (${declaration.min ?? '-∞'}..${declaration.max ?? '∞'})`
                 : '';
-        lines.push(`- ${declaration.label}: ${rendered}${range}`);
+        lines.push(`- ${fill(declaration.label)}: ${rendered}${range}`);
     }
 
     const completed = completedTasks(input.state, input.namespace, input.declarations);
@@ -311,7 +319,7 @@ export function gameStateInstruction(input: {
     const context = { ...input, completed, hasCompletionSet: completionKey(input.declarations) !== null };
     const open = [...tasks.values()]
         .filter((found) => !completed.has(found.task.id) && !hasGameGateBlockers(taskGateBlockers(found, context)))
-        .map(({ task }) => task.label);
+        .map(({ task }) => interpolateGameText(task.label, { state: input.state, namespace: input.namespace, task }));
     const heading = language === 'zh' ? '当前游戏状态：' : 'Current game state:';
     const taskHeading = language === 'zh' ? '已解锁但尚未完成的练习：' : 'Unlocked, unfinished practices:';
     return [

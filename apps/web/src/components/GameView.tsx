@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { useI18n } from '../i18n/I18nProvider';
 import { cn } from '../lib/cn';
-import { completedSet, viewList } from '../lib/game';
+import { completedSet, gameText, viewList } from '../lib/game';
 import { CheckpointPanel } from './game/Checkpoints';
 import { TaskRunnerView } from './game/TaskRunner';
 import {
@@ -160,7 +160,7 @@ export function GameView({
                                 : 'text-muted hover:text-parchment-dim',
                         )}
                     >
-                        {view.title ?? t(`game.views.${view.view}`)}
+                        {view.title ? gameText(bundle, view.title) : t(`game.views.${view.view}`)}
                     </button>
                 ))}
                 {current?.view === 'entity_list' ? (

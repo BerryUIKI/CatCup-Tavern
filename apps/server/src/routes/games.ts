@@ -15,6 +15,7 @@ import {
     completedTasks,
     durationRefusal,
     indexTasks,
+    labelOf,
     taskRefusal,
     unmetConditionRefusal,
 } from '../game/tasks.js';
@@ -372,7 +373,7 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
             if ('refusal' in applied) {
                 throw badRequest(applied.refusal, 'GAME_TASK_UNPAYABLE');
             }
-            return { result: applied.result, label: found.task.label };
+            return { result: applied.result, label: labelOf(found.task, gate) };
         });
         if (!completion) {
             throw notFound('Save not found');
@@ -406,7 +407,7 @@ export async function registerGameRoutes(app: FastifyInstance): Promise<void> {
 
         const checkpoint = await commitState(id, applied.result.state, {
             reason: 'task-dismissed',
-            label: found.task.label,
+            label: labelOf(found.task, gate),
         });
         return {
             state: applied.result.state,
