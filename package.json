@@ -23,8 +23,8 @@
         "site": "node scripts/build-site.mjs"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.7",
-        "concurrently": "^10.0.7",
-        "typescript": "^7.0.2"
+        "@biomejs/biome": "^2.6.11",
+        "concurrently": "^10.1.0",
+        "typescript": "^7.1.2"
     }
 }
